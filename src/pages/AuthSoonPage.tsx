@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { User, Unlock, Briefcase, UserPlus } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { loginColleague } from '../lib/colleagueAuth';
@@ -23,7 +22,7 @@ export function AuthSoonPage() {
     if (initialModeParam === 'login') return 'login';
     if (initialModeParam === 'colleague') return 'colleague';
     if (initialModeParam === 'forgot') return 'forgot';
-    return 'select';
+    return 'login';
   });
 
   const [fullName, setFullName] = useState('');
@@ -239,45 +238,6 @@ export function AuthSoonPage() {
           }}
         >
           <Reveal className="soon-card glass" style={{ maxWidth: '680px', width: '100%', margin: '0 auto' }}>
-            {mode === 'select' ? (
-              <div className="py-4 text-center max-w-sm mx-auto">
-                <h1 className="text-xl sm:text-2xl font-bold mb-6 text-[var(--text-primary)]">
-                  ورود / ثبت‌نام
-                </h1>
-
-                <div className="flex flex-col gap-3.5 w-full">
-                  <button
-                    type="button"
-                    onClick={() => changeMode('signup')}
-                    className="w-full py-3.5 px-6 rounded-full bg-[var(--color-primary)] text-white font-bold text-base hover:bg-[var(--color-primary-dark)] transition-all shadow-sm hover:shadow cursor-pointer flex items-center justify-center gap-2.5"
-                  >
-                    <UserPlus className="w-5 h-5 shrink-0" />
-                    <span>ثبت‌نام</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => changeMode('login')}
-                    style={{ backgroundColor: 'var(--color-primary-dark)' }}
-                    className="w-full py-3.5 px-6 rounded-full text-white font-bold text-base border border-transparent transition-all shadow-xs hover:shadow-sm cursor-pointer flex items-center justify-center gap-2.5"
-                  >
-                    <Unlock className="w-5 h-5 shrink-0 text-white" />
-                    <span>ورود</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => changeMode('colleague')}
-                    style={{ backgroundColor: 'var(--color-primary-dark)' }}
-                    className="w-full py-3.5 px-6 rounded-full text-white font-bold text-base border border-transparent transition-all shadow-xs hover:shadow-sm cursor-pointer flex items-center justify-center gap-2.5"
-                  >
-                    <Briefcase className="w-5 h-5 shrink-0 text-white" />
-                    <span>ورود همکاران</span>
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
             {mode === 'login' && (
               <>
                 <h1>ورود به حساب مراجعین</h1>
@@ -321,13 +281,42 @@ export function AuthSoonPage() {
                   </button>
                 </form>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center', marginBottom: '24px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center', marginBottom: '24px' }}>
                   <button
                     type="button"
                     className="auth-text-btn"
                     onClick={() => changeMode('forgot')}
                   >
                     رمز عبورم را فراموش کرده‌ام
+                  </button>
+
+                  <p style={{ margin: 0, color: 'var(--text-secondary)', textAlign: 'center' }}>
+                    حساب کاربری ندارید؟{' '}
+                    <button
+                      type="button"
+                      className="auth-text-btn"
+                      onClick={() => changeMode('signup')}
+                    >
+                      ثبت‌نام کنید
+                    </button>
+                  </p>
+
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: '100%',
+                      height: '1px',
+                      background: 'var(--glass-border)',
+                      margin: '4px 0',
+                    }}
+                  />
+
+                  <button
+                    type="button"
+                    className="auth-text-btn"
+                    onClick={() => changeMode('colleague')}
+                  >
+                    ورود همکاران
                   </button>
                 </div>
               </>
@@ -377,9 +366,9 @@ export function AuthSoonPage() {
                   <button
                     type="button"
                     className="auth-text-btn"
-                    onClick={() => changeMode('select')}
+                    onClick={() => changeMode('login')}
                   >
-                    بازگشت به انتخاب نوع ورود
+                    بازگشت به ورود مراجعین
                   </button>
                 </div>
               </div>
@@ -449,6 +438,15 @@ export function AuthSoonPage() {
                     {loading ? 'در حال ساخت حساب...' : 'ثبت‌نام'}
                   </button>
                 </form>
+                <div style={{ marginBottom: '24px', textAlign: 'center' }}>
+                  <button
+                    type="button"
+                    className="auth-text-btn"
+                    onClick={() => changeMode('login')}
+                  >
+                    حساب دارید؟ وارد شوید
+                  </button>
+                </div>
               </>
             )}
 
