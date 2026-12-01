@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { loginColleague } from '../lib/colleagueAuth';
 import { Reveal } from '../components/Reveal';
 import { Footer } from '../components/Footer';
 
@@ -73,15 +72,27 @@ export function AuthSoonPage() {
         password: colleaguePassword,
       });
 
-      if (error) {
+      if (error || !data?.session || !data.user) {
         setError('ایمیل یا رمز عبور اشتباه است.');
-      } else if (data?.session) {
-        const access_token = data.session.access_token;
-        const refresh_token = data.session.refresh_token;
-        window.location.href = `https://app.panahpsych.ir/#access_token=${access_token}&refresh_token=${refresh_token}&type=recovery`;
-      } else {
-        setError('ایمیل یا رمز عبور اشتباه است.');
+        return;
       }
+
+      const { data: psychologist, error: authorizationError } = await supabase
+        .from('psychologists')
+        .select('id, status')
+        .eq('id', data.user.id)
+        .eq('status', 'active')
+        .maybeSingle();
+
+      if (authorizationError || !psychologist) {
+        await supabase.auth.signOut();
+        setError('این حساب اجازه ورود به بخش همکاران را ندارد.');
+        return;
+      }
+
+      const access_token = data.session.access_token;
+      const refresh_token = data.session.refresh_token;
+      window.location.href = `https://app.panahpsych.ir/#access_token=${encodeURIComponent(access_token)}&refresh_token=${encodeURIComponent(refresh_token)}&type=colleague`;
     } catch (err: any) {
       setError('ایمیل یا رمز عبور اشتباه است.');
     } finally {
