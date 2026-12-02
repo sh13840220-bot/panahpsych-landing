@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
 type Slot = { id: string; therapist: string; starts_at: string; kind: string };
 
 export function ClientsSoonPage() {
+  const { user, loading } = useAuth();
+  if (loading) return <main className="soon-container" role="status">در حال بررسی حساب…</main>;
+  if (!user) return <Navigate replace to="/auth-soon?mode=signup&redirect=/booking" />;
+  return <BookingForm />;
+}
+
+function BookingForm() {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState('');
@@ -42,6 +50,5 @@ export function ClientsSoonPage() {
       <label>نام و نام خانوادگی<input name="name" required maxLength={100} autoComplete="name" /></label>
       <button className="btn-primary" disabled={busy}>ثبت نوبت</button>
     </form> : <p>{ready ? 'فعلاً زمان آزادی برای رزرو وجود ندارد.' : !message && 'در حال دریافت زمان‌ها…'}</p>}
-    <Link to="/auth-soon">ورود به حساب مراجع</Link>
   </section></main>;
 }

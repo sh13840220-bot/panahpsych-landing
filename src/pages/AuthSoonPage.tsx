@@ -128,6 +128,7 @@ export function AuthSoonPage() {
         email: email.trim(),
         password,
         options: {
+          ...(redirectTarget === '/booking' && { emailRedirectTo: window.location.origin + '/booking' }),
           data: {
             full_name: fullName.trim(),
           },
