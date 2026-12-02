@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
-type Slot = { id: string; therapist: string; starts_at: string; kind: string };
+type Slot = { id: string; therapist: string; starts_at: string; kind: string; duration_minutes: number; office_name: string | null; office_address: string | null };
 
 export function ClientsSoonPage() {
   const { user, loading } = useAuth();
@@ -19,7 +19,7 @@ function BookingForm() {
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
-    const { data, error } = await supabase.rpc('available_appointments');
+    const { data, error } = await supabase.rpc('available_visits');
     setReady(!error);
     if (error) setMessage('دریافت زمان‌ها ممکن نشد. صفحه را دوباره باز کنید.');
     setSlots(data || []);
@@ -45,7 +45,7 @@ function BookingForm() {
     <p role="status">{message}</p>
     {slots.length ? <form onSubmit={reserve}>
       <label>زمان جلسه به وقت تهران<select required name="slot" defaultValue=""><option value="" disabled>انتخاب کنید</option>
-        {slots.map(s => <option key={s.id} value={s.id}>{s.therapist} · {new Date(s.starts_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' })} · {s.kind === 'online' ? 'آنلاین' : 'حضوری'}</option>)}
+        {slots.map(s => <option key={s.id} value={s.id}>{s.therapist} · {new Date(s.starts_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' })} تا {new Date(Date.parse(s.starts_at) + s.duration_minutes * 60000).toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran', timeStyle: 'short' })} · {s.kind === 'online' ? 'آنلاین' : s.kind === 'phone' ? 'تلفنی' : ['حضوری', s.office_name, s.office_address].filter(Boolean).join(' · ')}</option>)}
       </select></label>
       <label>نام و نام خانوادگی<input name="name" required maxLength={100} autoComplete="name" /></label>
       <button className="btn-primary" disabled={busy}>ثبت نوبت</button>
