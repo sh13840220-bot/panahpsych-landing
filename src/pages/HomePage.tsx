@@ -27,6 +27,7 @@ export function HomePage() {
               <p>
                 پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.
               </p>
+              <Link to="/booking" className="btn-primary">رزرو نوبت مشاوره</Link>
             </Reveal>
           </div>
         </section>
