@@ -26,6 +26,8 @@ import PsychologistChangePassword from './pages/PsychologistChangePassword';
 import PsychologistDashboard from './pages/PsychologistDashboard';
 import PsychologistProtectedRoute from './pages/PsychologistProtectedRoute';
 
+import { ClientsSoonPage } from './pages/ClientsSoonPage';
+
 export default function App() {
   useEffect(() => {
     try {
@@ -40,6 +42,7 @@ export default function App() {
       <ScrollProgress />
       <Header />
       <Routes>
+        <Route path="/booking" element={<ClientsSoonPage />} />
         <Route path="/" element={<HomePage />} />
         <Route path="/collaboration" element={<CollaborationPage />} />
         <Route path="/tests-soon" element={<PsychologyTestsPage />} />

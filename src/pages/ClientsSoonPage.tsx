@@ -1,25 +1,47 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
+import { supabase } from '../lib/supabase';
+
+type Slot = { id: string; therapist: string; starts_at: string; kind: string };
 
 export function ClientsSoonPage() {
-  return (
-    <>
-      <main className="soon-container">
-        <div className="container" style={{ display: 'flex', justifyContent: 'center' }}>
-          <Reveal className="soon-card glass">
-            <h1>به‌زودی</h1>
-            <p>
-              بخش مراجعه‌کنندگان پناه در حال آماده‌سازی است. به زودی می‌توانید از اینجا مسیر خود را برای پیدا کردن روانشناس مناسب آغاز کنید.
-            </p>
-            <Link to="/" className="btn-primary">
-              بازگشت به صفحه اصلی
-            </Link>
-          </Reveal>
-        </div>
-      </main>
-      <Footer />
-    </>
-  );
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [ready, setReady] = useState(false);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    const { data, error } = await supabase.rpc('available_appointments');
+    setReady(!error);
+    if (error) setMessage('دریافت زمان‌ها ممکن نشد. صفحه را دوباره باز کنید.');
+    setSlots(data || []);
+  }
+  useEffect(() => { void refresh(); }, []);
+
+  async function reserve(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    setBusy(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { setMessage('برای رزرو ابتدا وارد حساب مراجع شوید.'); return; }
+      const { data, error } = await supabase.rpc('reserve_appointment', {
+        slot_id: values.get('slot'), display_name: values.get('name')
+      });
+      setMessage(error ? 'ثبت رزرو ممکن نشد.' : data ? 'نوبت شما ثبت شد.' : 'این زمان قابل رزرو نیست.');
+      await refresh();
+    } finally { setBusy(false); }
+  }
+  return <main className="soon-container" dir="rtl"><section className="soon-card glass">
+    <h1>رزرو نوبت مشاوره</h1>
+    <p role="status">{message}</p>
+    {slots.length ? <form onSubmit={reserve}>
+      <label>زمان جلسه به وقت تهران<select required name="slot" defaultValue=""><option value="" disabled>انتخاب کنید</option>
+        {slots.map(s => <option key={s.id} value={s.id}>{s.therapist} · {new Date(s.starts_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' })} · {s.kind === 'online' ? 'آنلاین' : 'حضوری'}</option>)}
+      </select></label>
+      <label>نام و نام خانوادگی<input name="name" required maxLength={100} autoComplete="name" /></label>
+      <button className="btn-primary" disabled={busy}>ثبت نوبت</button>
+    </form> : <p>{ready ? 'فعلاً زمان آزادی برای رزرو وجود ندارد.' : !message && 'در حال دریافت زمان‌ها…'}</p>}
+    <Link to="/auth-soon">ورود به حساب مراجع</Link>
+  </section></main>;
 }
