@@ -69,6 +69,7 @@ export const MobileMenu = React.memo(function MobileMenu({
   return (
     <div className={`mobile-menu ${isOpen ? 'open' : ''}`}>
       <div className="mobile-menu-inner">
+        <NavLink to="/booking" onClick={onClose}>رزرو نوبت مشاوره</NavLink>
         <NavLink to="/collaboration" onClick={onClose}>
           همکاری
         </NavLink>
@@ -138,6 +139,7 @@ export const Header = React.memo(function Header() {
           <div className="nav-group">
             {/* Desktop Nav Links */}
             <div className="nav-links">
+              <NavLink to="/booking">رزرو نوبت مشاوره</NavLink>
               <NavLink to="/collaboration">همکاری با ما</NavLink>
 
               <div
