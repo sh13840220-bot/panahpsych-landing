@@ -1,54 +1,573 @@
-import React, { useEffect, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import React, { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  ChevronLeft,
+  MapPin,
+  Video,
+  Phone,
+  CalendarDays,
+  Globe2,
+  GraduationCap,
+  UserRound,
+  Search,
+  Check,
+  Clock3,
+  ReceiptText,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import {
+  Visit,
+  Mode,
+  Payment,
+  modes,
+  dayLabel,
+  timeLabel,
+  normalize,
+  office,
+  fa,
+  fee,
+  provinces,
+} from '../booking/visits';
+import { PaymentStep } from '../booking/PaymentStep';
+import '../booking/booking.css';
 
-type Slot = { id: string; therapist: string; starts_at: string; kind: string; duration_minutes: number; office_name: string | null; office_address: string | null };
+const choices = [
+  { key: 'in_person', icon: MapPin, hint: 'دیدار در مطب درمانگر' },
+  { key: 'online', icon: Video, hint: 'گفت‌وگوی تصویری از راه دور' },
+  { key: 'phone', icon: Phone, hint: 'گفت‌وگو با تماس تلفنی' },
+] as const;
+const stages = ['نوع مشاوره', 'روز', 'محل زندگی', 'درمانگر', 'ساعت', 'پرداخت'];
+const titles = [
+  'چه نوع مشاوره‌ای می‌خواهید؟',
+  'چه روزی برایتان مناسب است؟',
+  'کجا زندگی می‌کنید؟',
+  'درمانگرتان را انتخاب کنید',
+  'ساعت ویزیت را انتخاب کنید',
+  'بررسی و پرداخت',
+];
+const statusText = {
+  waiting: 'در انتظار پرداخت',
+  review: 'در حال بررسی',
+  late: 'نیاز به پیگیری',
+  confirmed: 'قطعی',
+  rejected: 'تأیید نشد',
+  cancelled: 'لغو شد',
+};
+
+function Therapist({ visit }: { visit: Visit }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="bk-person">
+      {visit.photo_url && !failed ? (
+        <img
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          src={visit.photo_url}
+          alt={visit.therapist}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className="bk-avatar">
+          <UserRound size={34} />
+        </span>
+      )}
+      <div>
+        <strong>{visit.therapist}</strong>
+        <p>
+          <GraduationCap size={17} />
+          {visit.degree || 'مدرک ثبت نشده'}
+        </p>
+        <span>{visit.specialty || 'تخصص ثبت نشده'}</span>
+      </div>
+    </div>
+  );
+}
 
 export function ClientsSoonPage() {
   const { user, loading } = useAuth();
-  if (loading) return <main className="soon-container" role="status">در حال بررسی حساب…</main>;
+  if (loading)
+    return (
+      <main className="bk" role="status">
+        در حال بررسی حساب…
+      </main>
+    );
   if (!user) return <Navigate replace to="/auth-soon?mode=signup&redirect=/booking" />;
-  return <BookingForm />;
+  return <BookingFlow key={user.id} initialName={user.user_metadata?.full_name || ''} />;
 }
 
-function BookingForm() {
-  const [slots, setSlots] = useState<Slot[]>([]);
-  const [ready, setReady] = useState(false);
-  const [message, setMessage] = useState('');
+export function BookingFlow({ initialName }: { initialName: string; key?: string }) {
+  const [step, setStep] = useState(0);
+  const [kind, setKind] = useState<Mode>('in_person');
+  const [day, setDay] = useState('');
+  const [days, setDays] = useState<string[]>([]);
+  const [slots, setSlots] = useState<Visit[]>([]);
+  const [abroad, setAbroad] = useState(false);
+  const [province, setProvince] = useState('');
+  const [city, setCity] = useState('');
+  const [country, setCountry] = useState('');
+  const [query, setQuery] = useState('');
+  const [therapist, setTherapist] = useState('');
+  const [slot, setSlot] = useState<Visit | null>(null);
+  const [name, setName] = useState(initialName);
+  const [order, setOrder] = useState<Payment | null>(null);
+  const [orders, setOrders] = useState<Payment[]>([]);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
-
-  async function refresh() {
-    const { data, error } = await supabase.rpc('available_visits');
-    setReady(!error);
-    if (error) setMessage('دریافت زمان‌ها ممکن نشد. صفحه را دوباره باز کنید.');
-    setSlots(data || []);
+  const [historyError, setHistoryError] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const location = abroad ? [country.trim(), city.trim()] : [province, city.trim()];
+  const officeMatches = (v: Visit) => {
+    if (kind !== 'in_person') return true;
+    const countryMatch = normalize(v.country) === normalize(abroad ? country : 'ایران');
+    return (
+      countryMatch &&
+      (abroad || normalize(province) === normalize(v.province)) &&
+      normalize(city) === normalize(v.city)
+    );
+  };
+  const groups = new Map<string, Visit[]>();
+  for (const v of slots.filter(officeMatches)) {
+    if (!groups.has(v.psychologist_id)) groups.set(v.psychologist_id, []);
+    groups.get(v.psychologist_id)!.push(v);
   }
-  useEffect(() => { void refresh(); }, []);
-
-  async function reserve(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    setBusy(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { setMessage('برای رزرو ابتدا وارد حساب مراجع شوید.'); return; }
-      const { data, error } = await supabase.rpc('reserve_appointment', {
-        slot_id: values.get('slot'), display_name: values.get('name')
+  const results = [...groups.values()].filter(([v]) =>
+    normalize(v.therapist + ' ' + (v.specialty || '')).includes(normalize(query)),
+  );
+  const times = groups.get(therapist) || [];
+  function go(next: number) {
+    setStep(next);
+    setError('');
+    setQuery('');
+    if (next < 5) setSlot(null);
+    if (next < 4) setTherapist('');
+    if (next <= 1) setDay('');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+  }, [step, order?.id]);
+  useEffect(() => {
+    if (step !== 0 || order) return;
+    let active = true;
+    async function history() {
+      const result = await supabase
+        .from('booking_payments')
+        .select('id,therapist,starts_at,kind,duration_minutes,office,fee_toman,expires_at,status')
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (active) {
+        setOrders(result.data || []);
+        setHistoryError(!!result.error);
+      }
+    }
+    void history();
+    return () => {
+      active = false;
+    };
+  }, [order, step, retry]);
+  useEffect(() => {
+    if (step < 1 || step > 3 || order) return;
+    let active = true;
+    async function load() {
+      setPending(true);
+      setError('');
+      const { data, error } = await supabase.rpc('booking_options', {
+        mode: kind,
+        visit_day: day || null,
       });
-      setMessage(error ? 'ثبت رزرو ممکن نشد.' : data ? 'نوبت شما ثبت شد.' : 'این زمان قابل رزرو نیست.');
-      await refresh();
-    } finally { setBusy(false); }
+      if (!active) return;
+      if (error || !data) setError('دریافت زمان‌های آزاد ممکن نشد.');
+      setDays(data?.days || []);
+      setSlots(data?.slots || []);
+      setPending(false);
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [step, kind, day, retry, order]);
+
+  async function checkout(e: React.FormEvent) {
+    e.preventDefault();
+    if (!slot?.fee_toman || busy || name.trim().length < 2) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { data, error } = await supabase.rpc('start_booking', {
+        visit: slot.id,
+        full_name_input: name.trim(),
+        location_input: location.join('، '),
+        quoted_fee: slot.fee_toman,
+        expected_start: slot.starts_at,
+        expected_kind: kind,
+        expected_duration: slot.duration_minutes,
+        expected_office: office(slot),
+      });
+      if (error || !data) {
+        setError(
+          error?.message?.includes('unavailable') || error?.message?.includes('quote_changed')
+            ? 'این زمان یا تعرفه تغییر کرده است. فهرست را دوباره ببینید.'
+            : 'آماده‌سازی پرداخت انجام نشد. دوباره تلاش کنید.',
+        );
+      } else setOrder(data);
+    } finally {
+      setBusy(false);
+    }
   }
-  return <main className="soon-container" dir="rtl"><section className="soon-card glass">
-    <h1>رزرو نوبت مشاوره</h1>
-    <p role="status">{message}</p>
-    {slots.length ? <form onSubmit={reserve}>
-      <label>زمان جلسه به وقت تهران<select required name="slot" defaultValue=""><option value="" disabled>انتخاب کنید</option>
-        {slots.map(s => <option key={s.id} value={s.id}>{s.therapist} · {new Date(s.starts_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' })} تا {new Date(Date.parse(s.starts_at) + s.duration_minutes * 60000).toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran', timeStyle: 'short' })} · {s.kind === 'online' ? 'آنلاین' : s.kind === 'phone' ? 'تلفنی' : ['حضوری', s.office_name, s.office_address].filter(Boolean).join(' · ')}</option>)}
-      </select></label>
-      <label>نام و نام خانوادگی<input name="name" required maxLength={100} autoComplete="name" /></label>
-      <button className="btn-primary" disabled={busy}>ثبت نوبت</button>
-    </form> : <p>{ready ? 'فعلاً زمان آزادی برای رزرو وجود ندارد.' : !message && 'در حال دریافت زمان‌ها…'}</p>}
-  </section></main>;
+  const progress = order ? 5 : step;
+  return (
+    <main className="bk" dir="rtl">
+      <div className="bk-top">
+        <span>
+          <CalendarDays size={19} />
+          رزرو نوبت مشاوره
+        </span>
+        {!order && step > 0 && (
+          <button disabled={busy} onClick={() => go(step - 1)}>
+            <ArrowRight size={17} />
+            بازگشت
+          </button>
+        )}
+      </div>
+      <ol className="bk-track" aria-label="مراحل رزرو">
+        {stages.map((stage, i) => (
+          <li
+            key={stage}
+            aria-current={i === progress ? 'step' : undefined}
+            className={i <= progress ? 'done' : ''}
+          >
+            <span />
+            {stage}
+          </li>
+        ))}
+      </ol>
+      <section className="bk-sheet">
+        {order ? (
+          <PaymentStep
+            order={order}
+            update={setOrder}
+            close={() => {
+              setOrder(null);
+              go(0);
+            }}
+          />
+        ) : (
+          <>
+            <h1 tabIndex={-1} ref={title}>
+              {titles[step]}
+            </h1>
+            {step > 0 && (
+              <div className="bk-summary">
+                <button onClick={() => go(0)} disabled={busy}>
+                  {modes[kind]}
+                </button>
+                {day && (
+                  <button disabled={busy} onClick={() => go(1)}>
+                    {dayLabel(day)}
+                  </button>
+                )}
+                {step > 2 && (
+                  <button disabled={busy} onClick={() => go(2)}>
+                    {location.join('، ')}
+                  </button>
+                )}
+              </div>
+            )}
+            {step === 0 && (
+              <div className="bk-kinds">
+                {choices.map(({ key, icon: Icon, hint }) => (
+                  <button
+                    key={key}
+                    className={'bk-choice bk-' + key}
+                    onClick={() => {
+                      setKind(key);
+                      go(1);
+                    }}
+                  >
+                    <span className="bk-icon">
+                      <Icon size={27} strokeWidth={1.7} />
+                    </span>
+                    <span>
+                      <strong>{modes[key]}</strong>
+                      <small>{hint}</small>
+                    </span>
+                    <ChevronLeft size={21} />
+                  </button>
+                ))}
+              </div>
+            )}
+            {error && (
+              <div role="alert" className="bk-note">
+                {error}
+                <button
+                  className="bk-link"
+                  onClick={() => (step === 5 ? go(3) : setRetry((n) => n + 1))}
+                >
+                  {step === 5 ? 'مشاهدهٔ درمانگران' : 'تلاش دوباره'}
+                </button>
+              </div>
+            )}
+            {pending && step > 0 && step < 4 && <p role="status">در حال دریافت نوبت‌ها…</p>}
+            {!pending && !error && step === 1 && (
+              <>
+                {days.length ? (
+                  <>
+                    <p className="bk-sub">روزهای دارای نوبت آزاد، به وقت تهران</p>
+                    <div className="bk-dates">
+                      {days.map((d) => (
+                        <button
+                          key={d}
+                          onClick={() => {
+                            setDay(d);
+                            go(2);
+                          }}
+                        >
+                          {dayLabel(d)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="bk-note">
+                    فعلاً برای مشاورهٔ {modes[kind]} زمانی آزاد نیست.
+                    <button className="bk-link" onClick={() => go(0)}>
+                      انتخاب نوع دیگر
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+            {step === 2 && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  go(3);
+                }}
+              >
+                <div className="bk-switch">
+                  {[false, true].map((a) => (
+                    <button
+                      type="button"
+                      key={String(a)}
+                      aria-pressed={abroad === a}
+                      onClick={() => {
+                        setAbroad(a);
+                        setCity('');
+                      }}
+                    >
+                      {a ? <Globe2 size={19} /> : <MapPin size={19} />}
+                      {a ? 'خارج از کشور' : 'داخل ایران'}
+                    </button>
+                  ))}
+                </div>
+                <div className="bk-fields">
+                  {abroad ? (
+                    <label>
+                      کشور
+                      <input
+                        required
+                        maxLength={80}
+                        value={country}
+                        placeholder="نام کشور"
+                        onChange={(e) => setCountry(e.target.value)}
+                      />
+                    </label>
+                  ) : (
+                    <label>
+                      استان
+                      <select
+                        required
+                        value={province}
+                        onChange={(e) => {
+                          setProvince(e.target.value);
+                          setCity('');
+                        }}
+                      >
+                        <option value="">انتخاب استان</option>
+                        {provinces.map((p) => (
+                          <option key={p}>{p}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    شهر
+                    <input
+                      required
+                      maxLength={80}
+                      list="bk-cities"
+                      value={city}
+                      placeholder="نام شهر"
+                      onChange={(e) => setCity(e.target.value)}
+                    />
+                  </label>
+                  <datalist id="bk-cities">
+                    {[
+                      ...new Set(
+                        slots
+                          .filter((v) => (abroad ? v.country === country : v.province === province))
+                          .map((v) => v.city)
+                          .filter(Boolean),
+                      ),
+                    ].map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                </div>
+                <p className="bk-sub">
+                  {kind === 'in_person'
+                    ? 'مطب‌های همین شهر را نمایش می‌دهیم.'
+                    : 'برای مشاورهٔ غیرحضوری می‌توانید درمانگران همهٔ شهرها را ببینید.'}
+                </p>
+                <button className="bk-main" disabled={pending || !location.every(Boolean)}>
+                  مشاهدهٔ درمانگران
+                  <ChevronLeft size={18} />
+                </button>
+              </form>
+            )}
+            {!pending && !error && step === 3 && (
+              <>
+                {groups.size > 1 && (
+                  <label className="bk-search">
+                    <Search size={18} />
+                    <input
+                      value={query}
+                      aria-label="جست‌وجوی درمانگر"
+                      placeholder="نام یا تخصص درمانگر"
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                )}
+                {!results.length && (
+                  <div className="bk-note">
+                    {query
+                      ? 'درمانگری با این مشخصات پیدا نشد.'
+                      : 'برای این انتخاب فعلاً نوبت آزادی نداریم.'}
+                    <button className="bk-link" onClick={() => (query ? setQuery('') : go(1))}>
+                      {query ? 'پاک کردن جست‌وجو' : 'تغییر روز'}
+                    </button>
+                  </div>
+                )}
+                <div className="bk-grid">
+                  {results.map((list) => (
+                    <button
+                      key={list[0].psychologist_id}
+                      className="bk-card"
+                      onClick={() => {
+                        setTherapist(list[0].psychologist_id);
+                        go(4);
+                      }}
+                    >
+                      <Therapist visit={list[0]} />
+                      <span className="bk-card-link">
+                        {fa(list.length)} نوبت آزاد
+                        <span>
+                          ساعت‌ها و هزینه <ChevronLeft size={17} />
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {step === 4 && times.length > 0 && (
+              <>
+                <Therapist visit={times[0]} />
+                <p className="bk-sub">ساعت‌ها به وقت تهران هستند.</p>
+                <div className="bk-times">
+                  {times.map((v) => (
+                    <button
+                      className="bk-slot"
+                      key={v.id}
+                      disabled={!v.fee_toman}
+                      onClick={() => {
+                        setSlot(v);
+                        go(5);
+                      }}
+                    >
+                      <span>
+                        <strong>
+                          <Clock3 size={16} />
+                          {timeLabel(v)}
+                        </strong>
+                        <small>{fa(v.duration_minutes)} دقیقه</small>
+                        {office(v) && <small>{office(v)}</small>}
+                      </span>
+                      <span>
+                        {fee(v.fee_toman)}
+                        {v.fee_toman && <ChevronLeft size={16} />}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {step === 5 && slot && (
+              <form onSubmit={checkout}>
+                <Therapist visit={slot} />
+                <div className="bk-invoice">
+                  <strong>
+                    {dayLabel(slot.starts_at)}، {timeLabel(slot)} به وقت تهران
+                  </strong>
+                  <p>
+                    {modes[kind]} · {fa(slot.duration_minutes)} دقیقه
+                  </p>
+                  {office(slot) && <p>{office(slot)}</p>}
+                  <b>{fee(slot.fee_toman)}</b>
+                </div>
+                <label>
+                  نام و نام خانوادگی مراجع
+                  <input
+                    required
+                    value={name}
+                    maxLength={100}
+                    autoComplete="name"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <p className="bk-sub">
+                  برای پرداخت در بلو تا ۱۵ دقیقه فرصت دارید. پس از بررسی کد پیگیری و مبلغ واریزی، نوبت
+                  قطعی می‌شود.
+                </p>
+                <button className="bk-main" disabled={busy || name.trim().length < 2}>
+                  {busy ? 'در حال بررسی نوبت…' : 'ادامه و پرداخت با بلو'}
+                  <Check size={18} />
+                </button>
+              </form>
+            )}
+          </>
+        )}
+      </section>
+      {!order && !step && orders.length > 0 && (
+        <section className="bk-history">
+          <h2>
+            <ReceiptText size={18} />
+            پیگیری نوبت و پرداخت
+          </h2>
+          {orders.map((p) => (
+            <button key={p.id} onClick={() => setOrder(p)}>
+              <span>
+                {p.therapist} · {dayLabel(p.starts_at)} · {timeLabel(p)}
+              </span>
+              <b>
+                {p.status === 'waiting' && Date.parse(p.expires_at) <= Date.now()
+                  ? 'پایان مهلت'
+                  : statusText[p.status]}
+              </b>
+            </button>
+          ))}
+        </section>
+      )}
+      {historyError && !step && (
+        <button className="bk-link" onClick={() => setRetry((v) => v + 1)}>
+          دریافت دوبارهٔ وضعیت پرداخت‌ها
+        </button>
+      )}
+    </main>
+  );
 }
