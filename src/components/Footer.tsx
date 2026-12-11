@@ -183,7 +183,9 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
               onError={() => setSealLoaded(false)}
               style={{ cursor: 'pointer', display: sealLoaded ? 'block' : 'none' }}
             />
-            {!sealLoaded && <span style={{ textDecoration: 'underline' }}>استعلام ای‌نماد</span>}
+            {!sealLoaded && (
+              <img src="/enamad-mark.svg" width={66} height={66} alt="ای‌نماد" />
+            )}
           </a>
         </div>
       </footer>
