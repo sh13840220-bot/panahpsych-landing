@@ -16,6 +16,29 @@ export function PaymentStep({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(Date.now);
+  const [digipay, setDigipay] = useState(false);
+  const [phone, setPhone] = useState('');
+  useEffect(() => {
+    let active = true;
+    supabase.functions.invoke('digipay', { body: { check: true } }).then(({ data }) => {
+      if (active) setDigipay(Boolean(data?.ready));
+    });
+    return () => { active = false; };
+  }, []);
+  async function payWithDigipay() {
+    setBusy(true);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('digipay', {
+        body: { paymentId: order.id, phone },
+      });
+      if (error || !data?.redirectUrl) throw new Error();
+      window.location.assign(data.redirectUrl);
+    } catch {
+      setNotice('اتصال به دیجی‌پی انجام نشد. وضعیت نوبت و مهلت پرداخت را بررسی کنید.');
+      setBusy(false);
+    }
+  }
   const waiting = order.status === 'waiting';
   const seconds = Math.ceil((Date.parse(order.expires_at) - now) / 1000);
   useEffect(() => {
@@ -64,7 +87,7 @@ export function PaymentStep({
     }
   }
   const heading = {
-    waiting: seconds > 0 ? 'پرداخت با بلو' : 'مهلت پرداخت تمام شد',
+    waiting: seconds > 0 ? 'پرداخت هزینهٔ نوبت' : 'مهلت پرداخت تمام شد',
     review: 'در انتظار بررسی پرداخت',
     late: 'پرداخت نیاز به پیگیری دارد',
     rejected: 'پرداخت تأیید نشد',
@@ -110,6 +133,20 @@ export function PaymentStep({
             این ساعت برای شما تا {fa(Math.floor(seconds / 60))} دقیقه و {fa(seconds % 60)} ثانیهٔ دیگر نگه
             داشته می‌شود.
           </p>
+          {digipay && seconds > 60 && (
+            <form onSubmit={event => { event.preventDefault(); void payWithDigipay(); }}>
+              <label>
+                شماره همراه دیجی‌پی
+                <input type="tel" dir="ltr" autoComplete="tel" required pattern="09[0-9]{9}"
+                  placeholder="09xxxxxxxxx" value={phone}
+                  onChange={event => setPhone(event.target.value.replace(/[۰-۹٠-٩]/g, digit =>
+                    String(digit.charCodeAt(0) % 16)).replace(/\s/g, ''))} />
+              </label>
+              <button className="bk-main" disabled={busy} type="submit">
+                پرداخت با دیجی‌پی <ExternalLink size={18} />
+              </button>
+            </form>
+          )}
           <p>
             در صفحهٔ بلو مبلغ را با توجه به واحد آن دستی وارد کنید. بعد از پرداخت به این صفحه برگردید و کد
             پیگیری را ثبت کنید.
