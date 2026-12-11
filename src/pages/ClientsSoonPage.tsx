@@ -531,11 +531,11 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
                   />
                 </label>
                 <p className="bk-sub">
-                  برای پرداخت در بلو تا ۱۵ دقیقه فرصت دارید. پس از بررسی کد پیگیری و مبلغ واریزی، نوبت
+                  برای پرداخت تا ۱۵ دقیقه فرصت دارید. پس از تأیید پرداخت، نوبت
                   قطعی می‌شود.
                 </p>
                 <button className="bk-main" disabled={busy || name.trim().length < 2}>
-                  {busy ? 'در حال بررسی نوبت…' : 'ادامه و پرداخت با بلو'}
+                  {busy ? 'در حال بررسی نوبت…' : 'ادامه و انتخاب روش پرداخت'}
                   <Check size={18} />
                 </button>
               </form>
