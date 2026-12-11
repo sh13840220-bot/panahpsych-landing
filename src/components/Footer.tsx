@@ -153,8 +153,18 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
             justifyContent: 'center',
             width: '100%',
             margin: '16px 0',
+            alignItems: 'center',
+            gap: '12px',
           }}
         >
+          <img
+            src="/blubank.svg"
+            alt="پرداخت با بلو"
+            width={84}
+            height={84}
+            loading="lazy"
+            style={{ backgroundColor: '#fff', borderRadius: '16px' }}
+          />
           <a
             referrerPolicy="origin"
             target="_blank"
