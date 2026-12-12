@@ -341,7 +341,7 @@ export const SEARCH_INDEX: SearchItem[] = [
     description:
       "ورود ویژه متخصصان و مشاوران به پنل اختصاصی",
     category: "خدمات",
-    path: "/ravanshenas/login",
+    path: "/darmangar",
     tags: [
       "روانشناس",
       "پنل مشاور",

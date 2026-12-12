@@ -1,6 +1,6 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { AuthSoonPage } from './AuthSoonPage';
 
 export default function PsychologistLogin() {
-  return <Navigate to="/auth-soon?mode=colleague" replace />;
+  return <AuthSoonPage therapist />;
 }
