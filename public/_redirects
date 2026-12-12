@@ -2,3 +2,5 @@
 /darmangar/ /index.html 200
 /ravanshenas/login /index.html 200
 /auth-soon /index.html 200
+/zibal-return https://acacyggmexbcbuggzwba.supabase.co/functions/v1/zibal/callback 302
+/booking /index.html 200

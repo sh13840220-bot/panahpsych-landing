@@ -117,6 +117,7 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [gatewayNotice, setGatewayNotice] = useState('');
   const [historyError, setHistoryError] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const location = abroad ? [country.trim(), city.trim()] : [province, city.trim()];
@@ -161,6 +162,16 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
         .order('created_at', { ascending: false })
         .limit(20);
       if (active) {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('zibal')) {
+          const payment = result.data?.find(row => row.id === params.get('booking'));
+          if (payment?.status === 'confirmed' && params.get('zibal') === 'confirmed') {
+            setOrder(payment);
+          } else {
+            setGatewayNotice('اگر مبلغ از حسابتان کم شده، دوباره پرداخت نکنید. وضعیت نوبت را پایین صفحه ببینید و برای پیگیری با رسید زیبال به پشتیبانی پناه پیام بدهید.');
+          }
+          window.history.replaceState(window.history.state, '', window.location.pathname);
+        }
         setOrders(result.data || []);
         setHistoryError(!!result.error);
       }

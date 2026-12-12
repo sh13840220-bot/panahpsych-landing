@@ -1,0 +1,2 @@
+[functions.zibal]
+verify_jwt = false

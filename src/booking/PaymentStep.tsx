@@ -16,26 +16,30 @@ export function PaymentStep({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(Date.now);
+  const [zibal, setZibal] = useState(false);
   const [digipay, setDigipay] = useState(false);
   const [phone, setPhone] = useState('');
   useEffect(() => {
     let active = true;
+    supabase.functions.invoke('zibal', { body: { check: true } }).then(({ data }) => {
+      if (active) setZibal(data?.ready === true);
+    });
     supabase.functions.invoke('digipay', { body: { check: true } }).then(({ data }) => {
       if (active) setDigipay(Boolean(data?.ready));
     });
     return () => { active = false; };
   }, []);
-  async function payWithDigipay() {
+  async function payOnline(provider: 'digipay' | 'zibal') {
     setBusy(true);
     setNotice('');
     try {
-      const { data, error } = await supabase.functions.invoke('digipay', {
-        body: { paymentId: order.id, phone },
+      const { data, error } = await supabase.functions.invoke(provider, {
+        body: { paymentId: order.id, ...(provider === 'digipay' ? { phone } : {}) },
       });
       if (error || !data?.redirectUrl) throw new Error();
       window.location.assign(data.redirectUrl);
     } catch {
-      setNotice('اتصال به دیجی‌پی انجام نشد. وضعیت نوبت و مهلت پرداخت را بررسی کنید.');
+      setNotice('اتصال به درگاه انجام نشد. وضعیت نوبت و مهلت پرداخت را بررسی کنید.');
       setBusy(false);
     }
   }
@@ -133,8 +137,14 @@ export function PaymentStep({
             این ساعت برای شما تا {fa(Math.floor(seconds / 60))} دقیقه و {fa(seconds % 60)} ثانیهٔ دیگر نگه
             داشته می‌شود.
           </p>
+          {zibal && seconds > 60 && (
+            <button className="bk-main" type="button" disabled={busy}
+              onClick={() => void payOnline('zibal')}>
+              پرداخت با زیبال <ExternalLink size={18} />
+            </button>
+          )}
           {digipay && seconds > 60 && (
-            <form onSubmit={event => { event.preventDefault(); void payWithDigipay(); }}>
+            <form onSubmit={event => { event.preventDefault(); void payOnline('digipay'); }}>
               <label>
                 شماره همراه دیجی‌پی
                 <input type="tel" dir="ltr" autoComplete="tel" required pattern="09[0-9]{9}"
@@ -155,6 +165,7 @@ export function PaymentStep({
             className="bk-main"
             target="_blank"
             rel="noopener noreferrer"
+            onClick={event => { if (busy) event.preventDefault(); }}
             href="https://blubiz.sb24.com/s/m2GxkyKm"
           >
             رفتن به بلو برای پرداخت <ExternalLink size={18} />
