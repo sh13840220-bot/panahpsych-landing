@@ -31,7 +31,9 @@ import { ClientsSoonPage } from './pages/ClientsSoonPage';
 
 export default function App() {
   const { search } = useLocation();
-  const paymentReturn = new URLSearchParams(search).has('zibal');
+  const params = new URLSearchParams(search);
+  const paymentReturn = params.has('zibal') || params.has('digipay');
+  const forgot = params.get('mode') === 'forgot';
   useEffect(() => {
     try {
       localStorage.removeItem('panah-selected-font');
@@ -47,7 +49,7 @@ export default function App() {
       <SiteDisplay>
       <Routes>
         <Route path="/booking" element={<ClientsSoonPage />} />
-        <Route path="/" element={paymentReturn ? <Navigate replace to={'/booking' + search} /> : <HomePage />} />
+        <Route path="/" element={paymentReturn ? <Navigate replace to={'/booking' + search} /> : forgot ? <Navigate replace to="/auth-soon?mode=forgot" /> : <HomePage />} />
         <Route path="/collaboration" element={<CollaborationPage />} />
         <Route path="/tests-soon" element={<PsychologyTestsPage />} />
         <Route path="/assessments" element={<PsychologyTestsPage />} />
