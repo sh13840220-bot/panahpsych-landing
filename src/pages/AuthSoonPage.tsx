@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
@@ -7,7 +7,7 @@ import { Footer } from '../components/Footer';
 
 type AuthMode = 'select' | 'login' | 'signup' | 'forgot' | 'colleague';
 
-export function AuthSoonPage() {
+export function AuthSoonPage({ therapist = false }: { therapist?: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -19,7 +19,7 @@ export function AuthSoonPage() {
   const [mode, setMode] = useState<AuthMode>(() => {
     if (initialModeParam === 'signup') return 'signup';
     if (initialModeParam === 'login') return 'login';
-    if (initialModeParam === 'colleague') return 'colleague';
+    if (therapist || initialModeParam === 'colleague') return 'colleague';
     if (initialModeParam === 'forgot') return 'forgot';
     return 'login';
   });
@@ -86,7 +86,7 @@ export function AuthSoonPage() {
 
       if (authorizationError || !psychologist) {
         await supabase.auth.signOut();
-        setError('این حساب اجازه ورود به بخش همکاران را ندارد.');
+        setError('این حساب اجازه ورود به بخش درمانگران را ندارد.');
         return;
       }
 
@@ -237,6 +237,10 @@ export function AuthSoonPage() {
     setConfirmPassword('');
   };
 
+  if (!therapist && initialModeParam === 'colleague') {
+    return <Navigate to="/darmangar" replace />;
+  }
+
   return (
     <>
       <main className="soon-container">
@@ -326,9 +330,9 @@ export function AuthSoonPage() {
                   <button
                     type="button"
                     className="auth-text-btn"
-                    onClick={() => changeMode('colleague')}
+                    onClick={() => navigate('/darmangar')}
                   >
-                    ورود همکاران
+                    ورود درمانگران
                   </button>
                 </div>
               </>
@@ -336,7 +340,7 @@ export function AuthSoonPage() {
 
             {mode === 'colleague' && (
               <div id="login-box">
-                <h3 className="text-xl font-bold mb-4 text-[var(--text-primary)] text-center">ورود همکاران</h3>
+                <h3 className="text-xl font-bold mb-4 text-[var(--text-primary)] text-center">ورود درمانگران</h3>
 
                 <form id="psychologistLoginForm" onSubmit={handleColleagueLogin} className="auth-form">
                   <input
@@ -378,7 +382,7 @@ export function AuthSoonPage() {
                   <button
                     type="button"
                     className="auth-text-btn"
-                    onClick={() => changeMode('login')}
+                    onClick={() => navigate('/auth-soon')}
                   >
                     بازگشت به ورود مراجعین
                   </button>

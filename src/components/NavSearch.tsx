@@ -337,15 +337,15 @@ export const SEARCH_INDEX: SearchItem[] = [
 
   {
     id: "psychologist-login",
-    title: "ورود همکاران و روانشناسان",
+    title: "ورود درمانگران",
     description:
       "ورود ویژه متخصصان و مشاوران به پنل اختصاصی",
     category: "خدمات",
-    path: "/ravanshenas/login",
+    path: "/darmangar",
     tags: [
       "روانشناس",
       "پنل مشاور",
-      "ورود همکاران",
+      "ورود درمانگران",
     ],
   },
 

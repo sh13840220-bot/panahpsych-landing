@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardPage } from './pages/DashboardPage';
 import { Header } from './components/Header';
 import { ScrollProgress } from './components/ScrollProgress';
@@ -66,11 +66,12 @@ export default function App() {
         <Route path="/assessments/dass-21" element={<Dass21QuizPage />} />
         <Route path="/articles-soon" element={<ArticlesSoonPage />} />
         <Route path="/auth-soon" element={<AuthSoonPage />} />
+        <Route path="/darmangar" element={<PsychologistLogin />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/assessment-results" element={<AssessmentResultsPage />} />
 
         {/* ورود جداگانه‌ی روانشناسان */}
-        <Route path="/ravanshenas/login" element={<PsychologistLogin />} />
+        <Route path="/ravanshenas/login" element={<Navigate to="/darmangar" replace />} />
         <Route
           path="/ravanshenas/change-password"
           element={<PsychologistChangePassword />}

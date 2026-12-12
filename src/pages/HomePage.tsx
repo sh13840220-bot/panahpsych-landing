@@ -43,9 +43,9 @@ export function HomePage() {
             ) : (
               <StaggerGrid className="bento-grid" staggerDelay={0.15}>
                 <StaggerItem className="card-large glass">
-                  <h2>می‌خواهید همکار ما باشید؟</h2>
+                  <h2>می‌خواهید به جمع درمانگران پناه بپیوندید؟</h2>
                   <p>
-                    اگر روانشناس هستید و می‌خواهید به جمع همکاران پناه بپیوندید، اینجا شروع کنید.
+                    اگر روانشناس هستید و می‌خواهید به جمع درمانگران پناه بپیوندید، اینجا شروع کنید.
                   </p>
                   <Link to="/collaboration" className="btn-primary">
                     همکاری با ما
