@@ -109,6 +109,8 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
   const [kind, setKind] = useState<Mode>('in_person');
   const [day, setDay] = useState('');
   const [days, setDays] = useState<string[]>([]);
+  const { user: viewer } = useAuth();
+  const ownSlotMessage = 'با حساب درمانگر نمی‌توانید نوبت خودتان را رزرو کنید. با حساب جداگانهٔ مراجع وارد شوید یا درمانگر دیگری انتخاب کنید.';
   const [slots, setSlots] = useState<Visit[]>([]);
   const [abroad, setAbroad] = useState(false);
   const [province, setProvince] = useState('');
@@ -213,6 +215,10 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
   async function checkout(e: React.FormEvent) {
     e.preventDefault();
     if (!slot?.fee_toman || busy || name.trim().length < 2) return;
+    if (slot.psychologist_id === viewer?.id) {
+      setError(ownSlotMessage);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -229,7 +235,8 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
       if (error || !data) {
         setError(
           error?.message?.includes('booking_paused') ? 'رزرو جدید برای این حساب متوقف شده است. با پشتیبانی پناه تماس بگیرید.' :
-          error?.message?.includes('unavailable') || error?.message?.includes('quote_changed')
+          error?.message?.includes('unavailable') ? 'این نوبت دیگر در دسترس نیست. از فهرست، زمان دیگری انتخاب کنید.' :
+          error?.message?.includes('quote_changed')
             ? 'این زمان یا تعرفه تغییر کرده است. فهرست را دوباره ببینید.'
             : 'آماده‌سازی پرداخت انجام نشد. دوباره تلاش کنید.',
         );
@@ -498,12 +505,13 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
               <>
                 <Therapist visit={times[0]} />
                 <p className="bk-sub">ساعت‌ها به وقت تهران هستند.</p>
+                {therapist === viewer?.id && <p role="status">{ownSlotMessage}</p>}
                 <div className="bk-times">
                   {times.map((v) => (
                     <button
                       className="bk-slot"
                       key={v.id}
-                      disabled={!v.fee_toman}
+                      disabled={!v.fee_toman || v.psychologist_id === viewer?.id}
                       onClick={() => {
                         setSlot(v);
                         go(5);
@@ -519,7 +527,7 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
                       </span>
                       <span>
                         {fee(v.fee_toman)}
-                        {v.fee_toman && <ChevronLeft size={16} />}
+                        {v.fee_toman && v.psychologist_id !== viewer?.id && <ChevronLeft size={16} />}
                       </span>
                     </button>
                   ))}
