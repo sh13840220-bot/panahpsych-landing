@@ -93,7 +93,14 @@ export function ClientsSoonPage() {
         در حال بررسی حساب…
       </main>
     );
-  if (!user) return <Navigate replace to="/auth-soon?mode=signup&redirect=/booking" />;
+  if (!user) {
+    const query = new URLSearchParams(window.location.search);
+    if (query.has('zibal')) {
+      const target = encodeURIComponent('/booking?' + query.toString());
+      return <Navigate replace to={'/auth-soon?mode=login&redirect=' + target} />;
+    }
+    return <Navigate replace to="/auth-soon?mode=signup&redirect=/booking" />;
+  }
   return <BookingFlow key={user.id} initialName={user.user_metadata?.full_name || ''} />;
 }
 

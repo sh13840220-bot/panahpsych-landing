@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { DashboardPage } from './pages/DashboardPage';
 import { Header } from './components/Header';
 import { ScrollProgress } from './components/ScrollProgress';
@@ -29,6 +29,8 @@ import PsychologistProtectedRoute from './pages/PsychologistProtectedRoute';
 import { ClientsSoonPage } from './pages/ClientsSoonPage';
 
 export default function App() {
+  const { search } = useLocation();
+  const paymentReturn = new URLSearchParams(search).has('zibal');
   useEffect(() => {
     try {
       localStorage.removeItem('panah-selected-font');
