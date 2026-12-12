@@ -22,7 +22,7 @@ const fragment = new URLSearchParams(window.location.hash.slice(1));
 const query = new URLSearchParams(window.location.search);
 const failedLink = (fragment.get('error_code') || query.get('error_code')) === 'otp_expired';
 const resetRequested = fragment.get('type') === 'recovery' || failedLink ||
-  (window.location.pathname === '/auth-soon' && query.get('mode') === 'reset');
+  query.get('mode') === 'reset';
 
 function ResetPassword({ valid }: { valid: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -64,7 +64,7 @@ function ResetPassword({ valid }: { valid: boolean }) {
           {error && <p role="alert">{error}</p>}
           <button disabled={busy} style={{...style,background:'#214730',color:'white'}}>{busy ? 'در حال ذخیره…' : 'ذخیرهٔ رمز جدید'}</button>
         </form>}
-      {!done && <a href="/auth-soon?mode=forgot">درخواست لینک تازه</a>}
+      {!done && <a href="/?mode=forgot">درخواست لینک تازه</a>}
       <p><a href="/">بازگشت به پناه</a></p>
     </section>
   </main>;
