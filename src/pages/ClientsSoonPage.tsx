@@ -228,6 +228,7 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
       });
       if (error || !data) {
         setError(
+          error?.message?.includes('booking_paused') ? 'رزرو جدید برای این حساب متوقف شده است. با پشتیبانی پناه تماس بگیرید.' :
           error?.message?.includes('unavailable') || error?.message?.includes('quote_changed')
             ? 'این زمان یا تعرفه تغییر کرده است. فهرست را دوباره ببینید.'
             : 'آماده‌سازی پرداخت انجام نشد. دوباره تلاش کنید.',
