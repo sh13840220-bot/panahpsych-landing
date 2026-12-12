@@ -17,13 +17,13 @@ export default function PsychologistChangePassword() {
     }}>
       <div style={{ textAlign: 'center' }}>
         <p style={{ fontSize: '18px', fontWeight: 600, marginBottom: '12px' }}>
-          در حال انتقال به سامانه همکاران...
+          در حال انتقال به سامانه درمانگران...
         </p>
         <a
           href="https://app.panahpsych.ir"
           style={{ color: 'var(--color-primary-dark)', textDecoration: 'underline', fontSize: '14px' }}
         >
-          ورود به سامانه همکاران (app.panahpsych.ir)
+          ورود به سامانه درمانگران (app.panahpsych.ir)
         </a>
       </div>
     </div>

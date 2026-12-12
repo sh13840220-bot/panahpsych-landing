@@ -86,7 +86,7 @@ export function AuthSoonPage() {
 
       if (authorizationError || !psychologist) {
         await supabase.auth.signOut();
-        setError('این حساب اجازه ورود به بخش همکاران را ندارد.');
+        setError('این حساب اجازه ورود به بخش درمانگران را ندارد.');
         return;
       }
 
@@ -328,7 +328,7 @@ export function AuthSoonPage() {
                     className="auth-text-btn"
                     onClick={() => changeMode('colleague')}
                   >
-                    ورود همکاران
+                    ورود درمانگران
                   </button>
                 </div>
               </>
@@ -336,7 +336,7 @@ export function AuthSoonPage() {
 
             {mode === 'colleague' && (
               <div id="login-box">
-                <h3 className="text-xl font-bold mb-4 text-[var(--text-primary)] text-center">ورود همکاران</h3>
+                <h3 className="text-xl font-bold mb-4 text-[var(--text-primary)] text-center">ورود درمانگران</h3>
 
                 <form id="psychologistLoginForm" onSubmit={handleColleagueLogin} className="auth-form">
                   <input

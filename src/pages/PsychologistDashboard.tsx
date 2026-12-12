@@ -17,13 +17,13 @@ export default function PsychologistDashboard() {
     }}>
       <div style={{ textAlign: 'center' }}>
         <p style={{ fontSize: '18px', fontWeight: 600, marginBottom: '12px' }}>
-          پنل همکاران به سامانه اختصاصی منتقل شده است. در حال انتقال...
+          پنل درمانگران به سامانه اختصاصی منتقل شده است. در حال انتقال...
         </p>
         <a
           href="https://app.panahpsych.ir"
           style={{ color: 'var(--color-primary-dark)', textDecoration: 'underline', fontSize: '14px' }}
         >
-          ورود به سامانه همکاران (app.panahpsych.ir)
+          ورود به سامانه درمانگران (app.panahpsych.ir)
         </a>
       </div>
     </div>
