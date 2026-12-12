@@ -1,3 +1,4 @@
+import { SiteDisplay } from './SiteDisplay';
 import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { DashboardPage } from './pages/DashboardPage';
@@ -43,6 +44,7 @@ export default function App() {
     <>
       <ScrollProgress />
       <Header />
+      <SiteDisplay>
       <Routes>
         <Route path="/booking" element={<ClientsSoonPage />} />
         <Route path="/" element={<HomePage />} />
@@ -87,6 +89,7 @@ export default function App() {
           }
         />
       </Routes>
+      </SiteDisplay>
       <ScrollToTop />
     </>
   );

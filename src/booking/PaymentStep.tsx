@@ -1,3 +1,4 @@
+import { useDisplay } from '../SiteDisplay';
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, Clock3, Copy, ExternalLink } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -12,6 +13,7 @@ export function PaymentStep({
   update: (p: Payment) => void;
   close: () => void;
 }) {
+  const display = useDisplay();
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -137,13 +139,13 @@ export function PaymentStep({
             این ساعت برای شما تا {fa(Math.floor(seconds / 60))} دقیقه و {fa(seconds % 60)} ثانیهٔ دیگر نگه
             داشته می‌شود.
           </p>
-          {zibal && seconds > 60 && (
+          {display.zibal !== 'off' && zibal && seconds > 60 && (
             <button className="bk-main" type="button" disabled={busy}
               onClick={() => void payOnline('zibal')}>
               پرداخت با زیبال <ExternalLink size={18} />
             </button>
           )}
-          {digipay && seconds > 60 && (
+          {display.digipay !== 'off' && digipay && seconds > 60 && (
             <form onSubmit={event => { event.preventDefault(); void payOnline('digipay'); }}>
               <label>
                 شماره همراه دیجی‌پی
@@ -157,7 +159,7 @@ export function PaymentStep({
               </button>
             </form>
           )}
-          <p>
+          {display.blu !== 'off' ? <><p>
             در صفحهٔ بلو مبلغ را با توجه به واحد آن دستی وارد کنید. بعد از پرداخت به این صفحه برگردید و کد
             پیگیری را ثبت کنید.
           </p>
@@ -169,7 +171,7 @@ export function PaymentStep({
             href="https://blubiz.sb24.com/s/m2GxkyKm"
           >
             رفتن به بلو برای پرداخت <ExternalLink size={18} />
-          </a>
+          </a></> : <p>لینک بلو غیرفعال است. اگر قبلاً پرداخت کرده‌اید رسید را ثبت کنید. در صورت نبود درگاه با پشتیبانی تماس بگیرید.</p>}
         </>
       )}
       {waiting && seconds <= 0 && (
