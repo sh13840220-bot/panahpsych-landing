@@ -47,7 +47,7 @@ export default function App() {
       <SiteDisplay>
       <Routes>
         <Route path="/booking" element={<ClientsSoonPage />} />
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={paymentReturn ? <Navigate replace to={'/booking' + search} /> : <HomePage />} />
         <Route path="/collaboration" element={<CollaborationPage />} />
         <Route path="/tests-soon" element={<PsychologyTestsPage />} />
         <Route path="/assessments" element={<PsychologyTestsPage />} />
