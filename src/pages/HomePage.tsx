@@ -1,3 +1,4 @@
+import { useDisplay } from '../SiteDisplay';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Reveal, StaggerGrid, StaggerItem } from '../components/Reveal';
@@ -5,6 +6,7 @@ import { Footer } from '../components/Footer';
 import { CardLargeSkeleton, CardSideSkeleton, CardSmallSkeleton } from '../components/BentoSkeleton';
 
 export function HomePage() {
+  const display = useDisplay();
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -21,11 +23,11 @@ export function HomePage() {
         <section className="hero">
           <div className="container">
             <Reveal delay={0.05}>
-              <h1>مسیر، به پناه ختم می‌شود</h1>
+              <h1>{display.title || 'مسیر، به پناه ختم می‌شود'}</h1>
             </Reveal>
             <Reveal delay={0.15}>
               <p>
-                پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.
+                {display.intro || 'پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.'}
               </p>
               <Link to="/booking" className="btn-primary">رزرو نوبت مشاوره</Link>
             </Reveal>
