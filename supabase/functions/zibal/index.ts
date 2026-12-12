@@ -2,7 +2,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const env = (key: string) => Deno.env.get(key)?.trim() || '';
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
 const merchant = env('ZIBAL_MERCHANT');
-const ready = !!merchant && merchant !== 'zibal' && env('ZIBAL_ENABLED') === 'true';
+const configured = !!merchant && merchant !== 'zibal';
+const ready = configured && env('ZIBAL_ENABLED') === 'true' && env('ZIBAL_IP_READY') === 'true';
 const headers = {
   'Access-Control-Allow-Origin': 'https://panahpsych.ir',
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -41,6 +42,8 @@ async function callback(q: URLSearchParams) {
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return json({});
   const u = new URL(req.url);
+  // Readiness only. Never call the gateway or echo any credentials here.
+  if (req.method === 'GET' && u.pathname.endsWith('/health')) return json({configured,ready});
   if (req.method === 'GET' && u.pathname.endsWith('/callback')) {
     try { return await callback(u.searchParams); } catch { return back('unknown'); }
   }
