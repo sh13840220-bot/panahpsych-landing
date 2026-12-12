@@ -16,6 +16,8 @@ export function PaymentStep({
   const display = useDisplay();
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
+  const [gatewayError, setGatewayError] = useState('');
+  const [connecting, setConnecting] = useState('');
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(Date.now);
   const [zibal, setZibal] = useState(false);
@@ -32,16 +34,33 @@ export function PaymentStep({
     return () => { active = false; };
   }, []);
   async function payOnline(provider: 'digipay' | 'zibal') {
+    if (busy) return;
     setBusy(true);
+    setConnecting(provider);
+    setGatewayError('');
     setNotice('');
     try {
       const { data, error } = await supabase.functions.invoke(provider, {
         body: { paymentId: order.id, ...(provider === 'digipay' ? { phone } : {}) },
       });
-      if (error || !data?.redirectUrl) throw new Error();
+      if (error || !data?.redirectUrl) {
+        const res = error?.context;
+        const details = res instanceof Response ? await res.json().catch(() => null) : null;
+        const reason = res?.status === 409 ? 'مهلت پرداخت این نوبت تمام شده یا وضعیت آن تغییر کرده است.' :
+          res?.status === 401 ? 'دوباره وارد حساب خود شوید.' :
+          details?.code === 'auth' ? 'دیجی‌پی ورود پذیرنده را تأیید نکرد. با پشتیبانی پناه تماس بگیرید.' :
+          details?.code === 'gateway' ? 'دیجی‌پی درخواست پرداخت را نپذیرفت. با پشتیبانی پناه تماس بگیرید.' :
+          details?.code === 'timeout' ? 'درگاه به‌موقع پاسخ نداد. دوباره تلاش کنید.' :
+          'اتصال به درگاه برقرار نشد. دوباره تلاش کنید.';
+        setGatewayError(reason);
+        setBusy(false);
+        setConnecting('');
+        return;
+      }
       window.location.assign(data.redirectUrl);
     } catch {
-      setNotice('اتصال به درگاه انجام نشد. وضعیت نوبت و مهلت پرداخت را بررسی کنید.');
+      setConnecting('');
+      setGatewayError('اتصال به درگاه انجام نشد. وضعیت نوبت و مهلت پرداخت را بررسی کنید.');
       setBusy(false);
     }
   }
@@ -155,10 +174,11 @@ export function PaymentStep({
                     String(digit.charCodeAt(0) % 16)).replace(/\s/g, ''))} />
               </label>
               <button className="bk-main" disabled={busy} type="submit">
-                پرداخت با دیجی‌پی <ExternalLink size={18} />
+                {connecting === 'digipay' ? 'در حال اتصال به دیجی‌پی…' : 'پرداخت با دیجی‌پی'} <ExternalLink size={18} />
               </button>
             </form>
           )}
+          {gatewayError && <p role="alert">{gatewayError}</p>}
           {display.blu !== 'off' ? <><p>
             در صفحهٔ بلو مبلغ را با توجه به واحد آن دستی وارد کنید. بعد از پرداخت به این صفحه برگردید و کد
             پیگیری را ثبت کنید.
