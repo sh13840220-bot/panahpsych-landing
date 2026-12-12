@@ -133,7 +133,12 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
               </svg>
               <span>یوتیوب به زودی ...</span>
             </div>
-            <div className="footer-social footer-social-disabled">
+            <a
+              href="https://www.linkedin.com/company/147123087/"
+              className="footer-social"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -145,8 +150,8 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                 <rect x="2" y="9" width="4" height="12" />
                 <circle cx="4" cy="4" r="2" />
               </svg>
-              <span>لینکدین به زودی ...</span>
-            </div>
+              دنبال کردن در لینکدین
+            </a>
           </div>
         </div>
         <div
