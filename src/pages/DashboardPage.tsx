@@ -49,6 +49,14 @@ export function DashboardPage() {
   const [appointmentsLoading, setAppointmentsLoading] = useState(true);
   const [appointmentsError, setAppointmentsError] = useState('');
   const [filter, setFilter] = useState<AppointmentFilter>('all');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadAppointments = useCallback(async (userId: string) => {
     setAppointmentsLoading(true);
@@ -156,7 +164,6 @@ export function DashboardPage() {
     user.user_metadata?.full_name ||
     'کاربر پناه';
 
-  const nowMs = Date.now();
   const counts = appointments.reduce(
     (acc, item) => {
       const category = getAppointmentCategory(item, appointmentStatuses[item.id], nowMs);

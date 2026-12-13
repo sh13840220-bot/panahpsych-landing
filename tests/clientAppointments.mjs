@@ -50,10 +50,16 @@ assert.deepEqual(getAppointmentBadge(pastConfirmedPayment, 'confirmed', nowMs), 
   label: 'در انتظار ثبت نتیجه جلسه',
   tone: 'warning',
 });
+
+// 2b. Confirmed payment when RPC status is unavailable -> never claim session is confirmed
 assert.equal(getAppointmentCategory(pastConfirmedPayment, undefined, nowMs), 'awaiting_resolution');
 assert.deepEqual(getAppointmentBadge(pastConfirmedPayment, undefined, nowMs), {
-  label: 'در انتظار ثبت نتیجه جلسه',
-  tone: 'warning',
+  label: 'وضعیت جلسه در دسترس نیست',
+  tone: 'muted',
+});
+assert.deepEqual(getPaymentBadge(pastConfirmedPayment, nowMs), {
+  label: 'پرداخت قطعی',
+  tone: 'success',
 });
 
 // 3. Expired unpaid booking -> never upcoming, accessible under 'all' ('other')
@@ -127,6 +133,30 @@ const activeWaiting = {
   expires_at: '2026-12-13T12:10:00Z',
 };
 assert.equal(getAppointmentCategory(activeWaiting, undefined, nowMs), 'upcoming');
+
+// 6b. Future confirmed payment with unavailable RPC status -> never claim confirmed
+assert.equal(getAppointmentCategory(futureConfirmed, undefined, nowMs), 'upcoming');
+assert.deepEqual(getAppointmentBadge(futureConfirmed, undefined, nowMs), {
+  label: 'وضعیت جلسه در دسترس نیست',
+  tone: 'muted',
+});
+assert.deepEqual(getPaymentBadge(futureConfirmed, nowMs), {
+  label: 'پرداخت قطعی',
+  tone: 'success',
+});
+
+// 6c. Late payment -> excluded from upcoming, shown under awaiting_resolution
+const latePayment = {
+  status: 'late',
+  starts_at: '2026-12-15T10:00:00Z',
+  duration_minutes: 45,
+  expires_at: '2026-12-13T11:30:00Z',
+};
+assert.equal(getAppointmentCategory(latePayment, undefined, nowMs), 'awaiting_resolution');
+assert.deepEqual(getAppointmentBadge(latePayment, undefined, nowMs), {
+  label: 'نیاز به پیگیری پرداخت',
+  tone: 'warning',
+});
 
 // 7. Category counts consistency
 const sample = [

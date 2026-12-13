@@ -82,6 +82,9 @@ export function getAppointmentCategory(
   if (item.status === 'rejected' || isExpiredWaiting(item, nowMs)) {
     return 'other';
   }
+  if (item.status === 'late') {
+    return 'awaiting_resolution';
+  }
   const endsAtMs = Date.parse(item.starts_at) + item.duration_minutes * 60000;
   if (endsAtMs <= nowMs) {
     return 'awaiting_resolution';
@@ -122,12 +125,18 @@ export function getAppointmentBadge(
   if (item.status === 'cancelled') {
     return { label: 'نوبت لغو شده', tone: 'danger' };
   }
+  if (item.status === 'late') {
+    return { label: 'نیاز به پیگیری پرداخت', tone: 'warning' };
+  }
   const endsAtMs = Date.parse(item.starts_at) + item.duration_minutes * 60000;
-  if (appointmentStatus === 'confirmed' || (!appointmentStatus && item.status === 'confirmed')) {
+  if (appointmentStatus === 'confirmed') {
     if (endsAtMs <= nowMs) {
       return { label: 'در انتظار ثبت نتیجه جلسه', tone: 'warning' };
     }
     return { label: 'جلسه تأیید شده', tone: 'success' };
+  }
+  if (!appointmentStatus && item.status === 'confirmed') {
+    return { label: 'وضعیت جلسه در دسترس نیست', tone: 'muted' };
   }
   if (appointmentStatus === 'pending') {
     return { label: 'در انتظار تأیید جلسه', tone: 'warning' };
