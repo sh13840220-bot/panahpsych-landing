@@ -32,39 +32,72 @@ const completedPayment = {
   duration_minutes: 45,
   expires_at: '2026-12-10T09:00:00Z',
 };
-assert.equal(getAppointmentCategory(completedPayment, 'completed'), 'completed');
+assert.equal(getAppointmentCategory(completedPayment, 'completed', nowMs), 'completed');
 assert.deepEqual(getAppointmentBadge(completedPayment, 'completed', nowMs), {
   label: 'برگزارشده',
   tone: 'success',
 });
 
-// 2. Past confirmed appointment WITHOUT explicit completed status -> never inferred as completed
+// 2. Past confirmed appointment WITHOUT explicit completed status -> awaiting_resolution, never upcoming or completed
 const pastConfirmedPayment = {
   status: 'confirmed',
   starts_at: '2026-12-10T10:00:00Z',
   duration_minutes: 45,
   expires_at: '2026-12-10T09:00:00Z',
 };
-assert.equal(getAppointmentCategory(pastConfirmedPayment, 'confirmed'), 'upcoming');
+assert.equal(getAppointmentCategory(pastConfirmedPayment, 'confirmed', nowMs), 'awaiting_resolution');
 assert.deepEqual(getAppointmentBadge(pastConfirmedPayment, 'confirmed', nowMs), {
   label: 'در انتظار ثبت نتیجه جلسه',
   tone: 'warning',
 });
-// Same behavior when RPC row is absent / unavailable
-assert.equal(getAppointmentCategory(pastConfirmedPayment, undefined), 'upcoming');
+assert.equal(getAppointmentCategory(pastConfirmedPayment, undefined, nowMs), 'awaiting_resolution');
 assert.deepEqual(getAppointmentBadge(pastConfirmedPayment, undefined, nowMs), {
   label: 'در انتظار ثبت نتیجه جلسه',
   tone: 'warning',
 });
 
-// 3. Canceled appointment independently of confirmed payment
+// 3. Expired unpaid booking -> never upcoming, accessible under 'all' ('other')
+const expiredUnpaid = {
+  status: 'waiting',
+  starts_at: '2026-12-15T10:00:00Z',
+  duration_minutes: 45,
+  expires_at: '2026-12-13T11:00:00Z',
+};
+assert.equal(getAppointmentCategory(expiredUnpaid, undefined, nowMs), 'other');
+assert.deepEqual(getPaymentBadge(expiredUnpaid, nowMs), {
+  label: 'مهلت پرداخت تمام شد',
+  tone: 'muted',
+});
+assert.deepEqual(getAppointmentBadge(expiredUnpaid, undefined, nowMs), {
+  label: 'نوبت ثبت نشد',
+  tone: 'muted',
+});
+
+// 4. Rejected payment -> never presented as canceled therapy session or in 'cancelled'
+const rejectedPayment = {
+  status: 'rejected',
+  starts_at: '2026-12-15T10:00:00Z',
+  duration_minutes: 60,
+  expires_at: '2026-12-14T10:00:00Z',
+};
+assert.equal(getAppointmentCategory(rejectedPayment, undefined, nowMs), 'other');
+assert.deepEqual(getPaymentBadge(rejectedPayment, nowMs), {
+  label: 'پرداخت تأیید نشد',
+  tone: 'danger',
+});
+assert.deepEqual(getAppointmentBadge(rejectedPayment, undefined, nowMs), {
+  label: 'نوبت ثبت نشد',
+  tone: 'muted',
+});
+
+// 5. Canceled appointment independently of confirmed payment
 const canceledWithPaid = {
   status: 'confirmed',
   starts_at: '2026-12-15T10:00:00Z',
   duration_minutes: 60,
   expires_at: '2026-12-14T10:00:00Z',
 };
-assert.equal(getAppointmentCategory(canceledWithPaid, 'canceled'), 'cancelled');
+assert.equal(getAppointmentCategory(canceledWithPaid, 'canceled', nowMs), 'cancelled');
 assert.deepEqual(getAppointmentBadge(canceledWithPaid, 'canceled', nowMs), {
   label: 'جلسه لغو شده',
   tone: 'danger',
@@ -74,20 +107,54 @@ assert.deepEqual(getPaymentBadge(canceledWithPaid, nowMs), {
   tone: 'success',
 });
 
-// 4. Upcoming confirmed appointment
+// 6. Upcoming confirmed appointment and active waiting appointment
 const futureConfirmed = {
   status: 'confirmed',
   starts_at: '2026-12-15T10:00:00Z',
   duration_minutes: 45,
   expires_at: '2026-12-14T10:00:00Z',
 };
-assert.equal(getAppointmentCategory(futureConfirmed, 'confirmed'), 'upcoming');
+assert.equal(getAppointmentCategory(futureConfirmed, 'confirmed', nowMs), 'upcoming');
 assert.deepEqual(getAppointmentBadge(futureConfirmed, 'confirmed', nowMs), {
   label: 'جلسه تأیید شده',
   tone: 'success',
 });
 
-// 5. RPC failure / invalid payload handling
+const activeWaiting = {
+  status: 'waiting',
+  starts_at: '2026-12-15T10:00:00Z',
+  duration_minutes: 45,
+  expires_at: '2026-12-13T12:10:00Z',
+};
+assert.equal(getAppointmentCategory(activeWaiting, undefined, nowMs), 'upcoming');
+
+// 7. Category counts consistency
+const sample = [
+  { item: completedPayment, status: 'completed' },
+  { item: pastConfirmedPayment, status: 'confirmed' },
+  { item: expiredUnpaid, status: undefined },
+  { item: rejectedPayment, status: undefined },
+  { item: canceledWithPaid, status: 'canceled' },
+  { item: futureConfirmed, status: 'confirmed' },
+];
+const counts = sample.reduce(
+  (acc, entry) => {
+    const cat = getAppointmentCategory(entry.item, entry.status, nowMs);
+    if (cat !== 'other') acc[cat] += 1;
+    acc.all += 1;
+    return acc;
+  },
+  { all: 0, upcoming: 0, awaiting_resolution: 0, completed: 0, cancelled: 0 }
+);
+assert.deepEqual(counts, {
+  all: 6,
+  upcoming: 1,
+  awaiting_resolution: 1,
+  completed: 1,
+  cancelled: 1,
+});
+
+// 8. RPC failure / invalid payload handling
 assert.deepEqual(mapAppointmentStatuses(null, new Error('rpc unavailable')), {});
 assert.deepEqual(mapAppointmentStatuses([{ payment_id: 'p1', appointment_status: 'unknown' }], null), {});
 assert.deepEqual(

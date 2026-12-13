@@ -159,24 +159,27 @@ export function DashboardPage() {
   const nowMs = Date.now();
   const counts = appointments.reduce(
     (acc, item) => {
-      const category = getAppointmentCategory(item, appointmentStatuses[item.id]);
-      acc[category] += 1;
+      const category = getAppointmentCategory(item, appointmentStatuses[item.id], nowMs);
+      if (category !== 'other') {
+        acc[category] += 1;
+      }
       acc.all += 1;
       return acc;
     },
-    { all: 0, upcoming: 0, completed: 0, cancelled: 0 }
+    { all: 0, upcoming: 0, awaiting_resolution: 0, completed: 0, cancelled: 0 }
   );
 
   const visibleAppointments =
     filter === 'all'
       ? appointments
       : appointments.filter(
-          (item) => getAppointmentCategory(item, appointmentStatuses[item.id]) === filter
+          (item) => getAppointmentCategory(item, appointmentStatuses[item.id], nowMs) === filter
         );
 
   const filterTabs: { id: AppointmentFilter; label: string; count: number }[] = [
     { id: 'all', label: 'همه', count: counts.all },
     { id: 'upcoming', label: 'پیش‌رو', count: counts.upcoming },
+    { id: 'awaiting_resolution', label: 'در انتظار تعیین وضعیت', count: counts.awaiting_resolution },
     { id: 'completed', label: 'برگزارشده', count: counts.completed },
     { id: 'cancelled', label: 'لغوشده', count: counts.cancelled },
   ];

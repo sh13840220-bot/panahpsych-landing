@@ -1,6 +1,12 @@
 import type { Payment } from './visits';
 
-export type AppointmentFilter = 'all' | 'upcoming' | 'completed' | 'cancelled';
+export type AppointmentFilter =
+  | 'all'
+  | 'upcoming'
+  | 'awaiting_resolution'
+  | 'completed'
+  | 'cancelled';
+export type AppointmentCategory = Exclude<AppointmentFilter, 'all'> | 'other';
 export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'canceled';
 
 export type AppointmentStatusRow = {
@@ -55,19 +61,30 @@ export function mapAppointmentStatuses(
   return mapped;
 }
 
+export function isExpiredWaiting(
+  item: Pick<Payment, 'status' | 'expires_at'>,
+  nowMs: number
+): boolean {
+  return item.status === 'waiting' && Date.parse(item.expires_at) <= nowMs;
+}
+
 export function getAppointmentCategory(
-  item: Pick<Payment, 'status'>,
-  appointmentStatus: AppointmentStatus | undefined
-): Exclude<AppointmentFilter, 'all'> {
-  if (
-    appointmentStatus === 'canceled' ||
-    item.status === 'cancelled' ||
-    item.status === 'rejected'
-  ) {
+  item: Pick<Payment, 'status' | 'starts_at' | 'duration_minutes' | 'expires_at'>,
+  appointmentStatus: AppointmentStatus | undefined,
+  nowMs: number
+): AppointmentCategory {
+  if (appointmentStatus === 'canceled' || item.status === 'cancelled') {
     return 'cancelled';
   }
   if (appointmentStatus === 'completed') {
     return 'completed';
+  }
+  if (item.status === 'rejected' || isExpiredWaiting(item, nowMs)) {
+    return 'other';
+  }
+  const endsAtMs = Date.parse(item.starts_at) + item.duration_minutes * 60000;
+  if (endsAtMs <= nowMs) {
+    return 'awaiting_resolution';
   }
   return 'upcoming';
 }
@@ -76,7 +93,7 @@ export function getPaymentBadge(
   item: Pick<Payment, 'status' | 'expires_at'>,
   nowMs: number
 ): StatusBadge {
-  if (item.status === 'waiting' && Date.parse(item.expires_at) <= nowMs) {
+  if (isExpiredWaiting(item, nowMs)) {
     return { label: 'مهلت پرداخت تمام شد', tone: 'muted' };
   }
   if (item.status === 'confirmed') {
@@ -89,7 +106,7 @@ export function getPaymentBadge(
 }
 
 export function getAppointmentBadge(
-  item: Pick<Payment, 'status' | 'starts_at' | 'duration_minutes'>,
+  item: Pick<Payment, 'status' | 'starts_at' | 'duration_minutes' | 'expires_at'>,
   appointmentStatus: AppointmentStatus | undefined,
   nowMs: number
 ): StatusBadge {
@@ -98,6 +115,12 @@ export function getAppointmentBadge(
   }
   if (appointmentStatus === 'canceled') {
     return { label: 'جلسه لغو شده', tone: 'danger' };
+  }
+  if (item.status === 'rejected' || isExpiredWaiting(item, nowMs)) {
+    return { label: 'نوبت ثبت نشد', tone: 'muted' };
+  }
+  if (item.status === 'cancelled') {
+    return { label: 'نوبت لغو شده', tone: 'danger' };
   }
   const endsAtMs = Date.parse(item.starts_at) + item.duration_minutes * 60000;
   if (appointmentStatus === 'confirmed' || (!appointmentStatus && item.status === 'confirmed')) {
@@ -109,8 +132,8 @@ export function getAppointmentBadge(
   if (appointmentStatus === 'pending') {
     return { label: 'در انتظار تأیید جلسه', tone: 'warning' };
   }
-  if (item.status === 'cancelled' || item.status === 'rejected') {
-    return { label: 'جلسه لغو شده', tone: 'danger' };
+  if (endsAtMs <= nowMs) {
+    return { label: 'در انتظار تعیین وضعیت', tone: 'warning' };
   }
   return { label: 'در انتظار قطعی‌شدن نوبت', tone: 'muted' };
 }
