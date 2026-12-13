@@ -2673,3 +2673,213 @@ body.dark-mode .dashboard-result-item {
 .animate-fade-in {
   animation: fadeInModal 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Client Appointments Section in DashboardPage */
+.user-appointments-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.user-appointments-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.user-appointments-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-glass);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+
+.user-appointments-tab.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #1F2A22;
+}
+
+.user-appointments-tab-count {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.user-appointments-state {
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid var(--border-glass);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+body.dark-mode .user-appointments-state {
+  background: rgba(81, 78, 71, 0.55);
+}
+
+.user-appointments-error p {
+  margin: 0;
+  color: var(--status-cancelled-text, #b42318);
+  font-size: 14px;
+}
+
+.user-appointments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.user-appointment-card {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #F3F4F0;
+  border: 1px solid var(--border-glass);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: right;
+}
+
+body.dark-mode .user-appointment-card {
+  background: #68635B;
+  border-color: #716C64;
+  color: #F8F5EF;
+}
+
+.user-appointment-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.user-appointment-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.user-appointment-therapist {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.user-appointment-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+body.dark-mode .user-appointment-mode {
+  color: rgba(248, 245, 239, 0.82);
+}
+
+.user-appointment-badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.user-appointment-badge.tone-success {
+  background: #DFEDE3;
+  color: #1F5B35;
+}
+
+.user-appointment-badge.tone-warning {
+  background: #F6ECD4;
+  color: #7A540E;
+}
+
+.user-appointment-badge.tone-danger {
+  background: #F7DFDF;
+  color: #8F2525;
+}
+
+.user-appointment-badge.tone-muted {
+  background: #E5E7E3;
+  color: #4D554E;
+}
+
+.user-appointment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+body.dark-mode .user-appointment-meta {
+  color: rgba(248, 245, 239, 0.86);
+}
+
+.user-appointment-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.user-appointment-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-glass);
+  font-size: 13.5px;
+}
+
+.user-appointment-link {
+  font-weight: 700;
+  color: var(--color-primary-dark, #365245);
+  text-decoration: underline;
+}
+
+body.dark-mode .user-appointment-link {
+  color: #CDE0D9;
+}
+
+@media (max-width: 640px) {
+  .user-appointments-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .user-appointments-header .user-panel-btn-primary {
+    justify-content: center;
+  }
+
+  .user-appointment-card {
+    padding: 14px;
+  }
+
+  .user-appointment-meta {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
