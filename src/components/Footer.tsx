@@ -139,6 +139,24 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
               <span>یوتیوب پناه</span>
             </a>
             <a
+              href="https://www.tiktok.com/@panahpsych"
+              className="footer-social"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M13 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.76V15.5A6.5 6.5 0 1 1 10 9v3a3.5 3.5 0 1 0 3 3.5Z" />
+              </svg>
+              <span>تیک‌تاک پناه</span>
+            </a>
+            <a
               href="https://www.linkedin.com/company/147123087/"
               className="footer-social"
               target="_blank"
