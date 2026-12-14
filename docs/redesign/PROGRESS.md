@@ -32,9 +32,9 @@
 
 | Repo | Branch | Base Commit | Current HEAD | Baseline `lint` | Baseline `build` | Baseline JS (KB) | Baseline CSS (KB) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `panahpsych-landing` | `redesign/ui-v2` | `eb4dab3` | `eb4dab3` (pending Stage 0.2 commit) | PASS (`0`) | PASS (`0`) | `1059.45` | `65.91` |
-| `panahpsych-app` | `redesign/ui-v2` | `2f67e88` | `2f67e88` (pending Stage 0.2 commit) | PASS (`0`) | PASS (`0`) | `491.30` | `69.51` |
-| `panahpsych-contract` | `redesign/ui-v2` | `008decb` | `008decb` (pending Stage 0.2 commit) | PASS (`0`) | PASS (`0`) | `370.50` | `29.52` |
+| `panahpsych-landing` | `redesign/ui-v2` | `eb4dab3` | `1b47c44` (Stage 1 commit next) | PASS (`0`) | PASS (`0`) | `1059.45` | `65.91` |
+| `panahpsych-app` | `redesign/ui-v2` | `2f67e88` | `d814636` | PASS (`0`) | PASS (`0`) | `491.30` | `69.51` |
+| `panahpsych-contract` | `redesign/ui-v2` | `008decb` | `f916fe0` | PASS (`0`) | PASS (`0`) | `370.50` | `29.52` |
 
 - Persian string baselines saved in `<artifact_dir>/scratch/baseline_panahpsych-{landing,app,contract}.json` via `persian_strings.mjs`.
 - `lucide-react` verified present in `package.json` of all three repos.
@@ -47,8 +47,8 @@
 - [x] **Stage 0.2:** Create master `PROGRESS.md` + pointers and commit (`docs: start redesign progress log`).
 - [x] **Stage 0.3:** Run baseline `npm run lint` and `npm run build` in all 3 repos & record bundle sizes.
 - [x] **Stage 0.4:** Generate Persian string baseline JSONs (`persian_strings.mjs`).
-- [ ] **Stage 1.1:** Audit all routes, views, and UX issues (`docs/redesign/AUDIT.md`) + capture "before" screenshots (390px & 1440px; normal & print for contract).
-- [ ] **Stage 1.2–1.3:** Extract tokens, compute WCAG contrast, define derived scale (`docs/redesign/TOKENS.md`).
+- [x] **Stage 1.1:** Audit all routes, views, and UX issues (`docs/redesign/AUDIT.md`) + capture "before" screenshots (390px & 1440px; normal & print for contract).
+- [x] **Stage 1.2–1.3:** Extract tokens, compute WCAG contrast, define derived scale (`docs/redesign/TOKENS.md`).
 - [ ] **Stage 2.1:** Create `src/styles/palette.css` and byte-identical `src/styles/tokens.css` in all 3 repos; copy `Abar*.woff` to `panahpsych-contract/public/fonts/`.
 - [ ] **Stage 2.2:** Create `src/ui/` RTL-safe design system primitives across repos.
 - [ ] **Stage 2.3:** Create dev-only `preview.html` + `src/preview/main.tsx` gallery in all 3 repos and verify `dist/` has no preview artifacts.
