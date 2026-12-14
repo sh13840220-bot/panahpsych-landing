@@ -46,6 +46,22 @@ async function postOnce(path: string, fields: object, rawProxyUrl?: string) {
 }
 
 async function post(path: string, fields: object) {
+  const relayUrl = env('ZIBAL_RELAY_URL').replace(/\/+$/, '');
+  const relaySecret = env('ZIBAL_RELAY_SECRET');
+  if (/^https?:\/\//i.test(relayUrl) && relaySecret) {
+    const res = await fetch(`${relayUrl}/zibal/${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-relay-secret': relaySecret,
+      },
+      body: JSON.stringify({ merchant, ...fields }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) throw Error('gateway');
+    return await res.json();
+  }
   const proxies = [env('ZARINPAL_PROXY_URL'), env('ZARINPAL_PROXY_BACKUP_URL')]
     .map((p) => p.replace(/[\[\]\s]/g, ''))
     .filter((p) => /^https?:\/\//i.test(p));
