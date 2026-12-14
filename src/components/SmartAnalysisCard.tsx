@@ -1,4 +1,17 @@
 import React, { useState } from 'react';
+import {
+  CalendarDays,
+  ClipboardList,
+  Heart,
+  Lightbulb,
+  ShieldCheck,
+  Sparkles,
+  Sprout,
+  Stethoscope,
+  TrendingUp,
+  Waves,
+  Wind,
+} from 'lucide-react';
 
 export type TestType = 'DASS21' | 'GAD7' | 'BDI2' | 'ROSENBERG' | 'MBTI' | 'NEOFFI' | 'CFI' | 'BARON';
 
@@ -558,20 +571,9 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              background: 'var(--color-primary)',
-              color: 'var(--bg-main)',
-              fontSize: '18px',
-              fontWeight: 800,
-            }}
+            className="w-9 h-9 rounded-[12px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0"
           >
-            ✨
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
           </span>
           <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
             تحلیل هوشمند و راهکارهای اختصاصی
@@ -645,7 +647,10 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data
             color: activeTab === 'recs' ? 'var(--btn-primary-text)' : 'var(--text-secondary)',
           }}
         >
-          🌱 راهکارهای پیشنهادی ({analysis.recommendations.length})
+          <span className="inline-flex items-center gap-1.5">
+            <Sprout className="w-4 h-4" aria-hidden="true" />
+            <span>راهکارهای پیشنهادی ({analysis.recommendations.length})</span>
+          </span>
         </button>
         <button
           type="button"
@@ -663,7 +668,10 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data
             color: activeTab === 'exercise' ? 'var(--btn-primary-text)' : 'var(--text-secondary)',
           }}
         >
-          📝 تمرین عملی کاربردی
+          <span className="inline-flex items-center gap-1.5">
+            <ClipboardList className="w-4 h-4" aria-hidden="true" />
+            <span>تمرین عملی کاربردی</span>
+          </span>
         </button>
       </div>
 
@@ -683,40 +691,29 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data
               borderClass: 'var(--border-glass)',
             };
 
+            const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+              '🌿': Sprout,
+              '🗓️': CalendarDays,
+              '🩺': Stethoscope,
+              '🌊': Waves,
+              '💡': Lightbulb,
+              '🫧': Heart,
+              '🛡️': ShieldCheck,
+            };
+            const CategoryIcon = iconMap[catConfig.icon] || TrendingUp;
+
             return (
               <div
                 key={idx}
-                style={{
-                  background: item.isHighPriority ? 'var(--status-pending-bg)' : 'var(--header-bg)',
-                  borderRadius: '16px',
-                  padding: '18px',
-                  border: item.isHighPriority
-                    ? '1.5px solid var(--status-pending-border)'
-                    : '1px solid var(--border-glass)',
-                  display: 'flex',
-                  gap: '16px',
-                  alignItems: 'flex-start',
-                  transition: 'transform 0.2s ease',
-                }}
-                className="smart-recommendation-card"
+                className={`smart-recommendation-card flex items-start gap-4 p-4 rounded-[var(--pnh-radius-md)] border ${
+                  item.isHighPriority
+                    ? 'bg-[var(--pnh-warning-bg)] border-[var(--pnh-warning-border)]'
+                    : 'bg-[var(--pnh-surface-elevated)] border-[var(--pnh-border)]'
+                }`}
               >
                 {/* Icon box */}
-                <div
-                  style={{
-                    fontSize: '26px',
-                    background: item.isHighPriority ? 'var(--status-pending-bg)' : catConfig.bgClass,
-                    color: catConfig.textClass,
-                    padding: '10px',
-                    borderRadius: '14px',
-                    lineHeight: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    border: `1px solid ${catConfig.borderClass}`,
-                    flexShrink: 0,
-                  }}
-                >
-                  {item.icon}
+                <div className="w-11 h-11 rounded-[14px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0">
+                  <CategoryIcon className="w-5 h-5" aria-hidden="true" />
                 </div>
 
                 {/* Text details */}
@@ -759,7 +756,6 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      <span>{catConfig.icon}</span>
                       <span>{catConfig.label}</span>
                     </span>
                   </div>
@@ -792,7 +788,7 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-          <span style={{ fontSize: '20px' }}>🧘‍♂️</span>
+          <Wind className="w-5 h-5 text-[var(--pnh-primary-text)]" aria-hidden="true" />
           <h4
             style={{
               fontSize: '16px',

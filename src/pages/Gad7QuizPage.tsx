@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { ArrowRight, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
 import { Footer } from '../components/Footer';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import { Alert } from '../ui';
 
 export interface Question {
   id: number;
@@ -113,14 +115,15 @@ export function Gad7QuizPage() {
       <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
         <div style={{ maxWidth: '720px', margin: '0 auto' }}>
 
-          <div style={{ marginBottom: '20px' }}>
+          <div className="mb-5">
             <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <span>بازگشت به لیست آزمون‌های روانشناسی</span>
             </Link>
           </div>
 
           {screen === 'intro' && (
-            <Reveal className="dass-card glass">
+            <Reveal className="dass-card">
               <div className="meta-pills">
                 <span className="pill">مدت زمان تقریبی: ۲ دقیقه</span>
                 <span className="pill">۷ سؤال</span>
@@ -130,13 +133,18 @@ export function Gad7QuizPage() {
               <p className="dass-subtitle">
                 این آزمون میزان نشانه‌های اضطراب فراگیر شما را در دو هفته‌ی اخیر می‌سنجد و یک تصویر کلی از سطح اضطراب فعلی‌تان به شما می‌دهد.
               </p>
-              <div className="dass-disclaimer">
-                ⚠️ این آزمون یک ابزار <strong>غربالگری</strong> است، نه تشخیصی. نتیجه‌ی آن جایگزین ارزیابی روان‌شناس یا روان‌پزشک نیست.
-              </div>
+              <Alert tone="warning" className="mb-4">
+                این آزمون یک ابزار <strong>غربالگری</strong> است، نه تشخیصی. نتیجه‌ی آن جایگزین ارزیابی روان‌شناس یا روان‌پزشک نیست.
+              </Alert>
               {!user && (
-                <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '14px', background: 'var(--icon-bg)', border: '1px solid var(--border-glass)', fontSize: '14px', color: 'var(--text-primary)', textAlign: 'center' }}>
-                  🔒 برای شرکت در آزمون و ذخیره نتیجه در پنل کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
-                </div>
+                <Alert tone="info" className="mb-4">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      برای شرکت در آزمون و ذخیره نتیجه در پنل کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
+                    </span>
+                  </span>
+                </Alert>
               )}
               <label className="dass-consent-label">
                 <input

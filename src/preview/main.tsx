@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CalendarDays, Moon, Sun, Sparkles, Search, CheckCircle2 } from 'lucide-react';
+import { MemoryRouter } from 'react-router-dom';
+import { CalendarDays, Moon, Sun, Search, CheckCircle2 } from 'lucide-react';
 import '../index.css';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import { DashboardPageView } from '../pages/DashboardPage';
+import { AssessmentResultsView } from '../pages/AssessmentResultsPage';
 import fixtures from './fixtures.json';
 import {
   Alert,
@@ -36,6 +39,7 @@ import {
 function GalleryContent() {
   const { theme, toggleTheme } = useTheme();
   const [tab, setTab] = useState<'kit' | 'screens'>('kit');
+  const [screenView, setScreenView] = useState<'dashboard' | 'results' | 'payment'>('dashboard');
   const [seg, setSeg] = useState<'a' | 'b'>('a');
   const [choice, setChoice] = useState<number>(1);
   const [checked, setChecked] = useState(true);
@@ -202,12 +206,93 @@ function GalleryContent() {
             </Card>
           </div>
         ) : (
-          <Section>
-            <Card variant="glass" padding="lg" className="text-center space-y-3">
-              <Sparkles className="w-8 h-8 mx-auto text-[var(--pnh-primary-text)]" />
-              <h2 className="text-xl font-bold">{fixtures.screens.heading}</h2>
-              <p className="text-sm text-[var(--pnh-text-muted)]">{fixtures.screens.sub}</p>
-            </Card>
+          <Section className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold">{fixtures.screens.heading}</h2>
+                <p className="text-sm text-[var(--pnh-text-muted)]">{fixtures.screens.sub}</p>
+              </div>
+              <SegmentedControl
+                ariaLabel="screen preview selector"
+                value={screenView}
+                onChange={setScreenView}
+                items={[
+                  { id: 'dashboard', label: fixtures.screens.tabDashboard },
+                  { id: 'results', label: fixtures.screens.tabResults },
+                  { id: 'payment', label: fixtures.screens.tabPayment },
+                ]}
+              />
+            </div>
+            {screenView === 'dashboard' ? (
+              <DashboardPageView
+                displayName={fixtures.screens.sampleClient}
+                email={fixtures.screens.sampleEmail}
+                profileLoading={false}
+                appointments={[
+                  {
+                    id: 'apt-sample-1',
+                    therapist: fixtures.screens.sampleDoctor,
+                    starts_at: new Date(Date.now() + 86400000).toISOString(),
+                    kind: 'online',
+                    duration_minutes: 45,
+                    office: '',
+                    fee_toman: 1200000,
+                    expires_at: new Date(Date.now() + 900000).toISOString(),
+                    status: 'confirmed',
+                  },
+                  {
+                    id: 'apt-sample-2',
+                    therapist: fixtures.screens.sampleDoctor,
+                    starts_at: new Date(Date.now() + 3 * 86400000).toISOString(),
+                    kind: 'in_person',
+                    duration_minutes: 60,
+                    office: fixtures.screens.sampleOffice,
+                    fee_toman: 1500000,
+                    expires_at: new Date(Date.now() + 600000).toISOString(),
+                    status: 'waiting',
+                  },
+                ]}
+                appointmentStatuses={{}}
+                appointmentsLoading={false}
+                appointmentsError=""
+                onRetryAppointments={() => {}}
+                resultsCount={2}
+                resultsLoading={false}
+                onSignOut={() => {}}
+              />
+            ) : screenView === 'results' ? (
+              <AssessmentResultsView
+                loading={false}
+                results={[
+                  {
+                    id: 'res-1',
+                    test_type: fixtures.screens.sampleTestA,
+                    result: fixtures.screens.sampleResultA,
+                    completed_at: new Date().toISOString(),
+                  },
+                  {
+                    id: 'res-2',
+                    test_type: fixtures.screens.sampleTestB,
+                    result: fixtures.screens.sampleResultB,
+                    completed_at: new Date(Date.now() - 86400000).toISOString(),
+                  },
+                ]}
+              />
+            ) : (
+              <Card variant="surface" padding="lg" className="max-w-xl mx-auto space-y-5 text-start">
+                <Stepper steps={fixtures.feedback.steps} currentIndex={5} ariaLabel="booking stepper" />
+                <h3 className="text-xl font-extrabold text-[var(--pnh-text)]">
+                  {fixtures.screens.paymentHeading}
+                </h3>
+                <div className="p-5 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-2">
+                  <strong className="block text-base">{fixtures.screens.sampleDoctor} · {fixtures.screens.paymentMode}</strong>
+                  <p className="text-sm text-[var(--pnh-text-muted)]">{fixtures.screens.paymentTime}</p>
+                  <p className="text-lg font-extrabold text-[var(--pnh-text)] pt-1">{fixtures.screens.paymentFee}</p>
+                </div>
+                <Alert tone="info">{fixtures.screens.paymentTimer}</Alert>
+                <Button fullWidth size="lg">{fixtures.screens.paymentBtn}</Button>
+              </Card>
+            )}
           </Section>
         )}
       </Container>
@@ -245,8 +330,10 @@ function GalleryContent() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider>
-      <GalleryContent />
-    </ThemeProvider>
+    <MemoryRouter>
+      <ThemeProvider>
+        <GalleryContent />
+      </ThemeProvider>
+    </MemoryRouter>
   </StrictMode>,
 );

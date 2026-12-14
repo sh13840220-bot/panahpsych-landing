@@ -70,9 +70,23 @@
   },
   "screens": {
     "heading": "پیش‌نمایش صفحات کلیدی با داده آزمایشی",
-    "sub": "این بخش در مرحله ۳ به نماهای بازطراحی‌شده متصل می‌شود.",
+    "sub": "این بخش نماهای احراز هویت‌شده را با داده‌های آزمایشی نمایش می‌دهد.",
+    "tabDashboard": "داشبورد مراجع",
+    "tabResults": "کارنامه آزمون‌ها",
+    "tabPayment": "فاکتور و پرداخت",
+    "paymentHeading": "پرداخت هزینهٔ نوبت",
+    "paymentMode": "مشاورهٔ آنلاین · ۴۵ دقیقه",
+    "paymentTime": "شنبه ۲۵ آذر · ۱۸:۰۰ به وقت تهران",
+    "paymentFee": "۱٬۲۰۰٬۰۰۰ تومان",
+    "paymentTimer": "این ساعت برای شما تا ۱۴ دقیقه و ۵۹ ثانیهٔ دیگر نگه داشته می‌شود.",
+    "paymentBtn": "پرداخت با زیبال",
     "sampleClient": "مراجع نمونه",
     "sampleEmail": "sample@example.com",
-    "sampleDoctor": "دکتر مریم نمونه"
+    "sampleDoctor": "دکتر مریم نمونه",
+    "sampleOffice": "کلینیک نمونه ونک",
+    "sampleTestA": "GAD-7",
+    "sampleResultA": "۶ - خفیف",
+    "sampleTestB": "DASS-21",
+    "sampleResultB": "طبیعی"
   }
 }
