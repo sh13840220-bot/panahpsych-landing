@@ -155,6 +155,14 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                 loading="lazy"
                 className="object-contain"
               />
+              <img
+                src="https://zibal.ir/trust/assets/1.png"
+                alt="پرداخت با زیبال"
+                width={84}
+                height={84}
+                loading="lazy"
+                className="object-contain"
+              />
               <a
                 referrerPolicy="origin"
                 target="_blank"
