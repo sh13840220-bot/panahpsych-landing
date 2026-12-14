@@ -74,16 +74,24 @@
 ### Passed
 - **TypeScript (`npm run lint` / `tsc --noEmit`):** PASS (`0` errors) in all 3 repos.
 - **Production Build (`npm run build`):** PASS in all 3 repos:
-  - `panahpsych-landing`: JS `1,100.70 KB` | CSS `87.67 KB` (baseline: `1059.45 KB` / `65.91 KB`), `dist/` clean of `preview`/`fixtures`.
-  - `panahpsych-app`: main JS `196.81 KB` (+ `App` `48.31 KB`, `Owner` `19.10 KB`, `Feedback` `248.46 KB`) | main CSS `70.04 KB` (+ `App` `5.16 KB`, `Owner` `3.97 KB`, `Feedback` `8.74 KB`), `dist/` clean.
-  - `panahpsych-contract`: JS `384.15 KB` | CSS `42.43 KB` (baseline: `370.50 KB` / `29.52 KB`), `dist/` clean.
-- **Persian Copy Integrity (`persian_diff.mjs`):** `landing` (`3703/3703 IDENTICAL`), `app` (`941/941 IDENTICAL`), `contract` (`272/272 IDENTICAL`) — `missing=0, added=0`.
-- **Token & Contract DOM Integrity:** `tokens.css` SHA256 identical across all 3 repos (`D29DAF4929BAABF96B0CF17652072345E34DE1AB27B19262AFF5587D69FE492F`); `contract_dom_check.mjs` PASS (`16/16` inline-script hooks present, `0` forbidden teal/Vazirmatn tokens).
-- **Backend / Lockfile Safety:** `0` changes to `supabase/`, `wrangler.jsonc`, `package.json`, `bun.lock`, `package-lock.json`, `tests/`, `booking/*.ts`, `lib/`, `types.ts`, `visitSchedule.ts`, `connection.ts`.
-- **Browser Audit (`flash_lite`, ports `:3000`, `:3001`, `:3002`):** Verified `scrollWidth <= innerWidth` across `1440×900`, `768×1024`, `390×844`, `360×800` in Light & Dark modes, NavSearch & mobile drawer, `/assessments`, `/assessments/gad-7`, `/collaboration`, `/auth-soon`, `/darmangar`, all `/preview.html` views, `#sheba` validation & `AbarLow` shaping, and `/discipline.html`.
+  - `panahpsych-landing`: JS `1,101.10 KB` | CSS `87.65 KB` (baseline: `1059.45 KB` / `65.91 KB`), `dist/` clean of `preview`/`fixtures`, `dist/enamad-mark.svg` present.
+  - `panahpsych-app`: main JS `196.81 KB` (+ `App` `48.31 KB`, `Owner` `19.10 KB`, `Feedback` `248.46 KB`) | main CSS `70.04 KB` (+ `App` `5.16 KB`, `Owner` `3.97 KB`, `Feedback` `8.74 KB`), `dist/` clean, all 12 unused legacy files untouched.
+  - `panahpsych-contract`: JS `384.21 KB` | CSS `42.52 KB` (baseline: `370.50 KB` / `29.52 KB`), `dist/` clean, `dist/discipline.html` + 10 `dist/fonts/Abar*.woff` present, `0` `oklch()` colors in compiled CSS.
+- **Pre-Release Checklist & Copy Integrity (`persian_diff.mjs`):**
+  - `app` (`941/941 IDENTICAL`), `contract` (`272/272 IDENTICAL`).
+  - `landing` (`3704` vs `3703` baseline): ONLY the 3 approved updates: `"خودشناسی اولویه"` → `"خودشناسی اولیه"`, upstream `origin/main` YouTube `"یوتیوب پناه"`, and upstream `origin/main` TikTok `"تیک‌تاک پناه"`.
+  - Updated `AGENTS.md` across all 3 repos to document `AbarLow`/`AbarMid` and the actual olive/earth palette.
+- **Offline Functional Regression Suite (`functional_regression.mjs` + `tests/zibal.mjs`):**
+  - Zibal Edge Function payment verification, amount/orderId tamper checks, `finish_zibal` RPC, `201` idempotency, and manual fallback: PASS.
+  - Booking & appointment categorization (`visits.ts`, `clientAppointments.ts`, `visitSchedule.ts` `planVisits`): PASS.
+  - Auth guard & assessment result persistence payload (`saveAssessmentResult.ts` mocked Supabase): PASS.
+  - Contract inline submission script (`contract/index.html` mocked DOM + RPC `submit_invited_contract` 10-field payload + button state `'ثبت شد'`): PASS.
+  - Footer 8 social/contact links (Instagram, Facebook, Threads, WhatsApp, Email, YouTube `@panahpsych`, TikTok `@panahpsych`, LinkedIn), 2 WebP payment logos (DigiPay & Blu `RIFF..WEBP`), and eNAMAD seal (`id=770273` + `/enamad-mark.svg`): PASS.
+- **Merge Conflict & Deployment Readiness:** Merged `origin/main` (`52e73e7`) into `panahpsych-landing`; `git merge-tree --write-tree origin/main HEAD` returns `EXIT:0` (`0` conflicts) in all 3 repos. Branches pushed to `origin/feature/ui-ux-redesign` without merging to `main` or deploying.
+- **Browser Audit (`flash_lite`, ports `:3000`, `:3001`, `:3002`):** Verified responsive layouts (`1440`, `768`, `390`, `360`), Light/Dark themes, `"خودشناسی اولیه"`, all 8 Footer links & seals, and contract `@media print` A4 styles.
 
 ### Untested (Intentionally Excluded for Production Safety)
-- Live Supabase authentication submissions, live appointment booking RPCs, live Zibal/DigiPay payment gateway redirects, live quiz result persistence, live contract `#mainSubmitBtn` submission, and physical browser Print-to-PDF dialog output.
+- Live Supabase authentication mutations, live booking creation RPCs, live Zibal/DigiPay redirects, live quiz database inserts, live `#mainSubmitBtn` contract submission, and physical browser Print-to-PDF dialog output (`window.html2pdf` direct facade execution skipped in browser sandbox; verified via mocked pipeline + `@media print` CSS inspection).
 - **Known Localhost Note:** `https://trustseal.enamad.ir/logo.aspx?...` returns `net::ERR_BLOCKED_BY_ORB` on `127.0.0.1` (expected external domain restriction).
 - **Blockers:** None.
 

@@ -27,7 +27,6 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
           </a>
         </div>
       )}
-
       <footer
         className={`border-t border-[var(--pnh-divider)] bg-[var(--pnh-surface-elevated)]/65 ${
           isShort ? 'py-8 sm:py-10' : 'py-12 sm:py-14'
@@ -94,10 +93,36 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                 <span style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}>info@panahpsych.ir</span>
               </a>
 
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[var(--pnh-radius-pill)] border border-dashed border-[var(--pnh-border)] text-xs sm:text-[13px] font-medium text-[var(--pnh-text-muted)] opacity-80 select-none">
-                <Youtube className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>یوتیوب به زودی ...</span>
-              </div>
+              <a
+                href="https://www.youtube.com/@panahpsych"
+                className={linkClass}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Youtube className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                <span>یوتیوب پناه</span>
+              </a>
+
+              <a
+                href="https://www.tiktok.com/@panahpsych"
+                className={linkClass}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M13 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.76V15.5A6.5 6.5 0 1 1 10 9v3a3.5 3.5 0 1 0 3 3.5Z" />
+                </svg>
+                <span>تیک‌تاک پناه</span>
+              </a>
 
               <a
                 href="https://www.linkedin.com/company/147123087/"
