@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
 import { Footer } from '../components/Footer';
+import { Alert, Button, Card, Container, Field, Input } from '../ui';
 
 type AuthMode = 'select' | 'login' | 'signup' | 'forgot' | 'colleague';
 
@@ -35,7 +37,6 @@ export function AuthSoonPage({ therapist = false }: { therapist?: boolean }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  // If user is already logged in as general user, redirect them
   useEffect(() => {
     if (user && !message && mode !== 'colleague') {
       navigate(redirectTarget, { replace: true });
@@ -93,7 +94,7 @@ export function AuthSoonPage({ therapist = false }: { therapist?: boolean }) {
       const access_token = data.session.access_token;
       const refresh_token = data.session.refresh_token;
       window.location.href = `https://app.panahpsych.ir/#access_token=${encodeURIComponent(access_token)}&refresh_token=${encodeURIComponent(refresh_token)}&type=colleague`;
-    } catch (err: any) {
+    } catch {
       setError('ایمیل یا رمز عبور اشتباه است.');
     } finally {
       setLoading(false);
@@ -243,293 +244,244 @@ export function AuthSoonPage({ therapist = false }: { therapist?: boolean }) {
 
   return (
     <>
-      <main className="soon-container">
-        <div
-          className="container flex justify-center items-center w-full"
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            width: '100%',
-          }}
-        >
-          <Reveal className="soon-card glass" style={{ maxWidth: '680px', width: '100%', margin: '0 auto' }}>
-            {mode === 'login' && (
-              <>
-                <h1>ورود به حساب مراجعین</h1>
+      <main className="flex-1 flex items-center justify-center pt-[116px] sm:pt-[132px] pb-16">
+        <Container size="sm">
+          <Reveal>
+            <Card variant="glass" padding="lg" className="max-w-md mx-auto space-y-6">
+              {mode === 'login' && (
+                <>
+                  <h1 className="text-2xl sm:text-[28px] font-extrabold text-[var(--pnh-text)] text-center">
+                    ورود به حساب مراجعین
+                  </h1>
 
-                <form onSubmit={handleLogin} className="auth-form">
-                  <input
-                    type="email"
-                    className="auth-input"
-                    placeholder="ایمیل"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    required
-                  />
+                  <form onSubmit={handleLogin} className="space-y-4">
+                    <Field label="ایمیل" htmlFor="auth-login-email">
+                      <Input
+                        id="auth-login-email"
+                        type="email"
+                        dir="ltr"
+                        placeholder="name@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        required
+                      />
+                    </Field>
 
-                  <input
-                    type="password"
-                    className="auth-input"
-                    placeholder="رمز عبور"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    required
-                  />
+                    <Field label="رمز عبور" htmlFor="auth-login-password">
+                      <Input
+                        id="auth-login-password"
+                        type="password"
+                        dir="ltr"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete="current-password"
+                        required
+                      />
+                    </Field>
 
-                  {error && (
-                    <div className="auth-msg-error">{error}</div>
-                  )}
+                    {error && <Alert tone="error">{error}</Alert>}
+                    {message && <Alert tone="success">{message}</Alert>}
 
-                  {message && (
-                    <div className="auth-msg-success">{message}</div>
-                  )}
+                    <Button type="submit" fullWidth size="lg" loading={loading}>
+                      {loading ? 'در حال ورود...' : 'ورود'}
+                    </Button>
+                  </form>
 
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={loading}
-                    style={{ width: '100%', marginTop: '8px' }}
-                  >
-                    {loading ? 'در حال ورود...' : 'ورود'}
-                  </button>
-                </form>
+                  <div className="flex flex-col items-center gap-2 pt-1 text-center">
+                    <Button variant="link" size="sm" onClick={() => changeMode('forgot')}>
+                      رمز عبورم را فراموش کرده‌ام
+                    </Button>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center', marginBottom: '24px' }}>
-                  <button
-                    type="button"
-                    className="auth-text-btn"
-                    onClick={() => changeMode('forgot')}
-                  >
-                    رمز عبورم را فراموش کرده‌ام
-                  </button>
+                    <p className="text-sm text-[var(--pnh-text-muted)]">
+                      حساب کاربری ندارید؟{' '}
+                      <Button variant="link" size="sm" onClick={() => changeMode('signup')}>
+                        ثبت‌نام کنید
+                      </Button>
+                    </p>
 
-                  <p style={{ margin: 0, color: 'var(--text-secondary)', textAlign: 'center' }}>
-                    حساب کاربری ندارید؟{' '}
-                    <button
-                      type="button"
-                      className="auth-text-btn"
-                      onClick={() => changeMode('signup')}
-                    >
-                      ثبت‌نام کنید
-                    </button>
-                  </p>
+                    <div className="w-full h-px bg-[var(--pnh-divider)] my-1" aria-hidden="true" />
 
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      width: '100%',
-                      height: '1px',
-                      background: 'var(--glass-border)',
-                      margin: '4px 0',
-                    }}
-                  />
+                    <Button variant="ghost" size="sm" onClick={() => navigate('/darmangar')}>
+                      ورود درمانگران
+                    </Button>
+                  </div>
+                </>
+              )}
 
-                  <button
-                    type="button"
-                    className="auth-text-btn"
-                    onClick={() => navigate('/darmangar')}
-                  >
+              {mode === 'colleague' && (
+                <div id="login-box" className="space-y-5">
+                  <h3 className="text-2xl font-extrabold text-[var(--pnh-text)] text-center">
                     ورود درمانگران
-                  </button>
+                  </h3>
+
+                  <form id="psychologistLoginForm" onSubmit={handleColleagueLogin} className="space-y-4">
+                    <Field label="ایمیل (نام کاربری)" htmlFor="loginEmail">
+                      <Input
+                        id="loginEmail"
+                        type="email"
+                        dir="ltr"
+                        placeholder="name@example.com"
+                        value={colleagueEmail}
+                        onChange={(e) => setColleagueEmail(e.target.value)}
+                        required
+                      />
+                    </Field>
+
+                    <Field label="رمز عبور" htmlFor="loginPassword">
+                      <Input
+                        id="loginPassword"
+                        type="password"
+                        dir="ltr"
+                        value={colleaguePassword}
+                        onChange={(e) => setColleaguePassword(e.target.value)}
+                        required
+                      />
+                    </Field>
+
+                    {error && (
+                      <Alert tone="error">
+                        <span id="loginMessage">{error}</span>
+                      </Alert>
+                    )}
+
+                    <Button
+                      type="submit"
+                      id="loginBtn"
+                      fullWidth
+                      size="lg"
+                      loading={loading}
+                    >
+                      {loading ? 'در حال بررسی...' : 'ورود به پنل'}
+                    </Button>
+                  </form>
+
+                  {!error && <p id="loginMessage" className="hidden" aria-hidden="true" />}
+
+                  <div className="text-center">
+                    <Button variant="link" size="sm" onClick={() => navigate('/auth-soon')}>
+                      بازگشت به ورود مراجعین
+                    </Button>
+                  </div>
                 </div>
-              </>
-            )}
+              )}
 
-            {mode === 'colleague' && (
-              <div id="login-box">
-                <h3 className="text-xl font-bold mb-4 text-[var(--text-primary)] text-center">ورود درمانگران</h3>
+              {mode === 'signup' && (
+                <>
+                  <h1 className="text-2xl sm:text-[28px] font-extrabold text-[var(--pnh-text)] text-center">
+                    ایجاد حساب
+                  </h1>
 
-                <form id="psychologistLoginForm" onSubmit={handleColleagueLogin} className="auth-form">
-                  <input
-                    type="email"
-                    id="loginEmail"
-                    className="auth-input"
-                    placeholder="ایمیل (نام کاربری)"
-                    value={colleagueEmail}
-                    onChange={(e) => setColleagueEmail(e.target.value)}
-                    required
-                  />
+                  <form onSubmit={handleSignUp} className="space-y-4">
+                    <Field label="نام و نام خانوادگی" htmlFor="auth-signup-name">
+                      <Input
+                        id="auth-signup-name"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        autoComplete="name"
+                        required
+                      />
+                    </Field>
 
-                  <input
-                    type="password"
-                    id="loginPassword"
-                    className="auth-input"
-                    placeholder="رمز عبور"
-                    value={colleaguePassword}
-                    onChange={(e) => setColleaguePassword(e.target.value)}
-                    required
-                  />
+                    <Field label="ایمیل" htmlFor="auth-signup-email">
+                      <Input
+                        id="auth-signup-email"
+                        type="email"
+                        dir="ltr"
+                        placeholder="name@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        required
+                      />
+                    </Field>
 
-                  <button
-                    type="submit"
-                    id="loginBtn"
-                    className="btn-primary"
-                    disabled={loading}
-                    style={{ width: '100%', marginTop: '12px' }}
-                  >
-                    {loading ? 'در حال بررسی...' : 'ورود به پنل'}
-                  </button>
-                </form>
+                    <Field label="رمز عبور (حداقل ۸ کاراکتر)" htmlFor="auth-signup-password">
+                      <Input
+                        id="auth-signup-password"
+                        type="password"
+                        dir="ltr"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete="new-password"
+                        required
+                      />
+                    </Field>
 
-                <p id="loginMessage" style={{ color: 'var(--status-cancelled-text)', marginTop: '10px', textAlign: 'center' }}>
-                  {error}
-                </p>
+                    <Field label="تکرار رمز عبور" htmlFor="auth-signup-confirm">
+                      <Input
+                        id="auth-signup-confirm"
+                        type="password"
+                        dir="ltr"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                        required
+                      />
+                    </Field>
 
-                <div className="mt-4 text-center">
-                  <button
-                    type="button"
-                    className="auth-text-btn"
-                    onClick={() => navigate('/auth-soon')}
-                  >
-                    بازگشت به ورود مراجعین
-                  </button>
-                </div>
+                    {error && <Alert tone="error">{error}</Alert>}
+                    {message && <Alert tone="success">{message}</Alert>}
+
+                    <Button type="submit" fullWidth size="lg" loading={loading}>
+                      {loading ? 'در حال ساخت حساب...' : 'ثبت‌نام'}
+                    </Button>
+                  </form>
+
+                  <div className="text-center">
+                    <Button variant="link" size="sm" onClick={() => changeMode('login')}>
+                      حساب دارید؟ وارد شوید
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {mode === 'forgot' && (
+                <>
+                  <h1 className="text-2xl sm:text-[28px] font-extrabold text-[var(--pnh-text)] text-center">
+                    بازیابی رمز عبور
+                  </h1>
+
+                  <form onSubmit={handleForgotPassword} className="space-y-4">
+                    <Field label="ایمیل" htmlFor="auth-forgot-email">
+                      <Input
+                        id="auth-forgot-email"
+                        type="email"
+                        dir="ltr"
+                        placeholder="name@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        required
+                      />
+                    </Field>
+
+                    {error && <Alert tone="error">{error}</Alert>}
+                    {message && <Alert tone="success">{message}</Alert>}
+
+                    <Button type="submit" fullWidth size="lg" loading={loading}>
+                      {loading ? 'در حال ارسال...' : 'ارسال لینک بازیابی'}
+                    </Button>
+                  </form>
+
+                  <div className="text-center">
+                    <Button variant="link" size="sm" onClick={() => changeMode('login')}>
+                      بازگشت به ورود
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              <div className="pt-2 border-t border-[var(--pnh-divider)] flex justify-center">
+                <Button as={Link} to="/" variant="secondary" size="sm">
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <span>بازگشت به صفحه اصلی</span>
+                </Button>
               </div>
-            )}
-
-            {mode === 'signup' && (
-              <>
-                <h1>ایجاد حساب</h1>
-
-                <form onSubmit={handleSignUp} className="auth-form">
-                  <input
-                    type="text"
-                    className="auth-input"
-                    placeholder="نام و نام خانوادگی"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    autoComplete="name"
-                    required
-                  />
-
-                  <input
-                    type="email"
-                    className="auth-input"
-                    placeholder="ایمیل"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    required
-                  />
-
-                  <input
-                    type="password"
-                    className="auth-input"
-                    placeholder="رمز عبور (حداقل ۸ کاراکتر)"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="new-password"
-                    required
-                  />
-
-                  <input
-                    type="password"
-                    className="auth-input"
-                    placeholder="تکرار رمز عبور"
-                    value={confirmPassword}
-                    onChange={(e) =>
-                      setConfirmPassword(e.target.value)
-                    }
-                    autoComplete="new-password"
-                    required
-                  />
-
-                  {error && (
-                    <div className="auth-msg-error">{error}</div>
-                  )}
-
-                  {message && (
-                    <div className="auth-msg-success">{message}</div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={loading}
-                    style={{ width: '100%', marginTop: '8px' }}
-                  >
-                    {loading ? 'در حال ساخت حساب...' : 'ثبت‌نام'}
-                  </button>
-                </form>
-                <div style={{ marginBottom: '24px', textAlign: 'center' }}>
-                  <button
-                    type="button"
-                    className="auth-text-btn"
-                    onClick={() => changeMode('login')}
-                  >
-                    حساب دارید؟ وارد شوید
-                  </button>
-                </div>
-              </>
-            )}
-
-            {mode === 'forgot' && (
-              <>
-                <h1>بازیابی رمز عبور</h1>
-
-                <form onSubmit={handleForgotPassword} className="auth-form">
-                  <input
-                    type="email"
-                    className="auth-input"
-                    placeholder="ایمیل"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    required
-                  />
-
-                  {error && (
-                    <div className="auth-msg-error">{error}</div>
-                  )}
-
-                  {message && (
-                    <div className="auth-msg-success">{message}</div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={loading}
-                    style={{ width: '100%', marginTop: '8px' }}
-                  >
-                    {loading
-                      ? 'در حال ارسال...'
-                      : 'ارسال لینک بازیابی'}
-                  </button>
-                </form>
-
-                <div style={{ marginBottom: '24px' }}>
-                  <button
-                    type="button"
-                    className="auth-text-btn"
-                    onClick={() => changeMode('login')}
-                  >
-                    بازگشت به ورود
-                  </button>
-                </div>
-              </>
-            )}
-
-            <div className="mt-6 pt-2 text-center flex justify-center">
-              <Link
-                to="/"
-                className="btn-primary"
-                style={{
-                  width: '197px',
-                  height: '33px',
-                  padding: '0 16px',
-                  fontSize: '14px',
-                  marginTop: '15px',
-                }}
-              >
-                بازگشت به صفحه اصلی
-              </Link>
-            </div>
+            </Card>
           </Reveal>
-        </div>
+        </Container>
       </main>
 
       <Footer />

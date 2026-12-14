@@ -8,7 +8,8 @@ export function ScrollProgress() {
   useEffect(() => {
     const handleScroll = () => {
       const scrollTop = window.scrollY || document.documentElement.scrollTop;
-      const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      const scrollHeight =
+        document.documentElement.scrollHeight - document.documentElement.clientHeight;
       if (scrollHeight > 0) {
         const percent = Math.min(Math.max((scrollTop / scrollHeight) * 100, 0), 100);
         setProgress(percent);
@@ -23,7 +24,6 @@ export function ScrollProgress() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [location.pathname]);
 
-  // Reset scroll progress when path changes
   useEffect(() => {
     setProgress(0);
   }, [location.pathname]);
@@ -31,24 +31,11 @@ export function ScrollProgress() {
   return (
     <div
       aria-hidden="true"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '3px',
-        zIndex: 200,
-        backgroundColor: 'transparent',
-        pointerEvents: 'none',
-      }}
+      className="fixed top-0 inset-x-0 h-[3px] z-[var(--pnh-z-overlay)] pointer-events-none"
     >
       <div
-        style={{
-          width: `${progress}%`,
-          height: '100%',
-          backgroundColor: 'var(--color-primary-dark)',
-          transition: 'width 100ms ease-out',
-        }}
+        className="h-full bg-[var(--pnh-primary-strong)] transition-[width] duration-100 ease-out"
+        style={{ width: `${progress}%` }}
       />
     </div>
   );

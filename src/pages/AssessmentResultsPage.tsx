@@ -1,20 +1,160 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
+import { CalendarDays, ClipboardList, Clock3 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Reveal } from '../components/Reveal';
 import { Footer } from '../components/Footer';
+import { Badge, Button, Card, Container, EmptyState, PageHeader, Skeleton } from '../ui';
 
-type AssessmentResult = {
+export type AssessmentResultItem = {
   id: string;
   test_type: string;
   result: string;
   completed_at: string;
 };
 
+export function AssessmentResultsView({
+  results,
+  loading,
+}: {
+  results: AssessmentResultItem[];
+  loading: boolean;
+}) {
+  const groupedResults = results.reduce<Record<string, AssessmentResultItem[]>>((acc, item) => {
+    const type = item.test_type || 'آزمون عمومی';
+    if (!acc[type]) {
+      acc[type] = [];
+    }
+    acc[type].push(item);
+    return acc;
+  }, {});
+
+  const testTypes = Object.keys(groupedResults);
+
+  const formatDateTime = (isoString: string) => {
+    try {
+      const date = new Date(isoString);
+      const dateStr = date.toLocaleDateString('fa-IR', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+      const timeStr = date.toLocaleTimeString('fa-IR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return { dateStr, timeStr };
+    } catch {
+      return { dateStr: isoString, timeStr: '' };
+    }
+  };
+
+  return (
+    <main className="flex-1 pt-[112px] sm:pt-[132px] pb-20">
+      <Container size="md">
+        <Reveal>
+          <Card variant="glass" padding="lg" className="space-y-6 text-start">
+            <PageHeader
+              title="کارنامه و نتایج آزمون‌ها"
+              description="تاریخچه تمام ارزیابی‌های روان‌شناختی ثبت‌شده شما"
+              actions={
+                <Button as={Link} to="/dashboard" variant="primary" size="sm">
+                  بازگشت به پنل
+                </Button>
+              }
+            />
+
+            <hr className="border-0 border-t border-[var(--pnh-divider)]" />
+
+            {loading ? (
+              <div className="space-y-3 py-4" role="status">
+                <p className="text-sm text-[var(--pnh-text-muted)] text-center">
+                  در حال بارگیری نتایج...
+                </p>
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+              </div>
+            ) : testTypes.length === 0 ? (
+              <EmptyState
+                icon={<ClipboardList className="w-6 h-6" aria-hidden="true" />}
+                title="شما هنوز در هیچ آزمونی شرکت نکرده‌اید."
+                action={
+                  <Button as={Link} to="/assessments" variant="primary" size="md">
+                    مشاهده و شروع آزمون‌ها
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="space-y-6">
+                {testTypes.map((type) => {
+                  const items = groupedResults[type];
+                  return (
+                    <Card key={type} variant="subtle" padding="md" className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-dashed border-[var(--pnh-divider)]">
+                        <h2 className="text-lg font-bold text-[var(--pnh-text)]">آزمون {type}</h2>
+                        <Badge tone="neutral">{items.length} مرتبه انجام شده</Badge>
+                      </div>
+
+                      <div className="space-y-3">
+                        {items.map((item, index) => {
+                          const { dateStr, timeStr } = formatDateTime(item.completed_at);
+                          return (
+                            <div
+                              key={item.id}
+                              className="p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] space-y-3"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--pnh-text)]">
+                                  <ClipboardList
+                                    className="w-4 h-4 text-[var(--pnh-primary-text)]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>ارزیابی شماره {items.length - index}</span>
+                                </span>
+
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--pnh-text-muted)]">
+                                  <span className="inline-flex items-center gap-1">
+                                    <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{dateStr}</span>
+                                  </span>
+                                  {timeStr && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Clock3 className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span>ساعت {timeStr}</span>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="px-3.5 py-2.5 rounded-[var(--pnh-radius-sm)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] text-sm text-[var(--pnh-text)] leading-relaxed">
+                                <strong>نتیجه:</strong> {item.result}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="pt-2 flex justify-center">
+              <Button as={Link} to="/assessments" variant="primary" size="md">
+                شرکت در آزمون جدید
+              </Button>
+            </div>
+          </Card>
+        </Reveal>
+      </Container>
+    </main>
+  );
+}
+
 export function AssessmentResultsPage() {
   const { user, loading: authLoading } = useAuth();
-  const [results, setResults] = useState<AssessmentResult[]>([]);
+  const [results, setResults] = useState<AssessmentResultItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -45,12 +185,12 @@ export function AssessmentResultsPage() {
 
   if (authLoading) {
     return (
-      <main className="soon-container">
-        <div className="container">
-          <div className="soon-card glass">
-            <p>در حال بررسی حساب کاربری...</p>
-          </div>
-        </div>
+      <main className="flex-1 flex items-center justify-center pt-[120px] pb-20">
+        <Container size="sm">
+          <Card variant="glass" padding="lg" className="text-center">
+            <p className="text-sm text-[var(--pnh-text-muted)]">در حال بررسی حساب کاربری...</p>
+          </Card>
+        </Container>
       </main>
     );
   }
@@ -59,214 +199,9 @@ export function AssessmentResultsPage() {
     return <Navigate to="/auth-soon" replace />;
   }
 
-  // Group results by test_type
-  const groupedResults = results.reduce<Record<string, AssessmentResult[]>>((acc, item) => {
-    const type = item.test_type || 'آزمون عمومی';
-    if (!acc[type]) {
-      acc[type] = [];
-    }
-    acc[type].push(item);
-    return acc;
-  }, {});
-
-  const testTypes = Object.keys(groupedResults);
-
-  const formatDateTime = (isoString: string) => {
-    try {
-      const date = new Date(isoString);
-      const dateStr = date.toLocaleDateString('fa-IR', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      });
-      const timeStr = date.toLocaleTimeString('fa-IR', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      return { dateStr, timeStr };
-    } catch {
-      return { dateStr: isoString, timeStr: '' };
-    }
-  };
-
   return (
     <>
-      <main className="soon-container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div className="container" style={{ maxWidth: '800px' }}>
-          <Reveal className="soon-card glass" style={{ textAlign: 'right' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '24px',
-                flexWrap: 'wrap',
-                gap: '12px',
-              }}
-            >
-              <div>
-                <h1 style={{ fontSize: '28px', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                  کارنامه و نتایج آزمون‌ها
-                </h1>
-                <p style={{ margin: '6px 0 0', fontSize: '14px', color: 'var(--text-secondary)' }}>
-                  تاریخچه تمام ارزیابی‌های روان‌شناختی ثبت‌شده شما
-                </p>
-              </div>
-
-              <Link to="/dashboard" className="btn-primary" style={{ padding: '8px 18px', fontSize: '14px' }}>
-                بازگشت به پنل
-              </Link>
-            </div>
-
-            <hr style={{ margin: '20px 0 28px', border: 'none', borderTop: '1px solid var(--border-glass)' }} />
-
-            {loading && (
-              <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '30px 0' }}>
-                در حال بارگیری نتایج...
-              </p>
-            )}
-
-            {!loading && testTypes.length === 0 && (
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: '40px 20px',
-                  borderRadius: '20px',
-                  background: 'var(--header-bg)',
-                  border: '1px solid var(--border-glass)',
-                }}
-              >
-                <p style={{ fontSize: '16px', color: 'var(--text-primary)', marginBottom: '16px' }}>
-                  شما هنوز در هیچ آزمونی شرکت نکرده‌اید.
-                </p>
-                <Link to="/assessments" className="btn-primary">
-                  مشاهده و شروع آزمون‌ها
-                </Link>
-              </div>
-            )}
-
-            {!loading && testTypes.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-                {testTypes.map((type) => {
-                  const items = groupedResults[type];
-                  return (
-                    <div
-                      key={type}
-                      style={{
-                        borderRadius: '20px',
-                        background: 'var(--header-bg)',
-                        border: '1px solid var(--border-glass)',
-                        padding: '20px',
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          marginBottom: '16px',
-                          borderBottom: '1px dashed var(--border-glass)',
-                          paddingBottom: '12px',
-                        }}
-                      >
-                        <h2 style={{ fontSize: '20px', fontWeight: 700, margin: 0, color: 'var(--color-primary-dark)' }}>
-                          آزمون {type}
-                        </h2>
-                        <span
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            padding: '4px 12px',
-                            borderRadius: '999px',
-                            background: 'var(--icon-bg)',
-                            color: 'var(--text-primary)',
-                          }}
-                        >
-                          {items.length} مرتبه انجام شده
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                        {items.map((item, index) => {
-                          const { dateStr, timeStr } = formatDateTime(item.completed_at);
-                          return (
-                            <div
-                              key={item.id}
-                              style={{
-                                padding: '14px 16px',
-                                borderRadius: '14px',
-                                background: 'var(--bg-main)',
-                                border: '1px solid var(--border-glass)',
-                              }}
-                            >
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  marginBottom: '8px',
-                                  flexWrap: 'wrap',
-                                  gap: '8px',
-                                }}
-                              >
-                                <span
-                                  style={{
-                                    fontSize: '13px',
-                                    fontWeight: 700,
-                                    color: 'var(--text-primary)',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                  }}
-                                >
-                                  📌 ارزیابی شماره {items.length - index}
-                                </span>
-
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    gap: '12px',
-                                    fontSize: '12px',
-                                    color: 'var(--text-secondary)',
-                                  }}
-                                >
-                                  <span>📅 {dateStr}</span>
-                                  {timeStr && <span>⏰ ساعت {timeStr}</span>}
-                                </div>
-                              </div>
-
-                              <div
-                                style={{
-                                  fontSize: '14px',
-                                  lineHeight: '1.7',
-                                  color: 'var(--text-primary)',
-                                  background: 'var(--header-bg)',
-                                  padding: '10px 14px',
-                                  borderRadius: '10px',
-                                  border: '1px solid var(--border-glass)',
-                                }}
-                              >
-                                <strong>نتیجه:</strong> {item.result}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div style={{ marginTop: '32px', textAlign: 'center' }}>
-              <Link to="/assessments" className="btn-primary">
-                شرکت در آزمون جدید
-              </Link>
-            </div>
-          </Reveal>
-        </div>
-      </main>
-
+      <AssessmentResultsView results={results} loading={loading} />
       <Footer />
     </>
   );

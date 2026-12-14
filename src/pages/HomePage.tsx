@@ -1,164 +1,141 @@
 import { useDisplay } from '../SiteDisplay';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import { FlaskConical, Heart, HeartHandshake, ShieldCheck } from 'lucide-react';
 import { Reveal, StaggerGrid, StaggerItem } from '../components/Reveal';
 import { Footer } from '../components/Footer';
-import { CardLargeSkeleton, CardSideSkeleton, CardSmallSkeleton } from '../components/BentoSkeleton';
+import { Button, Card, Container, Section } from '../ui';
 
 export function HomePage() {
   const display = useDisplay();
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 900);
-    return () => clearTimeout(timer);
-  }, []);
 
   return (
     <>
-      <main>
+      <main className="pt-[104px] sm:pt-[124px]">
         {/* Hero Section */}
-        <section className="hero">
-          <div className="container">
-            <Reveal delay={0.05}>
-              <h1>{display.title || 'مسیر، به پناه ختم می‌شود'}</h1>
+        <section className="relative overflow-hidden py-12 sm:py-20">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 w-[min(780px,92vw)] h-[320px] rounded-full opacity-45 blur-3xl"
+            style={{
+              background:
+                'radial-gradient(circle, color-mix(in srgb, var(--pnh-primary) 26%, transparent) 0%, transparent 72%)',
+            }}
+          />
+          <Container className="relative text-center space-y-6">
+            <Reveal delay={0.04}>
+              <h1 className="font-[var(--pnh-font-display)] font-black text-[clamp(2rem,5.2vw,4rem)] leading-[1.35] text-[var(--pnh-text)] max-w-4xl mx-auto">
+                {display.title || 'مسیر، به پناه ختم می‌شود'}
+              </h1>
             </Reveal>
-            <Reveal delay={0.15}>
-              <p>
-                {display.intro || 'پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.'}
+            <Reveal delay={0.12} className="space-y-8">
+              <p className="text-base sm:text-lg text-[var(--pnh-text-muted)] max-w-2xl mx-auto leading-[1.9]">
+                {display.intro ||
+                  'پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.'}
               </p>
-              <Link to="/booking" className="btn-primary">رزرو نوبت مشاوره</Link>
+              <div className="flex justify-center">
+                <Button as={Link} to="/booking" variant="primary" size="lg">
+                  رزرو نوبت مشاوره
+                </Button>
+              </div>
             </Reveal>
-          </div>
+          </Container>
         </section>
 
         {/* Bento Section: Collaboration + Trust */}
-        <section>
-          <div className="container">
-            {isLoading ? (
-              <div className="bento-grid">
-                <CardLargeSkeleton />
-                <CardSideSkeleton />
-              </div>
-            ) : (
-              <StaggerGrid className="bento-grid" staggerDelay={0.15}>
-                <StaggerItem className="card-large glass">
-                  <h2>می‌خواهید به جمع درمانگران پناه بپیوندید؟</h2>
-                  <p>
+        <Section>
+          <Container>
+            <StaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6" staggerDelay={0.12}>
+              <StaggerItem className="lg:col-span-8">
+                <Card
+                  variant="glass"
+                  padding="lg"
+                  className="h-full flex flex-col justify-center gap-4 text-start"
+                >
+                  <h2 className="text-2xl sm:text-[28px] font-bold text-[var(--pnh-text)] leading-snug">
+                    می‌خواهید به جمع درمانگران پناه بپیوندید؟
+                  </h2>
+                  <p className="text-base text-[var(--pnh-text-muted)] max-w-xl leading-relaxed">
                     اگر روانشناس هستید و می‌خواهید به جمع درمانگران پناه بپیوندید، اینجا شروع کنید.
                   </p>
-                  <Link to="/collaboration" className="btn-primary">
-                    همکاری با ما
-                  </Link>
-                </StaggerItem>
-
-                <StaggerItem className="card-side glass">
-                  <div>
-                    <div className="icon-wrap">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        width="28"
-                        height="28"
-                      >
-                        <path d="M12 21c-4.97-3-8-6.5-8-10.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 8 4.5C20 14.5 16.97 18 12 21Z"></path>
-                      </svg>
-                    </div>
-                    <h3 style={{ fontWeight: 700, fontSize: '20px', marginBottom: '12px' }}>
-                      همراه شما در هر قدم
-                    </h3>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '16px' }}>
-                      فضایی امن برای شنیده‌شدن، بدون قضاوت و با احترام کامل به تجربه شما.
-                    </p>
+                  <div className="pt-2">
+                    <Button as={Link} to="/collaboration" variant="primary" size="md">
+                      همکاری با ما
+                    </Button>
                   </div>
-                </StaggerItem>
-              </StaggerGrid>
-            )}
-          </div>
-        </section>
+                </Card>
+              </StaggerItem>
+
+              <StaggerItem className="lg:col-span-4">
+                <Card
+                  variant="surface"
+                  padding="lg"
+                  className="h-full flex flex-col items-center justify-center text-center gap-4"
+                >
+                  <div className="w-14 h-14 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
+                    <HeartHandshake className="w-7 h-7" strokeWidth={1.6} aria-hidden="true" />
+                  </div>
+                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">همراه شما در هر قدم</h3>
+                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
+                    فضایی امن برای شنیده‌شدن، بدون قضاوت و با احترام کامل به تجربه شما.
+                  </p>
+                </Card>
+              </StaggerItem>
+            </StaggerGrid>
+          </Container>
+        </Section>
 
         {/* Bento Section: Three Value Cards */}
-        <section>
-          <div className="container">
-            <Reveal className="section-title">
-              <h2>چرا پناه؟</h2>
-              <p>سه اصلی که هرگز از آن‌ها عبور نمی‌کنیم</p>
+        <Section className="pb-16">
+          <Container className="space-y-10">
+            <Reveal className="text-center space-y-3">
+              <h2 className="text-2xl sm:text-[30px] font-bold text-[var(--pnh-text)]">چرا پناه؟</h2>
+              <p className="text-base text-[var(--pnh-text-muted)]">
+                سه اصلی که هرگز از آن‌ها عبور نمی‌کنیم
+              </p>
             </Reveal>
 
-            {isLoading ? (
-              <div className="bento-grid">
-                <CardSmallSkeleton />
-                <CardSmallSkeleton />
-                <CardSmallSkeleton />
-              </div>
-            ) : (
-              <StaggerGrid className="bento-grid" staggerDelay={0.12}>
-                <StaggerItem className="card-small glass">
-                  <div className="icon-wrap">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      width="26"
-                      height="26"
-                    >
-                      <path d="M9 3h6l1 4h4l-3 4 3 4h-4l-1 4H9l-1-4H4l3-4-3-4h4l1-4Z"></path>
-                    </svg>
+            <StaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-6" staggerDelay={0.1}>
+              <StaggerItem>
+                <Card variant="surface" interactive padding="lg" className="h-full text-start space-y-4">
+                  <div className="w-12 h-12 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
+                    <FlaskConical className="w-6 h-6" strokeWidth={1.6} aria-hidden="true" />
                   </div>
-                  <h3>کیفیت علمی</h3>
-                  <p>محتوا و خدمات ما همیشه مبتنی بر شواهد علمی است.</p>
-                </StaggerItem>
+                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">کیفیت علمی</h3>
+                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
+                    محتوا و خدمات ما همیشه مبتنی بر شواهد علمی است.
+                  </p>
+                </Card>
+              </StaggerItem>
 
-                <StaggerItem className="card-small glass">
-                  <div className="icon-wrap">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      width="26"
-                      height="26"
-                    >
-                      <path d="M12 20.5s-7.5-4.5-7.5-10A4.5 4.5 0 0 1 12 7.5a4.5 4.5 0 0 1 7.5 3c0 5.5-7.5 10-7.5 10Z"></path>
-                    </svg>
+              <StaggerItem>
+                <Card variant="surface" interactive padding="lg" className="h-full text-start space-y-4">
+                  <div className="w-12 h-12 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
+                    <Heart className="w-6 h-6" strokeWidth={1.6} aria-hidden="true" />
                   </div>
-                  <h3>دغدغه‌مندی</h3>
-                  <p>ما برای دیده‌شدن کار نمی‌کنیم، برای تاثیرگذاری کار می‌کنیم.</p>
-                </StaggerItem>
+                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">دغدغه‌مندی</h3>
+                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
+                    ما برای دیده‌شدن کار نمی‌کنیم، برای تاثیرگذاری کار می‌کنیم.
+                  </p>
+                </Card>
+              </StaggerItem>
 
-                <StaggerItem className="card-small glass">
-                  <div className="icon-wrap">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      width="26"
-                      height="26"
-                    >
-                      <path d="M12 3 4 6.5v5c0 5 3.4 8.9 8 10.5 4.6-1.6 8-5.5 8-10.5v-5L12 3Z"></path>
-                    </svg>
+              <StaggerItem>
+                <Card variant="surface" interactive padding="lg" className="h-full text-start space-y-4">
+                  <div className="w-12 h-12 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
+                    <ShieldCheck className="w-6 h-6" strokeWidth={1.6} aria-hidden="true" />
                   </div>
-                  <h3>امنیت روانی</h3>
-                  <p>اینجا هیچ قضاوتی وجود ندارد.</p>
-                </StaggerItem>
-              </StaggerGrid>
-            )}
-          </div>
-        </section>
+                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">امنیت روانی</h3>
+                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
+                    اینجا هیچ قضاوتی وجود ندارد.
+                  </p>
+                </Card>
+              </StaggerItem>
+            </StaggerGrid>
+          </Container>
+        </Section>
       </main>
       <Footer />
     </>
   );
 }
-
-

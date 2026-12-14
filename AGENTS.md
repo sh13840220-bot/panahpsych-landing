@@ -26,7 +26,7 @@
 - Provide rollback instructions and never claim successful implementation without directly observed verification evidence.
 
 ## Design & Architecture Guidelines
-- **Design System**: Japandi + Soft Glassmorphism (`--bg-main: #FAF9F6`, `--color-primary: #A8C5C0`, Vazirmatn font, RTL layout).
+- **Design System**: Japandi + Soft Glassmorphism (Light: `--bg-main: #E2E4DD`, `--bg-card: #F3F4F0`, `--color-primary: #7D8B70`, `--color-primary-dark: #20301E`, `--color-accent: #7F634A`; Dark: `--bg-main: #47443E`, `--bg-card: #68635B`, `--color-primary: #A3B69A`, `--color-accent: #B69472`; `AbarLow`/`AbarMid` typography, shared `src/styles/tokens.css` + `src/styles/palette.css`, RTL layout).
 - Inspect the existing PANAH design system in the repository; when available locally, review `PANAH_DESIGN_LANGUAGE_v1.0.md` and `PANAH_LOGO_BRIEF_v1.0.md` as design references subject to verification against the live product. **Do not assume that local design reference files are accessible to Remote Agents.**
 - Preserve Persian RTL support, typography, spacing, colors, visual identity, accessibility, existing themes, and mobile/desktop responsiveness.
 - Do not redesign unrelated components; preserve existing footer integrations, payment logos, and eNAMAD verification badges.

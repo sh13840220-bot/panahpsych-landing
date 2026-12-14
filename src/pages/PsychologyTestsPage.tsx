@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Clock3, FileText } from 'lucide-react';
 import { Reveal } from '../components/Reveal';
 import { Footer } from '../components/Footer';
+import { Button, Card, Container, PageHeader, StatusPill } from '../ui';
 
 export interface AssessmentItem {
   id: string;
@@ -38,7 +40,7 @@ const ASSESSMENTS: AssessmentItem[] = [
     id: 'dass-21',
     title: 'آزمون DASS-21 (افسردگی، اضطراب، استرس)',
     description:
-      'سنجش سه‌بعدی میزان افسردگی، اضطراب و استرس روانی در دو هفته‌ی اخیر. آزمونی استاندارد و معتبر برای خودشناسی اولویه.',
+      'سنجش سه‌بعدی میزان افسردگی، اضطراب و استرس روانی در دو هفته‌ی اخیر. آزمونی استاندارد و معتبر برای خودشناسی اولیه.',
     time: '۵ دقیقه',
     questions: '۲۱ سؤال',
     status: 'active',
@@ -129,50 +131,69 @@ const ASSESSMENTS: AssessmentItem[] = [
 export function PsychologyTestsPage() {
   return (
     <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <Reveal className="assessments-header">
-          <h1>آزمون‌های روانشناسی پناه</h1>
-          <p>
-            مجموعه‌ای از تست‌ها و ابزارهای استاندارد غربالگری برای سنجش خودشناسی، سلامت روان و وضعیت هیجانی شما.
-          </p>
-        </Reveal>
+      <main className="flex-1 pt-[112px] sm:pt-[132px] pb-20">
+        <Container className="space-y-10">
+          <Reveal>
+            <PageHeader
+              title="آزمون‌های روانشناسی پناه"
+              description="مجموعه‌ای از تست‌ها و ابزارهای استاندارد غربالگری برای سنجش خودشناسی، سلامت روان و وضعیت هیجانی شما."
+            />
+          </Reveal>
 
-        <div className="assessments-grid">
-          {ASSESSMENTS.map((test, index) => (
-            <Reveal key={test.id} style={{ animationDelay: `${index * 0.08}s` }}>
-              <div className="test-card">
-                <div className="test-card-top">
-                  {test.status === 'active' ? (
-                    <span className="test-badge-active">● آماده پاسخ‌دهی</span>
-                  ) : (
-                    <span className="test-badge-soon">به‌زودی</span>
-                  )}
-                  <h2>{test.title}</h2>
-                  <p>{test.description}</p>
-                </div>
-
-                <div>
-                  <div className="test-meta">
-                    <span>⏱ {test.time}</span>
-                    <span>📝 {test.questions}</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {ASSESSMENTS.map((test, index) => (
+              <Reveal key={test.id} delay={Math.min(index * 0.04, 0.28)} className="h-full">
+                <Card
+                  variant="surface"
+                  interactive
+                  padding="md"
+                  className="h-full flex flex-col justify-between gap-5 text-start"
+                >
+                  <div className="space-y-3">
+                    <div>
+                      {test.status === 'active' ? (
+                        <StatusPill tone="confirmed">آماده پاسخ‌دهی</StatusPill>
+                      ) : (
+                        <StatusPill tone="cancelled" dot={false}>
+                          به‌زودی
+                        </StatusPill>
+                      )}
+                    </div>
+                    <h2 className="text-lg font-bold text-[var(--pnh-text)] leading-snug">
+                      {test.title}
+                    </h2>
+                    <p className="text-sm text-[var(--pnh-text-muted)] leading-relaxed">
+                      {test.description}
+                    </p>
                   </div>
 
-                  <div style={{ marginTop: '20px' }}>
+                  <div className="pt-4 border-t border-[var(--pnh-divider)] space-y-4">
+                    <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-[var(--pnh-text-muted)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock3 className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                        <span>{test.time}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                        <span>{test.questions}</span>
+                      </span>
+                    </div>
+
                     {test.status === 'active' && test.link ? (
-                      <Link to={test.link} className="btn-primary-pill" style={{ width: '100%' }}>
+                      <Button as={Link} to={test.link} variant="primary" size="md" fullWidth>
                         ورود به آزمون
-                      </Link>
+                      </Button>
                     ) : (
-                      <button className="btn-outline-pill" disabled style={{ width: '100%', opacity: 0.65 }}>
+                      <Button variant="secondary" size="md" fullWidth disabled>
                         در حال آماده‌سازی
-                      </button>
+                      </Button>
                     )}
                   </div>
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+                </Card>
+              </Reveal>
+            ))}
+          </div>
+        </Container>
       </main>
       <Footer isShort={true} />
     </>
