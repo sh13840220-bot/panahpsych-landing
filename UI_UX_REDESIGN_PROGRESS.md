@@ -1,6 +1,6 @@
 # PANAH Full UI/UX Redesign — Persistent Progress Log
 
-> **Last Updated:** 2026-12-14  
+> **Last Updated:** 2026-12-15  
 > **Active Branch (All 3 Repos):** `feature/ui-ux-redesign`  
 > **Scope:** `panahpsych-landing` (`panahpsych.ir`), `panahpsych-app` (`app.panahpsych.ir`), `panahpsych-contract` (`contract.panahpsych.ir`)
 
@@ -10,9 +10,9 @@
 
 | Repository | Branch | Base Branch & Commit | Latest Commit | Status |
 | --- | --- | --- | --- | --- |
-| `panahpsych-landing` | `feature/ui-ux-redesign` | `feature/client-appointment-dashboard` (`eb4dab3`) | `39c0c5e` (Milestone 1 pending) | In Progress |
-| `panahpsych-app` | `feature/ui-ux-redesign` | `main` (`2f67e88`) | `8d7fe9f` (Milestone 1 pending) | In Progress |
-| `panahpsych-contract` | `feature/ui-ux-redesign` | `main` (`008decb`) | `eac6d09` (Milestone 1 pending) | In Progress |
+| `panahpsych-landing` | `feature/ui-ux-redesign` | `feature/client-appointment-dashboard` (`eb4dab3`) | `6596085` (+ final docs sync) | Complete (Ready for Review) |
+| `panahpsych-app` | `feature/ui-ux-redesign` | `main` (`2f67e88`) | `8d11941` (+ final docs sync) | Complete (Ready for Review) |
+| `panahpsych-contract` | `feature/ui-ux-redesign` | `main` (`008decb`) | `a08a88e` (+ final docs sync) | Complete (Ready for Review) |
 
 ---
 
@@ -44,10 +44,10 @@
 - [x] **Milestone 2:** `panahpsych-landing` — `Header`, `NavSearch`, `ScrollProgress`, `ScrollToTop`, `Footer`, `HomePage`, `CollaborationPage`, `ArticlesSoonPage` (`lint`, `build`, and `persian_diff.mjs` 3703/3703 IDENTICAL).
 - [x] **Milestone 3:** `panahpsych-landing` — `AuthSoonPage`, `Psychologist*` auth pages, `DashboardPage` (+ `DashboardPageView`), `booking.css` (`lint`, `build`, and `persian_diff.mjs` 3703/3703 IDENTICAL).
 - [x] **Milestone 4:** `panahpsych-landing` — `PsychologyTestsPage`, `TestsSoonPage`, `AssessmentResultsPage` (+ `AssessmentResultsView`), `SmartAnalysisCard`, shared `src/styles/quiz.css` across all 11 quiz pages + `Gad7QuizPage`, `preview.html` screen wiring, `index.css` cleanup (`lint`, `build`, `dist/` clean, `persian_diff.mjs` 3703/3703 IDENTICAL).
-- [ ] **Milestone 5:** `panahpsych-app` — `App.tsx` auth states, `Portal.tsx` + `portal.css`, `AvailabilityView` + `visit-planner.css`, `Account.tsx` + `account.css`, `Rates.tsx`, `OnlineSessionModal`, `AppointmentNotesModal`, `Owner.tsx`, `Operations.tsx` + `operations.css`, `preview.html` wiring.
-- [ ] **Milestone 6:** `panahpsych-contract` — `App.tsx` screen UI & audit fixes, `public/discipline.html` re-skin, `preview.html` wiring, `contract_dom_check.mjs`.
-- [ ] **Milestone 7:** Full lint/build/bundle comparison, `persian_strings.mjs` diff, `dist/` preview check, live browser verification (`1440`, `768`, `390`, `360`, Light & Dark), after-screenshots.
-- [ ] **Milestone 8:** Final `UI_UX_REDESIGN_PROGRESS.md` update, `redesign_walkthrough.md` artifact, and 8-section Persian report.
+- [x] **Milestone 5:** `panahpsych-app` — `App.tsx` auth states, `Portal.tsx` + `portal.css`, `AvailabilityView` + `visit-planner.css`, `Account.tsx` + `account.css`, `Rates.tsx`, `OnlineSessionModal`, `AppointmentNotesModal`, `Owner.tsx`, `Operations.tsx` + `operations.css`, `preview.html` wiring (`lint`, `build`, `dist/` clean, `persian_diff.mjs` `941/941 IDENTICAL`).
+- [x] **Milestone 6:** `panahpsych-contract` — `App.tsx` screen UI & audit fixes, `public/discipline.html` re-skin, `preview.html` wiring, `contract_dom_check.mjs` (`16/16` selectors PASS, `lint`, `build`, `dist/` clean, `persian_diff.mjs` `272/272 IDENTICAL`).
+- [x] **Milestone 7:** Full lint/build/bundle comparison, `persian_strings.mjs` diff, `dist/` preview check, `tokens.css` SHA256 (`D29DAF4929BAABF96B0CF17652072345E34DE1AB27B19262AFF5587D69FE492F`) parity, backend/lockfile diff safety check (`0` unauthorized changes), live browser verification across `:3000`, `:3001`, `:3002` (`1440×900`, `768×1024`, `390×844`, `360×800`, Light & Dark).
+- [x] **Milestone 8:** Final `UI_UX_REDESIGN_PROGRESS.md` sync across all 3 repos, `redesign_walkthrough.md` artifact, and 8-section Persian report.
 
 ---
 
@@ -71,7 +71,19 @@
 
 ## 6. Test Results & Blockers
 
-- **Lint & Build (Stage 2):** PASS (`0` errors) in all 3 repos; `dist/` verified clean of `preview` artifacts.
+### Passed
+- **TypeScript (`npm run lint` / `tsc --noEmit`):** PASS (`0` errors) in all 3 repos.
+- **Production Build (`npm run build`):** PASS in all 3 repos:
+  - `panahpsych-landing`: JS `1,100.70 KB` | CSS `87.67 KB` (baseline: `1059.45 KB` / `65.91 KB`), `dist/` clean of `preview`/`fixtures`.
+  - `panahpsych-app`: main JS `196.81 KB` (+ `App` `48.31 KB`, `Owner` `19.10 KB`, `Feedback` `248.46 KB`) | main CSS `70.04 KB` (+ `App` `5.16 KB`, `Owner` `3.97 KB`, `Feedback` `8.74 KB`), `dist/` clean.
+  - `panahpsych-contract`: JS `384.15 KB` | CSS `42.43 KB` (baseline: `370.50 KB` / `29.52 KB`), `dist/` clean.
+- **Persian Copy Integrity (`persian_diff.mjs`):** `landing` (`3703/3703 IDENTICAL`), `app` (`941/941 IDENTICAL`), `contract` (`272/272 IDENTICAL`) — `missing=0, added=0`.
+- **Token & Contract DOM Integrity:** `tokens.css` SHA256 identical across all 3 repos (`D29DAF4929BAABF96B0CF17652072345E34DE1AB27B19262AFF5587D69FE492F`); `contract_dom_check.mjs` PASS (`16/16` inline-script hooks present, `0` forbidden teal/Vazirmatn tokens).
+- **Backend / Lockfile Safety:** `0` changes to `supabase/`, `wrangler.jsonc`, `package.json`, `bun.lock`, `package-lock.json`, `tests/`, `booking/*.ts`, `lib/`, `types.ts`, `visitSchedule.ts`, `connection.ts`.
+- **Browser Audit (`flash_lite`, ports `:3000`, `:3001`, `:3002`):** Verified `scrollWidth <= innerWidth` across `1440×900`, `768×1024`, `390×844`, `360×800` in Light & Dark modes, NavSearch & mobile drawer, `/assessments`, `/assessments/gad-7`, `/collaboration`, `/auth-soon`, `/darmangar`, all `/preview.html` views, `#sheba` validation & `AbarLow` shaping, and `/discipline.html`.
+
+### Untested (Intentionally Excluded for Production Safety)
+- Live Supabase authentication submissions, live appointment booking RPCs, live Zibal/DigiPay payment gateway redirects, live quiz result persistence, live contract `#mainSubmitBtn` submission, and physical browser Print-to-PDF dialog output.
 - **Known Localhost Note:** `https://trustseal.enamad.ir/logo.aspx?...` returns `net::ERR_BLOCKED_BY_ORB` on `127.0.0.1` (expected external domain restriction).
 - **Blockers:** None.
 
