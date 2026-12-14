@@ -1115,22 +1115,19 @@ export const NavSearch: React.FC = () => {
         className="
           nav-search-btn
           group
-          flex h-10 w-10
+          flex h-10 w-10 sm:h-11 sm:w-11
           shrink-0
           items-center justify-center
           rounded-full
-          border
-          bg-transparent
-          transition-all
+          border border-[var(--pnh-border)]
+          bg-[var(--pnh-surface)]
+          text-[var(--pnh-text)]
+          hover:border-[var(--pnh-primary)]
+          transition-colors
           duration-200
           cursor-pointer
+          pnh-focus-ring
         "
-        style={{
-          borderColor:
-            "var(--border-glass)",
-          color:
-            "var(--text-primary)",
-        }}
       >
         <Search
           className="
@@ -1183,25 +1180,20 @@ export const NavSearch: React.FC = () => {
 
           <div
             dir="rtl"
+            role="dialog"
+            aria-modal="true"
             className="
               relative
               z-10
               w-full
               max-w-2xl
               overflow-hidden
-              rounded-[24px]
-              border
+              rounded-[var(--pnh-radius-lg)]
+              border border-[var(--pnh-border)]
+              bg-[var(--pnh-surface)]
+              text-[var(--pnh-text)]
+              shadow-[var(--pnh-shadow-md)]
             "
-            style={{
-              backgroundColor:
-                "var(--bg-card)",
-
-              borderColor:
-                "var(--border-glass)",
-
-              color:
-                "var(--text-primary)",
-            }}
           >
             {/* =================================================
                 INPUT ROW

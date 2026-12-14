@@ -41,7 +41,7 @@
 ## 3. Pending Milestones
 
 - [x] **Milestone 1:** Commit `UI_UX_REDESIGN_PROGRESS.md` across all 3 repos.
-- [ ] **Milestone 2:** `panahpsych-landing` — `Header`, `NavSearch`, `ScrollProgress`, `ScrollToTop`, `Footer`, `HomePage`, `CollaborationPage`, `CypressTreeAchievements`, `ArticlesSoonPage`.
+- [x] **Milestone 2:** `panahpsych-landing` — `Header`, `NavSearch`, `ScrollProgress`, `ScrollToTop`, `Footer`, `HomePage`, `CollaborationPage`, `ArticlesSoonPage` (`lint`, `build`, and `persian_diff.mjs` 3703/3703 IDENTICAL).
 - [ ] **Milestone 3:** `panahpsych-landing` — `AuthSoonPage`, `Psychologist*` auth pages, `DashboardPage` (+ `DashboardPageView`), `ClientsSoonPage` + `PaymentStep` + `booking.css`.
 - [ ] **Milestone 4:** `panahpsych-landing` — `PsychologyTestsPage`, `TestsSoonPage`, `AssessmentResultsPage` (+ `AssessmentResultsView`), `SmartAnalysisCard`, shared `QuizLayout` + all 11 quiz pages, `preview.html` screen wiring, `index.css` cleanup.
 - [ ] **Milestone 5:** `panahpsych-app` — `App.tsx` auth states, `Portal.tsx` + `portal.css`, `AvailabilityView` + `visit-planner.css`, `Account.tsx` + `account.css`, `Rates.tsx`, `OnlineSessionModal`, `AppointmentNotesModal`, `Owner.tsx`, `Operations.tsx` + `operations.css`, `preview.html` wiring.

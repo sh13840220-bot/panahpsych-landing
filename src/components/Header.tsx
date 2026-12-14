@@ -1,8 +1,24 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import {
+  Activity,
+  ArrowLeft,
+  ChevronDown,
+  CloudRain,
+  Compass,
+  Layers,
+  Menu,
+  Moon,
+  Sparkles,
+  Sun,
+  UserRound,
+  Wind,
+  X,
+} from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { NavSearch } from './NavSearch';
+import { cn } from '../ui/cn';
 
 import panahLogoLight from '../assets/images/panah_logo_light.webp';
 import panahLogoDark from '../assets/images/panah_logo_dark.webp';
@@ -57,6 +73,15 @@ export const TESTS_LIST = [
   },
 ];
 
+const TEST_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  'dass-21': Activity,
+  'gad-7': Wind,
+  'bdi-ii': CloudRain,
+  rosenberg: Sparkles,
+  mbti: Compass,
+  'neo-ffi': Layers,
+};
+
 export const MobileMenu = React.memo(function MobileMenu({
   isOpen,
   onClose,
@@ -66,28 +91,38 @@ export const MobileMenu = React.memo(function MobileMenu({
   const targetPath = user ? '/dashboard' : '/auth-soon';
   const labelText = user ? 'پنل کاربری' : 'ثبت نام / ورود';
 
+  if (!isOpen) return null;
+
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    cn(
+      'flex items-center justify-between min-h-[46px] px-4 py-2.5 rounded-[var(--pnh-radius-md)] text-[15px] font-semibold transition-colors pnh-focus-ring',
+      isActive
+        ? 'bg-[var(--pnh-surface-muted)] text-[var(--pnh-text)] font-bold'
+        : 'text-[var(--pnh-text)] hover:bg-[var(--pnh-surface-muted)]/70',
+    );
+
   return (
-    <div className={`mobile-menu ${isOpen ? 'open' : ''}`}>
-      <div className="mobile-menu-inner">
-        <NavLink to="/booking" onClick={onClose}>رزرو نوبت مشاوره</NavLink>
-        <NavLink to="/collaboration" onClick={onClose}>
+    <div className="md:hidden border-t border-[var(--pnh-divider)] px-3 pb-3 pt-2">
+      <div className="flex flex-col gap-1">
+        <NavLink to="/booking" className={linkClass} onClick={onClose}>
+          رزرو نوبت مشاوره
+        </NavLink>
+        <NavLink to="/collaboration" className={linkClass} onClick={onClose}>
           همکاری
         </NavLink>
-
-        <NavLink to="/assessments" onClick={onClose}>
+        <NavLink to="/assessments" className={linkClass} onClick={onClose}>
           آزمون‌های روانشناسی
         </NavLink>
-
-        <NavLink to="/articles-soon" onClick={onClose}>
+        <NavLink to="/articles-soon" className={linkClass} onClick={onClose}>
           مقالات
         </NavLink>
-
         <NavLink
           to={targetPath}
-          className="mobile-auth-link"
           onClick={onClose}
+          className="mt-1 flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-[var(--pnh-radius-pill)] bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] text-sm font-bold pnh-focus-ring"
         >
-          {labelText}
+          <UserRound className="w-4 h-4" aria-hidden="true" />
+          <span>{labelText}</span>
         </NavLink>
       </div>
     </div>
@@ -113,191 +148,187 @@ export const Header = React.memo(function Header() {
     setIsMenuOpen((prev) => !prev);
   }, []);
 
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeMenu();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMenuOpen, closeMenu]);
 
   const currentLogo = theme === 'dark' ? panahLogoDark : panahLogoLight;
 
+  const desktopNavClass = ({ isActive }: { isActive: boolean }) =>
+    cn(
+      'inline-flex items-center min-h-[40px] px-3.5 py-1.5 rounded-[var(--pnh-radius-pill)] text-[14.5px] font-semibold transition-colors whitespace-nowrap pnh-focus-ring',
+      isActive
+        ? 'bg-[var(--pnh-surface-muted)] text-[var(--pnh-text)] font-bold'
+        : 'text-[var(--pnh-text-muted)] hover:text-[var(--pnh-text)] hover:bg-[var(--pnh-surface-muted)]/60',
+    );
+
   return (
     <>
-      {/* Mobile Menu Backdrop */}
-      <div
-        className={`mobile-menu-backdrop ${isMenuOpen ? 'active' : ''}`}
-        onClick={closeMenu}
-        aria-hidden="true"
-      />
+      {isMenuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-[90] bg-black/30 backdrop-blur-[4px]"
+          onClick={closeMenu}
+          aria-hidden="true"
+        />
+      )}
 
-      <header className={isMenuOpen ? 'has-open-menu' : ''}>
-        <nav className="header-inner">
-          <Link to="/" className="logo" aria-label="پناه">
-            <img
-              src={currentLogo}
-              alt="پناه"
-              className="logo-brand-img"
-              referrerPolicy="no-referrer"
-            />
-          </Link>
+      <header className="fixed top-3 sm:top-4 inset-x-0 z-[var(--pnh-z-header)] px-3 sm:px-4 pointer-events-none">
+        <div
+          className={cn(
+            'pointer-events-auto mx-auto max-w-[1060px] pnh-glass transition-[border-radius,box-shadow] duration-[var(--pnh-duration-base)] ease-[var(--pnh-ease)]',
+            isMenuOpen
+              ? 'rounded-[var(--pnh-radius-lg)] shadow-[var(--pnh-shadow-md)]'
+              : 'rounded-[var(--pnh-radius-pill)] shadow-[var(--pnh-shadow-sm)]',
+          )}
+        >
+          <nav
+            className="flex items-center justify-between gap-3 px-3 sm:px-5 py-2"
+          >
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 shrink-0 pnh-focus-ring rounded-[var(--pnh-radius-md)] px-1"
+              aria-label="پناه"
+              onClick={closeMenu}
+            >
+              <img
+                src={currentLogo}
+                alt="پناه"
+                className="h-10 w-auto object-contain rounded-[10px]"
+                referrerPolicy="no-referrer"
+              />
+            </Link>
 
-          <div className="nav-group">
-            {/* Desktop Nav Links */}
-            <div className="nav-links">
-              <NavLink to="/booking">رزرو نوبت مشاوره</NavLink>
-              <NavLink to="/collaboration">همکاری با ما</NavLink>
+            <div className="hidden md:flex items-center gap-1 lg:gap-1.5">
+              <NavLink to="/booking" className={desktopNavClass}>
+                رزرو نوبت مشاوره
+              </NavLink>
+              <NavLink to="/collaboration" className={desktopNavClass}>
+                همکاری با ما
+              </NavLink>
 
               <div
-                className="nav-dropdown-wrapper"
+                className="relative"
                 onMouseEnter={() => setIsTestsDropdownOpen(true)}
                 onMouseLeave={() => setIsTestsDropdownOpen(false)}
               >
                 <NavLink
                   to="/assessments"
                   className={({ isActive }) =>
-                    `nav-dropdown-trigger ${isActive ? 'active' : ''}`
+                    cn(desktopNavClass({ isActive }), 'gap-1.5')
                   }
                 >
                   <span>آزمون‌های روانشناسی</span>
-
-                  <svg
-                    className={`chevron-icon ${
-                      isTestsDropdownOpen ? 'open' : ''
-                    }`}
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
+                  <ChevronDown
+                    className={cn(
+                      'w-4 h-4 transition-transform duration-200',
+                      isTestsDropdownOpen && 'rotate-180',
+                    )}
+                    aria-hidden="true"
+                  />
                 </NavLink>
 
                 {isTestsDropdownOpen && (
-                  <div className="nav-dropdown-menu">
-                    <div className="nav-dropdown-header">
-                      <span className="dropdown-title">
-                        لیست آزمون‌های روان‌شناختی
-                      </span>
-
-                      <Link
-                        to="/assessments"
-                        className="all-tests-link"
-                        onClick={() => setIsTestsDropdownOpen(false)}
-                      >
-                        مشاهده همه ←
-                      </Link>
-                    </div>
-
-                    <div className="nav-dropdown-list">
-                      {TESTS_LIST.map((test) => (
+                  <div className="absolute top-full start-1/2 -translate-x-1/2 rtl:translate-x-1/2 pt-3 w-[380px] max-w-[90vw] z-[var(--pnh-z-overlay)]">
+                    <div className="rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] shadow-[var(--pnh-shadow-md)] p-3.5 text-start">
+                      <div className="flex items-center justify-between px-2 pb-2.5 mb-2 border-b border-[var(--pnh-divider)]">
+                        <span className="text-xs font-bold text-[var(--pnh-text-muted)]">
+                          لیست آزمون‌های روان‌شناختی
+                        </span>
                         <Link
-                          key={test.slug}
-                          to={test.path}
-                          className="dropdown-item"
+                          to="/assessments"
+                          className="text-xs font-bold text-[var(--pnh-primary-text)] hover:underline pnh-focus-ring rounded"
                           onClick={() => setIsTestsDropdownOpen(false)}
                         >
-                          <span className="item-icon">{test.icon}</span>
-
-                          <div className="item-text">
-                            <span className="item-title">
-                              {test.title}
-                            </span>
-
-                            <span className="item-desc">
-                              {test.desc}
-                            </span>
-                          </div>
+                          مشاهده همه ←
                         </Link>
-                      ))}
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        {TESTS_LIST.map((test) => {
+                          const Icon = TEST_ICONS[test.slug] || Sparkles;
+                          return (
+                            <Link
+                              key={test.slug}
+                              to={test.path}
+                              onClick={() => setIsTestsDropdownOpen(false)}
+                              className="flex items-start gap-3 p-2.5 rounded-[var(--pnh-radius-sm)] hover:bg-[var(--pnh-surface-muted)] transition-colors pnh-focus-ring"
+                            >
+                              <span className="w-8 h-8 rounded-[10px] bg-[var(--pnh-surface-muted)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0 mt-0.5">
+                                <Icon className="w-4 h-4" aria-hidden="true" />
+                              </span>
+                              <span className="flex flex-col gap-0.5 min-w-0">
+                                <span className="text-[13px] font-bold text-[var(--pnh-text)] leading-snug">
+                                  {test.title}
+                                </span>
+                                <span className="text-[11.5px] text-[var(--pnh-text-muted)] leading-snug">
+                                  {test.desc}
+                                </span>
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 )}
               </div>
 
-              <NavLink to="/articles-soon">مقالات</NavLink>
+              <NavLink to="/articles-soon" className={desktopNavClass}>
+                مقالات
+              </NavLink>
             </div>
 
-            {/* Search Input Trigger */}
-            <NavSearch />
+            <div className="flex items-center gap-2 shrink-0">
+              <NavSearch />
 
-            {/* Theme Toggle Button */}
-            <button
-              className="theme-toggle"
-              onClick={toggleTheme}
-              type="button"
-              aria-label="تغییر حالت روشن و تاریک"
-              aria-pressed={theme === 'dark'}
-            >
-              {theme === 'dark' ? (
-                <svg
-                  className="icon-sun"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="4"></circle>
-                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
-                </svg>
-              ) : (
-                <svg
-                  className="icon-moon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"></path>
-                </svg>
-              )}
-            </button>
-
-            {/* Sign Up / Login Pill Button */}
-            <NavLink
-              to={targetPath}
-              className="nav-auth-btn"
-              onClick={closeMenu}
-              title={labelText}
-              aria-label={labelText}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                width="18"
-                height="18"
+              <button
+                onClick={toggleTheme}
+                type="button"
+                aria-label="تغییر حالت روشن و تاریک"
+                aria-pressed={theme === 'dark'}
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-[var(--pnh-text)] hover:border-[var(--pnh-primary)] flex items-center justify-center transition-colors cursor-pointer pnh-focus-ring"
               >
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
+                {theme === 'dark' ? (
+                  <Sun className="w-[18px] h-[18px]" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-[18px] h-[18px]" aria-hidden="true" />
+                )}
+              </button>
 
-              <span>
-                {labelText}
-              </span>
-            </NavLink>
+              <NavLink
+                to={targetPath}
+                onClick={closeMenu}
+                title={labelText}
+                aria-label={labelText}
+                className="hidden sm:inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-[var(--pnh-radius-pill)] bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] text-xs sm:text-[13.5px] font-bold hover:opacity-92 transition-opacity whitespace-nowrap pnh-focus-ring"
+              >
+                <UserRound className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{labelText}</span>
+              </NavLink>
 
-            {/* Hamburger Button (Mobile) */}
-            <button
-              className={`hamburger ${isMenuOpen ? 'active' : ''}`}
-              onClick={toggleMenu}
-              type="button"
-              aria-label="باز کردن منو"
-              aria-expanded={isMenuOpen}
-            >
-              <span></span>
-              <span></span>
-              <span></span>
-            </button>
-          </div>
-        </nav>
+              <button
+                onClick={toggleMenu}
+                type="button"
+                aria-label="باز کردن منو"
+                aria-expanded={isMenuOpen}
+                className="md:hidden w-10 h-10 rounded-full border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-[var(--pnh-text)] flex items-center justify-center cursor-pointer pnh-focus-ring"
+              >
+                {isMenuOpen ? (
+                  <X className="w-5 h-5" aria-hidden="true" />
+                ) : (
+                  <Menu className="w-5 h-5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </nav>
 
-        {/* Mobile Dropdown Menu */}
-        <MobileMenu isOpen={isMenuOpen} onClose={closeMenu} />
+          <MobileMenu isOpen={isMenuOpen} onClose={closeMenu} />
+        </div>
       </header>
     </>
   );

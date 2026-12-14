@@ -40,7 +40,9 @@
     "warning": "نیاز به پیگیری",
     "error": "تأیید نشد",
     "segmentA": "نمای لیستی",
-    "segmentB": "تقویم هفتگی"
+    "segmentB": "تقویم هفتگی",
+    "countA": "۳",
+    "countB": "۱"
   },
   "feedback": {
     "title": "هشدارها، مراحل و دیالوگ",

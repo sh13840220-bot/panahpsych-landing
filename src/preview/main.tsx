@@ -145,8 +145,8 @@ function GalleryContent() {
                   value={seg}
                   onChange={setSeg}
                   items={[
-                    { id: 'a', label: fixtures.badges.segmentA, count: '۳' },
-                    { id: 'b', label: fixtures.badges.segmentB, count: '۱' },
+                    { id: 'a', label: fixtures.badges.segmentA, count: fixtures.badges.countA },
+                    { id: 'b', label: fixtures.badges.segmentB, count: fixtures.badges.countB },
                   ]}
                 />
                 <Avatar alt={fixtures.screens.sampleDoctor} size="md" />
