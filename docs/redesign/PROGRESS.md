@@ -50,8 +50,8 @@
 - [x] **Stage 1.1:** Audit all routes, views, and UX issues (`docs/redesign/AUDIT.md`) + capture "before" screenshots (390px & 1440px; normal & print for contract).
 - [x] **Stage 1.2–1.3:** Extract tokens, compute WCAG contrast, define derived scale (`docs/redesign/TOKENS.md`).
 - [x] **Stage 2.1:** Create `src/styles/palette.css` and byte-identical `src/styles/tokens.css` in all 3 repos; copy `Abar*.woff` to `panahpsych-contract/public/fonts/` (`palette_check.mjs`: 0 mismatches; tokens SHA256 verified identical; Stage 2.1 lint & build PASS across all 3 repos).
-- [ ] **Stage 2.2:** Create `src/ui/` RTL-safe design system primitives across repos.
-- [ ] **Stage 2.3:** Create dev-only `preview.html` + `src/preview/main.tsx` gallery in all 3 repos and verify `dist/` has no preview artifacts.
+- [x] **Stage 2.2:** Create `src/ui/` RTL-safe design system primitives across repos.
+- [x] **Stage 2.3:** Create dev-only `preview.html` + `src/preview/main.tsx` gallery in all 3 repos and verify `dist/` has no preview artifacts.
 - [ ] **Stage 3 (Approval Gate):** Redesign key screens across all 3 repos, verify lint/build/Persian diff/screenshots, verify Contract DOM contract, write `redesign_preview.md`, commit, and **STOP for Sina's approval**.
 - [ ] **Stage 4 (Post-approval):** Full rollout to all remaining screens & components; re-skin `discipline.html`; clean unused CSS.
 - [ ] **Stage 5 (Post-approval):** Final lint/build/bundle comparison, Persian diff check, full browser functional + accessibility verification, and 8-section Persian report.
