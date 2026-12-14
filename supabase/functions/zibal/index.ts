@@ -14,13 +14,51 @@ const attempts = () => db.from('zibal_attempts');
 const back = (state: string, id = '') =>
   Response.redirect('https://panahpsych.ir/booking?zibal=' + state + '&booking=' + id, 303);
 const start = (track: string) => json({redirectUrl:'https://gateway.zibal.ir/start/' + track});
+async function postOnce(path: string, fields: object, rawProxyUrl?: string) {
+  let client: Deno.HttpClient | undefined;
+  try {
+    if (rawProxyUrl) {
+      const u = new URL(rawProxyUrl.replace(/[\[\]\s]/g, ''));
+      const proxy: { url: string; basicAuth?: { username: string; password: string } } = {
+        url: `${u.protocol}//${u.hostname}:${u.port || '80'}`,
+      };
+      if (u.username || u.password) {
+        proxy.basicAuth = {
+          username: decodeURIComponent(u.username),
+          password: decodeURIComponent(u.password),
+        };
+      }
+      client = Deno.createHttpClient({ proxy });
+    }
+    const res = await fetch('https://gateway.zibal.ir/v1/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchant, ...fields }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000),
+      ...(client ? { client } : {}),
+    });
+    if (!res.ok) throw Error('gateway');
+    return await res.json();
+  } finally {
+    client?.close();
+  }
+}
+
 async function post(path: string, fields: object) {
-  const res = await fetch('https://gateway.zibal.ir/v1/' + path, {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({merchant, ...fields}), redirect:'error', signal:AbortSignal.timeout(12000)
-  });
-  if (!res.ok) throw Error('gateway');
-  return res.json();
+  const proxies = [env('ZARINPAL_PROXY_URL'), env('ZARINPAL_PROXY_BACKUP_URL')]
+    .map((p) => p.replace(/[\[\]\s]/g, ''))
+    .filter((p) => /^https?:\/\//i.test(p));
+  if (proxies.length === 0) return postOnce(path, fields);
+  let lastErr: unknown;
+  for (const proxyUrl of proxies) {
+    try {
+      return await postOnce(path, fields, proxyUrl);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : Error('gateway');
 }
 
 async function callback(q: URLSearchParams) {
