@@ -1,20 +1,33 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { supabase } from './lib/supabase';
 
 type Settings = Record<string,string>;
 const Display=createContext<Settings>({});
 export const useDisplay=()=>useContext(Display);
 const aliases:Settings={'neo-240':'neo','neo-pir':'neo',baron:'bar-on',scl90:'scl-90','scl-90-r':'scl-90'};
 
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
 export function SiteDisplay({children}:{children:ReactNode}){
   const [settings,setSettings]=useState<Settings>({});
   const {pathname}=useLocation();
   useEffect(()=>{
+    if(!SUPABASE_URL||!SUPABASE_KEY)return;
     let mounted=true;
     async function load(){
-      const {data,error}=await supabase.rpc('panah_display');
-      if(mounted&&!error&&data)setSettings(data);
+      try{
+        const res=await fetch(`${SUPABASE_URL}/rest/v1/rpc/panah_display`,{
+          method:'POST',
+          headers:{apikey:SUPABASE_KEY!,Authorization:`Bearer ${SUPABASE_KEY!}`,'Content-Type':'application/json'},
+          body:'{}',
+        });
+        if(!res.ok)return;
+        const data=await res.json();
+        if(mounted&&data&&typeof data==='object')setSettings(data as Settings);
+      }catch{
+        // ignore transient network errors
+      }
     }
     void load();
     window.addEventListener('focus',load);

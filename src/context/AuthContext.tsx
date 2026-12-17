@@ -2,10 +2,39 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+
+function hasStoredSupabaseSession(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && /^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)) {
+        return true;
+      }
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return false;
+}
+
+function hasAuthUrlParams(): boolean {
+  const hash = window.location.hash;
+  const search = window.location.search;
+  return (
+    hash.includes('access_token=') ||
+    hash.includes('refresh_token=') ||
+    hash.includes('type=recovery') ||
+    hash.includes('error_code=') ||
+    search.includes('code=') ||
+    search.includes('error_code=') ||
+    search.includes('mode=reset')
+  );
+}
 
 type AuthContextType = {
   user: User | null;
@@ -41,6 +70,7 @@ function ResetPassword({ valid }: { valid: boolean }) {
     setBusy(true);
     setError('');
     try {
+      const { supabase } = await import('../lib/supabase');
       const { error } = await supabase.auth.updateUser({password});
       if (error) {
         setError(error.code === 'same_password' ? 'رمز جدید با رمز قبلی یکسان است.' :
@@ -75,61 +105,80 @@ export function AuthProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const { pathname } = useLocation();
   const [reset, setReset] = useState(resetRequested);
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const initializedRef = useRef(false);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    let mounted = true;
+    if (initializedRef.current) return;
 
-    if (!isSupabaseConfigured) {
+    const isHome = pathname === '/' || pathname === '';
+    if (isHome && !hasStoredSupabaseSession() && !hasAuthUrlParams()) {
       setLoading(false);
       return;
     }
 
-    const getInitialSession = async () => {
+    initializedRef.current = true;
+    let mounted = true;
+
+    (async () => {
       try {
+        const { supabase, isSupabaseConfigured } = await import('../lib/supabase');
+        if (!mounted) return;
+
+        if (!isSupabaseConfigured) {
+          setLoading(false);
+          return;
+        }
+
         const {
-          data: { session },
+          data: { session: initialSession },
         } = await supabase.auth.getSession();
 
         if (!mounted) return;
 
-        setSession(session);
-        setUser(session?.user ?? null);
+        setSession(initialSession);
+        setUser(initialSession?.user ?? null);
+        setLoading(false);
+
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((event, nextSession) => {
+          if (event === 'PASSWORD_RECOVERY') setReset(true);
+          setSession(nextSession);
+          setUser(nextSession?.user ?? null);
+        });
+
+        unsubscribeRef.current = () => subscription.unsubscribe();
       } catch (err) {
-        console.warn('Failed to get Supabase session:', err);
-      } finally {
+        console.warn('Failed to initialize Supabase auth:', err);
         if (mounted) setLoading(false);
       }
-    };
-
-    getInitialSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (event === 'PASSWORD_RECOVERY') setReset(true);
-        setSession(session);
-        setUser(session?.user ?? null);
-      }
-    );
+    })();
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    return () => {
+      unsubscribeRef.current?.();
     };
   }, []);
 
   const signOut = async () => {
-    if (isSupabaseConfigured) {
-      try {
+    try {
+      const { supabase, isSupabaseConfigured } = await import('../lib/supabase');
+      if (isSupabaseConfigured) {
         await supabase.auth.signOut();
-      } catch (err) {
-        console.warn('Error signing out:', err);
       }
+    } catch (err) {
+      console.warn('Error signing out:', err);
     }
     setUser(null);
     setSession(null);
