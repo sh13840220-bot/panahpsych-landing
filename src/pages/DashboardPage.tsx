@@ -14,6 +14,8 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Reveal } from '../components/Reveal';
 import { Footer } from '../components/Footer';
+import { ClientIdentityCard } from '../components/ClientIdentityCard';
+import type { ClientProfile, ClientProfileUpdateInput } from '../lib/clientProfile';
 import { fa, fee, modes, timeLabel, type Mode, type Payment } from '../booking/visits';
 import {
   getAppointmentBadge,
@@ -36,11 +38,6 @@ import {
   type BadgeTone,
 } from '../ui';
 
-type Profile = {
-  full_name: string | null;
-  email: string | null;
-};
-
 type AssessmentResult = {
   id: string;
   test_type: string;
@@ -59,7 +56,9 @@ const jalaliDateFormat = new Intl.DateTimeFormat('fa-IR', {
 export interface DashboardPageViewProps {
   displayName: string;
   email: string;
+  profile?: ClientProfile | null;
   profileLoading: boolean;
+  onSaveProfile?: (input: ClientProfileUpdateInput) => Promise<{ error?: string }>;
   appointments: Payment[];
   appointmentStatuses: Record<string, AppointmentStatus>;
   appointmentsLoading: boolean;
@@ -83,7 +82,9 @@ function mapTone(tone: string): BadgeTone {
 export function DashboardPageView({
   displayName,
   email,
+  profile,
   profileLoading,
+  onSaveProfile,
   appointments,
   appointmentStatuses,
   appointmentsLoading,
@@ -148,19 +149,24 @@ export function DashboardPageView({
               }
             />
 
-            <div className="p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] flex flex-wrap items-center justify-between gap-2 text-sm text-start">
-              <p className="text-[var(--pnh-text)]">
-                <strong>ایمیل:</strong>{' '}
-                <span dir="ltr" className="inline-block">
-                  {email}
-                </span>
-              </p>
-              {profileLoading && (
-                <span className="text-xs text-[var(--pnh-text-muted)]">
-                  در حال دریافت اطلاعات پروفایل...
-                </span>
-              )}
-            </div>
+            <ClientIdentityCard
+              profile={
+                profile ?? {
+                  full_name: displayName,
+                  email,
+                  phone: null,
+                  birth_date: null,
+                  gender: null,
+                  province: null,
+                  city: null,
+                }
+              }
+              fallbackName={displayName}
+              fallbackEmail={email}
+              loading={profileLoading}
+              nowMs={nowMs}
+              onSave={onSaveProfile}
+            />
           </Card>
         </Reveal>
 
@@ -326,7 +332,7 @@ export function DashboardPageView({
 export function DashboardPage() {
   const { user, loading: authLoading, signOut } = useAuth();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
 
   const [results, setResults] = useState<AssessmentResult[]>([]);
@@ -386,14 +392,32 @@ export function DashboardPage() {
     const loadData = async () => {
       try {
         // دریافت پروفایل
-        const { data: profileData } = await supabase
+        const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('full_name, email')
+          .select('full_name, email, phone, birth_date, gender, province, city')
           .eq('id', user.id)
-          .single();
+          .maybeSingle();
 
-        if (profileData) {
-          setProfile(profileData);
+        if (!profileError && profileData) {
+          setProfile(profileData as ClientProfile);
+        } else if (profileError) {
+          const { data: fallbackData } = await supabase
+            .from('profiles')
+            .select('full_name, email, phone')
+            .eq('id', user.id)
+            .maybeSingle();
+
+          if (fallbackData) {
+            setProfile({
+              full_name: fallbackData.full_name ?? null,
+              email: fallbackData.email ?? null,
+              phone: fallbackData.phone ?? null,
+              birth_date: null,
+              gender: null,
+              province: null,
+              city: null,
+            });
+          }
         }
       } catch (err) {
         console.warn('Error fetching profile:', err);
@@ -422,6 +446,42 @@ export function DashboardPage() {
     void loadAppointments(user.id);
   }, [user, loadAppointments]);
 
+  const handleSaveProfile = useCallback(
+    async (input: ClientProfileUpdateInput): Promise<{ error?: string }> => {
+      if (!user) {
+        return { error: 'ابتدا وارد حساب کاربری خود شوید.' };
+      }
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .upsert(
+          {
+            id: user.id,
+            email: profile?.email || user.email || null,
+            full_name: input.full_name,
+            phone: input.phone,
+            birth_date: input.birth_date,
+            gender: input.gender,
+            province: input.province,
+            city: input.city,
+          },
+          { onConflict: 'id' },
+        )
+        .select('full_name, email, phone, birth_date, gender, province, city')
+        .single();
+
+      if (error) {
+        return { error: 'ذخیره اطلاعات ممکن نشد. لطفاً دوباره تلاش کنید.' };
+      }
+
+      if (data) {
+        setProfile(data as ClientProfile);
+      }
+      return {};
+    },
+    [user, profile?.email],
+  );
+
   if (authLoading) {
     return (
       <main className="flex-1 flex items-center justify-center pt-[120px] pb-20">
@@ -448,7 +508,9 @@ export function DashboardPage() {
       <DashboardPageView
         displayName={displayName}
         email={profile?.email || user.email || ''}
+        profile={profile}
         profileLoading={profileLoading}
+        onSaveProfile={handleSaveProfile}
         appointments={appointments}
         appointmentStatuses={appointmentStatuses}
         appointmentsLoading={appointmentsLoading}
