@@ -199,6 +199,8 @@ export const Header = React.memo(function Header() {
                 src={currentLogo}
                 alt="پناه"
                 className="h-10 w-auto object-contain rounded-[10px]"
+                decoding="async"
+                fetchPriority="high"
                 referrerPolicy="no-referrer"
               />
             </Link>

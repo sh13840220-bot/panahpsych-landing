@@ -14,11 +14,13 @@
   text-align: start;
 }
 
-.bk button,
-.bk input,
-.bk select {
-  font: inherit;
-  color: inherit;
+@layer base {
+  .bk button,
+  .bk input,
+  .bk select {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 .bk button,

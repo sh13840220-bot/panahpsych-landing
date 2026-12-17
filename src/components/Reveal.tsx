@@ -1,5 +1,35 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+
+const StaggerContext = createContext<{ visible: boolean; staggerDelay: number } | null>(null);
+
+function useInViewOnce(ref: React.RefObject<HTMLDivElement | null>) {
+  const [visible, setVisible] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  });
+
+  useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '0px 0px -30px 0px', threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, visible]);
+
+  return visible;
+}
 
 interface RevealProps {
   children: React.ReactNode;
@@ -11,28 +41,26 @@ interface RevealProps {
 }
 
 export function Reveal({ children, className = '', style = {}, delay = 0, hoverEffect = true }: RevealProps) {
-  const isCard = hoverEffect && (className.includes('glass') || className.includes('card') || className.includes('soon-card'));
+  const ref = useRef<HTMLDivElement | null>(null);
+  const visible = useInViewOnce(ref);
+  const isCard =
+    hoverEffect &&
+    (className.includes('glass') || className.includes('card') || className.includes('soon-card'));
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-30px' }}
-      transition={{ duration: 0.45, delay, ease: [0.16, 1, 0.3, 1] }}
-      whileHover={
-        isCard
-          ? {
-              scale: 1.015,
-              y: -4,
-              transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
-            }
-          : undefined
-      }
-      className={className}
-      style={style}
+    <div
+      ref={ref}
+      className={`${className}${isCard ? ' transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.015]' : ''}`}
+      style={{
+        ...style,
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 16px, 0)',
+        transition: `opacity 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
+        willChange: visible ? 'auto' : 'opacity, transform',
+      }}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -44,25 +72,18 @@ interface StaggerGridProps {
 }
 
 export function StaggerGrid({ children, className = '', style = {}, staggerDelay = 0.12 }: StaggerGridProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const visible = useInViewOnce(ref);
+
   return (
-    <motion.div
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: '-30px' }}
-      variants={{
-        hidden: { opacity: 0 },
-        visible: {
-          opacity: 1,
-          transition: {
-            staggerChildren: staggerDelay,
-          },
-        },
-      }}
-      className={className}
-      style={style}
-    >
-      {children}
-    </motion.div>
+    <StaggerContext.Provider value={{ visible, staggerDelay }}>
+      <div ref={ref} className={className} style={style}>
+        {React.Children.map(children, (child, index) => {
+          if (!React.isValidElement<{ _staggerIndex?: number }>(child)) return child;
+          return React.cloneElement(child, { _staggerIndex: index });
+        })}
+      </div>
+    </StaggerContext.Provider>
   );
 }
 
@@ -72,38 +93,40 @@ interface StaggerItemProps {
   style?: React.CSSProperties;
   hoverEffect?: boolean;
   key?: React.Key;
+  _staggerIndex?: number;
 }
 
-export function StaggerItem({ children, className = '', style = {}, hoverEffect = true }: StaggerItemProps) {
-  const isCard = hoverEffect && (className.includes('glass') || className.includes('card') || className.includes('card-small') || className.includes('card-large') || className.includes('card-side'));
+export function StaggerItem({
+  children,
+  className = '',
+  style = {},
+  hoverEffect = true,
+  _staggerIndex = 0,
+}: StaggerItemProps) {
+  const ctx = useContext(StaggerContext);
+  const visible = ctx ? ctx.visible : true;
+  const delay = ctx ? _staggerIndex * ctx.staggerDelay : 0;
+  const isCard =
+    hoverEffect &&
+    (className.includes('glass') ||
+      className.includes('card') ||
+      className.includes('card-small') ||
+      className.includes('card-large') ||
+      className.includes('card-side'));
 
   return (
-    <motion.div
-      variants={{
-        hidden: { opacity: 0, y: 18 },
-        visible: {
-          opacity: 1,
-          y: 0,
-          transition: {
-            duration: 0.45,
-            ease: [0.16, 1, 0.3, 1],
-          },
-        },
+    <div
+      className={`${className}${isCard ? ' transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.015]' : ''}`}
+      style={{
+        ...style,
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 18px, 0)',
+        transition: `opacity 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
+        willChange: visible ? 'auto' : 'opacity, transform',
       }}
-      whileHover={
-        isCard
-          ? {
-              scale: 1.015,
-              y: -4,
-              transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
-            }
-          : undefined
-      }
-      className={className}
-      style={style}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
