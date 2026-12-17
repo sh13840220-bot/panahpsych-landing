@@ -94,22 +94,193 @@
         ]
       }
     </script>
-    <link rel="preload" href="/fonts/AbarMid-Regular.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/AbarMid-Bold.woff2" as="font" type="font/woff2" crossorigin />
     <style>
-      #pnh-boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#E2E4DD;color:#20301E;font-family:system-ui,-apple-system,Tahoma,sans-serif;direction:rtl}
-      #pnh-boot-spin{width:28px;height:28px;border:2.5px solid rgba(32,48,30,.18);border-top-color:#7D8B70;border-radius:50%;animation:pnhSpin .75s linear infinite}
-      @keyframes pnhSpin{to{transform:rotate(360deg)}}
-      @media (prefers-color-scheme:dark){#pnh-boot{background:#47443E;color:#F8F5EF}#pnh-boot-spin{border-color:rgba(248,245,239,.2);border-top-color:#A3B69A}}
+      #pnh-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        direction: rtl;
+        font-family: 'AbarMid', 'AbarLow', system-ui, -apple-system, Tahoma, sans-serif;
+        background:
+          radial-gradient(60% 50% at 50% 35%, rgba(125, 139, 112, 0.18), transparent 70%),
+          radial-gradient(50% 45% at 80% 80%, rgba(127, 99, 74, 0.12), transparent 70%),
+          #E2E4DD;
+        color: #20301E;
+      }
+      #pnh-boot-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding: 36px 44px;
+        border-radius: 28px;
+        background: rgba(243, 244, 240, 0.72);
+        border: 1px solid rgba(32, 48, 30, 0.08);
+        box-shadow: 0 20px 50px -20px rgba(32, 48, 30, 0.14);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        max-width: 320px;
+        width: 100%;
+        text-align: center;
+      }
+      #pnh-boot-orb {
+        position: relative;
+        width: 64px;
+        height: 64px;
+        display: grid;
+        place-items: center;
+      }
+      #pnh-boot-orb::before,
+      #pnh-boot-orb::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 1.5px solid #7D8B70;
+        opacity: 0;
+        animation: pnhPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      }
+      #pnh-boot-orb::after {
+        animation-delay: 1.2s;
+      }
+      #pnh-boot-core {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #7D8B70 0%, #20301E 100%);
+        box-shadow: 0 8px 20px -6px rgba(32, 48, 30, 0.35);
+        animation: pnhBreathe 2.4s ease-in-out infinite;
+      }
+      #pnh-boot-title {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        margin: 0;
+      }
+      #pnh-boot-sub {
+        font-size: 13px;
+        opacity: 0.72;
+        margin: -10px 0 0;
+      }
+      #pnh-boot-bar {
+        width: 120px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(32, 48, 30, 0.1);
+        overflow: hidden;
+        position: relative;
+      }
+      #pnh-boot-bar::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 45%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, transparent, #7D8B70, #7F634A, transparent);
+        animation: pnhSlide 1.5s ease-in-out infinite;
+      }
+      #pnh-boot-retry {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        margin-top: 4px;
+        font-size: 12.5px;
+        opacity: 0.85;
+      }
+      #pnh-boot-retry button {
+        appearance: none;
+        border: 1px solid rgba(32, 48, 30, 0.18);
+        background: #7D8B70;
+        color: #F8F5EF;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 20px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: opacity 0.2s ease, transform 0.15s ease;
+      }
+      #pnh-boot-retry button:hover {
+        opacity: 0.92;
+      }
+      #pnh-boot-retry button:active {
+        transform: scale(0.97);
+      }
+      @keyframes pnhPulse {
+        0% { transform: scale(0.55); opacity: 0.65; }
+        100% { transform: scale(1.25); opacity: 0; }
+      }
+      @keyframes pnhBreathe {
+        0%, 100% { transform: scale(0.94); }
+        50% { transform: scale(1.06); }
+      }
+      @keyframes pnhSlide {
+        0% { transform: translateX(130%); }
+        100% { transform: translateX(-160%); }
+      }
+      @media (prefers-color-scheme: dark) {
+        #pnh-boot {
+          background:
+            radial-gradient(60% 50% at 50% 35%, rgba(163, 182, 154, 0.16), transparent 70%),
+            radial-gradient(50% 45% at 80% 80%, rgba(182, 148, 114, 0.12), transparent 70%),
+            #47443E;
+          color: #F8F5EF;
+        }
+        #pnh-boot-card {
+          background: rgba(104, 99, 91, 0.55);
+          border-color: rgba(248, 245, 239, 0.12);
+          box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45);
+        }
+        #pnh-boot-orb::before,
+        #pnh-boot-orb::after {
+          border-color: #A3B69A;
+        }
+        #pnh-boot-core {
+          background: linear-gradient(135deg, #A3B69A 0%, #B69472 100%);
+          box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.4);
+        }
+        #pnh-boot-bar {
+          background: rgba(248, 245, 239, 0.14);
+        }
+        #pnh-boot-bar::after {
+          background: linear-gradient(90deg, transparent, #A3B69A, #B69472, transparent);
+        }
+        #pnh-boot-retry button {
+          background: #A3B69A;
+          color: #20301E;
+          border-color: transparent;
+        }
+      }
     </style>
   </head>
   <body>
     <div id="root">
       <div id="pnh-boot" role="status" aria-live="polite">
-        <div id="pnh-boot-spin" aria-hidden="true"></div>
-        <span style="font-size:15px;font-weight:600">پناه</span>
+        <div id="pnh-boot-card">
+          <div id="pnh-boot-orb" aria-hidden="true">
+            <div id="pnh-boot-core"></div>
+          </div>
+          <p id="pnh-boot-title">پناه</p>
+          <p id="pnh-boot-sub">مسیر، به پناه ختم می‌شود</p>
+          <div id="pnh-boot-bar" aria-hidden="true"></div>
+          <div id="pnh-boot-retry">
+            <span>اتصال به سرور کمی طول کشید</span>
+            <button type="button" onclick="location.reload()">تلاش مجدد</button>
+          </div>
+        </div>
       </div>
     </div>
+    <script>
+      setTimeout(function () {
+        var el = document.getElementById('pnh-boot-retry');
+        if (el) el.style.display = 'flex';
+      }, 10000);
+    </script>
     <noscript>
       <main dir="rtl" style="max-width:720px;margin:40px auto;padding:24px;font-family:Tahoma,sans-serif;line-height:1.9">
         <h1>پناه | کلینیک روانشناسی و مشاوره آنلاین</h1>
