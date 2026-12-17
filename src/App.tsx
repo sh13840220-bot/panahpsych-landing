@@ -1,33 +1,85 @@
 import { SiteDisplay } from './SiteDisplay';
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { DashboardPage } from './pages/DashboardPage';
 import { Header } from './components/Header';
 import { ScrollProgress } from './components/ScrollProgress';
 import { ScrollToTop } from './components/ScrollToTop';
 import { HomePage } from './pages/HomePage';
-import { CollaborationPage } from './pages/CollaborationPage';
-import { PsychologyTestsPage } from './pages/PsychologyTestsPage';
-import { Dass21QuizPage } from './pages/Dass21QuizPage';
-import { Gad7QuizPage } from './pages/Gad7QuizPage';
-import { RosenbergQuizPage } from './pages/RosenbergQuizPage';
-import { Bdi2QuizPage } from './pages/Bdi2QuizPage';
-import { MbtiQuizPage } from './pages/MbtiQuizPage';
-import { NeoFfiQuizPage } from './pages/NeoFfiQuizPage';
-import { CfiQuizPage } from './pages/CfiQuizPage';
-import { BarOnQuizPage } from './pages/BarOnQuizPage';
-import { BaiQuizPage } from './pages/BaiQuizPage';
-import { Scl90QuizPage } from './pages/Scl90QuizPage';
-import { NeoQuizPage } from './pages/NeoQuizPage';
-import { ArticlesSoonPage } from './pages/ArticlesSoonPage';
-import { AuthSoonPage } from './pages/AuthSoonPage';
-import { AssessmentResultsPage } from './pages/AssessmentResultsPage';
-import PsychologistLogin from './pages/PsychologistLogin';
-import PsychologistChangePassword from './pages/PsychologistChangePassword';
-import PsychologistDashboard from './pages/PsychologistDashboard';
-import PsychologistProtectedRoute from './pages/PsychologistProtectedRoute';
 
-import { ClientsSoonPage } from './pages/ClientsSoonPage';
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const CollaborationPage = lazy(() =>
+  import('./pages/CollaborationPage').then((m) => ({ default: m.CollaborationPage })),
+);
+const PsychologyTestsPage = lazy(() =>
+  import('./pages/PsychologyTestsPage').then((m) => ({ default: m.PsychologyTestsPage })),
+);
+const Dass21QuizPage = lazy(() =>
+  import('./pages/Dass21QuizPage').then((m) => ({ default: m.Dass21QuizPage })),
+);
+const Gad7QuizPage = lazy(() =>
+  import('./pages/Gad7QuizPage').then((m) => ({ default: m.Gad7QuizPage })),
+);
+const RosenbergQuizPage = lazy(() =>
+  import('./pages/RosenbergQuizPage').then((m) => ({ default: m.RosenbergQuizPage })),
+);
+const Bdi2QuizPage = lazy(() =>
+  import('./pages/Bdi2QuizPage').then((m) => ({ default: m.Bdi2QuizPage })),
+);
+const MbtiQuizPage = lazy(() =>
+  import('./pages/MbtiQuizPage').then((m) => ({ default: m.MbtiQuizPage })),
+);
+const NeoFfiQuizPage = lazy(() =>
+  import('./pages/NeoFfiQuizPage').then((m) => ({ default: m.NeoFfiQuizPage })),
+);
+const CfiQuizPage = lazy(() =>
+  import('./pages/CfiQuizPage').then((m) => ({ default: m.CfiQuizPage })),
+);
+const BarOnQuizPage = lazy(() =>
+  import('./pages/BarOnQuizPage').then((m) => ({ default: m.BarOnQuizPage })),
+);
+const BaiQuizPage = lazy(() =>
+  import('./pages/BaiQuizPage').then((m) => ({ default: m.BaiQuizPage })),
+);
+const Scl90QuizPage = lazy(() =>
+  import('./pages/Scl90QuizPage').then((m) => ({ default: m.Scl90QuizPage })),
+);
+const NeoQuizPage = lazy(() =>
+  import('./pages/NeoQuizPage').then((m) => ({ default: m.NeoQuizPage })),
+);
+const ArticlesSoonPage = lazy(() =>
+  import('./pages/ArticlesSoonPage').then((m) => ({ default: m.ArticlesSoonPage })),
+);
+const AuthSoonPage = lazy(() =>
+  import('./pages/AuthSoonPage').then((m) => ({ default: m.AuthSoonPage })),
+);
+const AssessmentResultsPage = lazy(() =>
+  import('./pages/AssessmentResultsPage').then((m) => ({ default: m.AssessmentResultsPage })),
+);
+const ClientsSoonPage = lazy(() =>
+  import('./pages/ClientsSoonPage').then((m) => ({ default: m.ClientsSoonPage })),
+);
+const PsychologistLogin = lazy(() => import('./pages/PsychologistLogin'));
+const PsychologistChangePassword = lazy(() => import('./pages/PsychologistChangePassword'));
+const PsychologistDashboard = lazy(() => import('./pages/PsychologistDashboard'));
+const PsychologistProtectedRoute = lazy(() => import('./pages/PsychologistProtectedRoute'));
+
+function RouteFallback() {
+  return (
+    <main
+      dir="rtl"
+      className="min-h-[60vh] flex items-center justify-center pt-[120px] px-4"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <div className="flex flex-col items-center gap-3 text-[var(--pnh-text-muted)]">
+        <span className="w-7 h-7 rounded-full border-2 border-[var(--pnh-border)] border-t-[var(--pnh-primary)] animate-spin" />
+        <span className="text-sm font-medium">در حال بارگذاری…</span>
+      </div>
+    </main>
+  );
+}
 
 export default function App() {
   const { search } = useLocation();
@@ -47,6 +99,7 @@ export default function App() {
       <ScrollProgress />
       <Header />
       <SiteDisplay>
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/booking" element={<ClientsSoonPage />} />
         <Route path="/" element={paymentReturn ? <Navigate replace to={'/booking' + search} /> : forgot ? <Navigate replace to="/auth-soon?mode=forgot" /> : <HomePage />} />
@@ -91,6 +144,7 @@ export default function App() {
           }
         />
       </Routes>
+      </Suspense>
       </SiteDisplay>
       <ScrollToTop />
     </>

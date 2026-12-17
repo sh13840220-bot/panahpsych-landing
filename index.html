@@ -3,10 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#E2E4DD" />
     <title>پناه | مسیر، به پناه ختم می‌شود</title>
+    <link rel="preload" href="/fonts/AbarMid-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/AbarMid-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      #pnh-boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#E2E4DD;color:#20301E;font-family:system-ui,-apple-system,Tahoma,sans-serif;direction:rtl}
+      #pnh-boot-spin{width:28px;height:28px;border:2.5px solid rgba(32,48,30,.18);border-top-color:#7D8B70;border-radius:50%;animation:pnhSpin .75s linear infinite}
+      @keyframes pnhSpin{to{transform:rotate(360deg)}}
+      @media (prefers-color-scheme:dark){#pnh-boot{background:#47443E;color:#F8F5EF}#pnh-boot-spin{border-color:rgba(248,245,239,.2);border-top-color:#A3B69A}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="pnh-boot" role="status" aria-live="polite">
+        <div id="pnh-boot-spin" aria-hidden="true"></div>
+        <span style="font-size:15px;font-weight:600">پناه</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
