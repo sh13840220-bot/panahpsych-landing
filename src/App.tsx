@@ -3,6 +3,7 @@ import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { DashboardPage } from './pages/DashboardPage';
 import { Header } from './components/Header';
+import { RouteSeo } from './components/RouteSeo';
 import { ScrollProgress } from './components/ScrollProgress';
 import { ScrollToTop } from './components/ScrollToTop';
 import { HomePage } from './pages/HomePage';
@@ -44,6 +45,7 @@ export default function App() {
 
   return (
     <>
+      <RouteSeo />
       <ScrollProgress />
       <Header />
       <SiteDisplay>

@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /assessment-results
+Disallow: /darmangar
+Disallow: /ravanshenas/
+Disallow: /auth-soon
+
+Sitemap: https://panahpsych.ir/sitemap.xml
