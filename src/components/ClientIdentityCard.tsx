@@ -17,7 +17,6 @@ import {
   getGenderLabel,
   getJalaliMonthLength,
   gregorianToJalali,
-  IRAN_PROVINCES,
   isoDateToJalali,
   JALALI_MONTHS,
   jalaliToIsoDate,
@@ -27,6 +26,8 @@ import {
   type ClientProfile,
   type ClientProfileUpdateInput,
 } from '../lib/clientProfile';
+import { getCitiesForProvince, IRAN_PROVINCES } from '../data/iranLocations';
+import { SearchableSelect } from './SearchableSelect';
 import { Alert, Button, Field, Input, Select, Skeleton } from '../ui';
 
 export interface ClientIdentityCardProps {
@@ -82,6 +83,16 @@ export function ClientIdentityCard({
   const jalaliDays = useMemo(() => {
     return Array.from({ length: maxDayForSelectedMonth }, (_, i) => i + 1);
   }, [maxDayForSelectedMonth]);
+
+  const availableCities = useMemo(() => {
+    const base = getCitiesForProvince(province);
+    if (city && !base.includes(city)) {
+      return [city, ...base];
+    }
+    return base;
+  }, [province, city]);
+
+  const compactControlClass = '!min-h-[40px] !py-2 !px-3 !text-sm !rounded-[var(--pnh-radius-sm)]';
 
   const displayName = profile.full_name?.trim() || fallbackName;
   const displayEmail = profile.email?.trim() || fallbackEmail;
@@ -294,7 +305,7 @@ export function ClientIdentityCard({
         >
           {formError && <Alert tone="error">{formError}</Alert>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <Field label="نام و نام خانوادگی" htmlFor="profile-full-name" required>
               <Input
                 id="profile-full-name"
@@ -302,6 +313,7 @@ export function ClientIdentityCard({
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="مثلاً سارا محمدی"
                 autoComplete="name"
+                className={compactControlClass}
                 required
               />
             </Field>
@@ -315,6 +327,7 @@ export function ClientIdentityCard({
                 id="profile-email"
                 value={displayEmail}
                 dir="ltr"
+                className={compactControlClass}
                 disabled
                 readOnly
               />
@@ -329,6 +342,7 @@ export function ClientIdentityCard({
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="09123456789"
                 autoComplete="tel"
+                className={compactControlClass}
               />
             </Field>
 
@@ -337,6 +351,7 @@ export function ClientIdentityCard({
                 id="profile-gender"
                 value={gender}
                 onChange={(e) => setGender(e.target.value as ClientGender | '')}
+                className={compactControlClass}
               >
                 <option value="">انتخاب کنید</option>
                 {GENDER_OPTIONS.map((opt) => (
@@ -361,6 +376,7 @@ export function ClientIdentityCard({
                     aria-label="روز تولد"
                     value={birthDay}
                     onChange={(e) => setBirthDay(e.target.value)}
+                    className={compactControlClass}
                   >
                     <option value="">روز</option>
                     {jalaliDays.map((d) => (
@@ -381,6 +397,7 @@ export function ClientIdentityCard({
                         if (Number(birthDay) > maxD) setBirthDay(String(maxD));
                       }
                     }}
+                    className={compactControlClass}
                   >
                     <option value="">ماه</option>
                     {JALALI_MONTHS.map((name, idx) => (
@@ -401,6 +418,7 @@ export function ClientIdentityCard({
                         if (Number(birthDay) > maxD) setBirthDay(String(maxD));
                       }
                     }}
+                    className={compactControlClass}
                   >
                     <option value="">سال</option>
                     {jalaliYears.map((y) => (
@@ -414,27 +432,31 @@ export function ClientIdentityCard({
             </div>
 
             <Field label="استان" htmlFor="profile-province">
-              <Select
+              <SearchableSelect
                 id="profile-province"
                 value={province}
-                onChange={(e) => setProvince(e.target.value)}
-              >
-                <option value="">انتخاب استان</option>
-                {IRAN_PROVINCES.map((prov) => (
-                  <option key={prov} value={prov}>
-                    {prov}
-                  </option>
-                ))}
-              </Select>
+                onChange={(nextProvince) => {
+                  setProvince(nextProvince);
+                  setCity('');
+                }}
+                options={IRAN_PROVINCES}
+                placeholder="انتخاب استان"
+                searchPlaceholder="جستجوی استان..."
+                ariaLabel="انتخاب استان"
+              />
             </Field>
 
             <Field label="شهر" htmlFor="profile-city">
-              <Input
+              <SearchableSelect
                 id="profile-city"
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="مثلاً تهران"
-                maxLength={80}
+                onChange={setCity}
+                options={availableCities}
+                disabled={!province}
+                placeholder={province ? 'انتخاب شهر' : 'ابتدا استان را انتخاب کنید'}
+                searchPlaceholder="جستجوی شهر..."
+                emptyMessage="شهری یافت نشد."
+                ariaLabel="انتخاب شهر"
               />
             </Field>
           </div>
@@ -457,23 +479,23 @@ export function ClientIdentityCard({
           </div>
         </form>
       ) : (
-        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {infoItems.map((item) => (
             <div
               key={item.label}
-              className="p-3.5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-1"
+              className="px-3 py-2.5 rounded-[var(--pnh-radius-sm)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-0.5"
             >
               <dt className="flex items-center gap-1.5 text-xs text-[var(--pnh-text-muted)]">
                 {item.icon}
                 <span>{item.label}</span>
               </dt>
-              <dd className="text-sm font-semibold text-[var(--pnh-text)] break-words">
+              <dd className="text-[15px] font-semibold text-[var(--pnh-text)] leading-snug break-words">
                 {item.value ? (
                   <span dir={item.dir} className="inline-block">
                     {item.value}
                   </span>
                 ) : (
-                  <span className="font-normal text-[var(--pnh-text-muted)]">ثبت نشده</span>
+                  <span className="text-sm font-normal text-[var(--pnh-text-muted)]">ثبت نشده</span>
                 )}
               </dd>
             </div>

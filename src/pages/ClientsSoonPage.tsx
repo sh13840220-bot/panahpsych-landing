@@ -28,8 +28,9 @@ import {
   office,
   fa,
   fee,
-  provinces,
 } from '../booking/visits';
+import { getCitiesForProvince, IRAN_PROVINCES } from '../data/iranLocations';
+import { SearchableSelect } from '../components/SearchableSelect';
 import { PaymentStep } from '../booking/PaymentStep';
 import '../booking/booking.css';
 
@@ -393,57 +394,80 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
                 </div>
                 <div className="bk-fields">
                   {abroad ? (
-                    <label>
-                      کشور
-                      <input
-                        required
-                        maxLength={80}
-                        value={country}
-                        placeholder="نام کشور"
-                        onChange={(e) => setCountry(e.target.value)}
-                      />
-                    </label>
-                  ) : (
-                    <label>
-                      استان
-                      <select
-                        required
-                        value={province}
-                        onChange={(e) => {
-                          setProvince(e.target.value);
-                          setCity('');
-                        }}
-                      >
-                        <option value="">انتخاب استان</option>
-                        {provinces.map((p) => (
-                          <option key={p}>{p}</option>
+                    <>
+                      <label>
+                        کشور
+                        <input
+                          required
+                          maxLength={80}
+                          value={country}
+                          placeholder="نام کشور"
+                          onChange={(e) => setCountry(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        شهر
+                        <input
+                          required
+                          maxLength={80}
+                          list="bk-cities"
+                          value={city}
+                          placeholder="نام شهر"
+                          onChange={(e) => setCity(e.target.value)}
+                        />
+                      </label>
+                      <datalist id="bk-cities">
+                        {[
+                          ...new Set(
+                            slots
+                              .filter((v) => v.country === country)
+                              .map((v) => v.city)
+                              .filter(Boolean),
+                          ),
+                        ].map((c) => (
+                          <option key={c} value={c} />
                         ))}
-                      </select>
-                    </label>
+                      </datalist>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-col gap-1.5 text-start">
+                        <span className="text-sm font-semibold text-[var(--pnh-text)]">استان</span>
+                        <SearchableSelect
+                          value={province}
+                          onChange={(nextProvince) => {
+                            setProvince(nextProvince);
+                            setCity('');
+                          }}
+                          options={IRAN_PROVINCES}
+                          placeholder="انتخاب استان"
+                          searchPlaceholder="جستجوی استان..."
+                          ariaLabel="انتخاب استان"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5 text-start">
+                        <span className="text-sm font-semibold text-[var(--pnh-text)]">شهر</span>
+                        <SearchableSelect
+                          value={city}
+                          onChange={setCity}
+                          options={[
+                            ...new Set([
+                              ...getCitiesForProvince(province),
+                              ...slots
+                                .filter((v) => v.province === province)
+                                .map((v) => v.city)
+                                .filter((c): c is string => Boolean(c)),
+                            ]),
+                          ]}
+                          disabled={!province}
+                          placeholder={province ? 'انتخاب شهر' : 'ابتدا استان را انتخاب کنید'}
+                          searchPlaceholder="جستجوی شهر..."
+                          emptyMessage="شهری یافت نشد."
+                          ariaLabel="انتخاب شهر"
+                        />
+                      </div>
+                    </>
                   )}
-                  <label>
-                    شهر
-                    <input
-                      required
-                      maxLength={80}
-                      list="bk-cities"
-                      value={city}
-                      placeholder="نام شهر"
-                      onChange={(e) => setCity(e.target.value)}
-                    />
-                  </label>
-                  <datalist id="bk-cities">
-                    {[
-                      ...new Set(
-                        slots
-                          .filter((v) => (abroad ? v.country === country : v.province === province))
-                          .map((v) => v.city)
-                          .filter(Boolean),
-                      ),
-                    ].map((c) => (
-                      <option key={c} value={c} />
-                    ))}
-                  </datalist>
                 </div>
                 <p className="bk-sub">
                   {kind === 'in_person'

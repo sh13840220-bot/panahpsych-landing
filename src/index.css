@@ -1522,3 +1522,28 @@ body.dark-mode .badge-format-online {
   color: var(--badge-online-text) !important;
 }
 
+
+/* Custom slim themed scrollbar for dropdowns & pickers */
+.pnh-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--pnh-primary) 55%, transparent) transparent;
+}
+
+.pnh-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pnh-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 4px 0;
+}
+
+.pnh-scrollbar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--pnh-primary) 48%, transparent);
+  border-radius: 9999px;
+}
+
+.pnh-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--pnh-primary) 75%, transparent);
+}
