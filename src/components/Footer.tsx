@@ -1,6 +1,7 @@
 import React from 'react';
 import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin } from 'lucide-react';
 import { Container } from '../ui';
+import digipayLogo from '../assets/images/digipay-logo.webp';
 
 interface FooterProps {
   showCollabNote?: boolean;
@@ -140,11 +141,10 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
           <div className="pt-6 border-t border-[var(--pnh-divider)] flex justify-center">
             <div className="inline-flex flex-wrap items-center justify-center gap-4 px-5 py-3 rounded-[var(--pnh-radius-lg)] bg-[#F3F4F0] border border-[#C5CBC3] shadow-[var(--pnh-shadow-sm)]">
               <img
-                src="/digipay-logo.webp"
+                src={digipayLogo}
                 alt="پرداخت با دیجی‌پی"
                 width={84}
                 height={84}
-                loading="lazy"
                 className="object-contain"
               />
               <img

@@ -8,6 +8,7 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss()],
     build: {
       target: 'es2020',
+      assetsInlineLimit: 51200,
       rollupOptions: {
         output: {
           manualChunks(id) {
