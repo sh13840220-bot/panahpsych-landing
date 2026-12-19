@@ -1,7 +1,8 @@
 import React from 'react';
-import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin } from 'lucide-react';
+import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug } from 'lucide-react';
 import { Container } from '../ui';
 import digipayLogo from '../assets/images/digipay-logo.webp';
+import { BugReportModal } from './BugReportModal';
 
 interface FooterProps {
   showCollabNote?: boolean;
@@ -10,6 +11,7 @@ interface FooterProps {
 
 export function Footer({ showCollabNote = false, isShort = false }: FooterProps) {
   const [sealLoaded, setSealLoaded] = React.useState(false);
+  const [bugOpen, setBugOpen] = React.useState(false);
 
   const linkClass =
     'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[var(--pnh-radius-pill)] border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-xs sm:text-[13px] font-semibold text-[var(--pnh-text)] hover:border-[var(--pnh-primary)] transition-colors pnh-focus-ring';
@@ -34,9 +36,9 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
         }`}
       >
         <Container className="space-y-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             {/* Brand & Legal */}
-            <div className="lg:col-span-5 space-y-2.5 text-start">
+            <div className="md:col-span-4 space-y-2.5 text-start">
               <span className="block text-base font-extrabold text-[var(--pnh-text)]">
                 پناه © ۱۴۰۴
               </span>
@@ -47,93 +49,115 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
               </p>
             </div>
 
-            {/* Social & Contact Pills */}
-            <div className="lg:col-span-7 flex flex-wrap gap-2.5 lg:justify-end">
-              <a
-                href="https://instagram.com/panah.psych"
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Instagram className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
-                <span>دنبال کردن در اینستاگرام</span>
-              </a>
-
-              <a
-                href="https://facebook.com/panahpsych"
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Facebook className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
-                <span>دنبال کردن در فیس‌بوک</span>
-              </a>
-
-              <a
-                href="https://www.threads.com/@panah.psych"
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <AtSign className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
-                <span>دنبال کردن در تردز</span>
-              </a>
-
-              <a
-                href="https://wa.me/message/Y66NTLALSOLTJ1"
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageCircle className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
-                <span>ارتباط در واتس‌اپ</span>
-              </a>
-
-              <a href="mailto:info@panahpsych.ir" className={linkClass}>
-                <Mail className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
-                <span style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}>info@panahpsych.ir</span>
-              </a>
-
-              <a
-                href="https://www.youtube.com/@panahpsych"
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Youtube className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
-                <span>یوتیوب پناه</span>
-              </a>
-
-              <a
-                href="https://www.tiktok.com/@panahpsych"
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0"
-                  aria-hidden="true"
+            {/* Column: پناه در فضای مجازی */}
+            <div className="md:col-span-5 space-y-3 text-start">
+              <h3 className="text-sm font-extrabold text-[var(--pnh-text)]">
+                پناه در فضای مجازی
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="https://instagram.com/panah.psych"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <path d="M13 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.76V15.5A6.5 6.5 0 1 1 10 9v3a3.5 3.5 0 1 0 3 3.5Z" />
-                </svg>
-                <span>تیک‌تاک پناه</span>
-              </a>
+                  <Instagram className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>دنبال کردن در اینستاگرام</span>
+                </a>
 
-              <a
-                href="https://www.linkedin.com/company/147123087/"
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Linkedin className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
-                <span>دنبال کردن در لینکدین</span>
-              </a>
+                <a
+                  href="https://facebook.com/panahpsych"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Facebook className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>دنبال کردن در فیس‌بوک</span>
+                </a>
+
+                <a
+                  href="https://www.threads.com/@panah.psych"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <AtSign className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>دنبال کردن در تردز</span>
+                </a>
+
+                <a
+                  href="https://wa.me/message/Y66NTLALSOLTJ1"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageCircle className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>ارتباط در واتس‌اپ</span>
+                </a>
+
+                <a href="mailto:info@panahpsych.ir" className={linkClass}>
+                  <Mail className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}>info@panahpsych.ir</span>
+                </a>
+
+                <a
+                  href="https://www.youtube.com/@panahpsych"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Youtube className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>یوتیوب پناه</span>
+                </a>
+
+                <a
+                  href="https://www.tiktok.com/@panahpsych"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0"
+                    aria-hidden="true"
+                  >
+                    <path d="M13 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.76V15.5A6.5 6.5 0 1 1 10 9v3a3.5 3.5 0 1 0 3 3.5Z" />
+                  </svg>
+                  <span>تیک‌تاک پناه</span>
+                </a>
+
+                <a
+                  href="https://www.linkedin.com/company/147123087/"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Linkedin className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>دنبال کردن در لینکدین</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Column: خدمات کاربران */}
+            <div className="md:col-span-3 space-y-3 text-start">
+              <h3 className="text-sm font-extrabold text-[var(--pnh-text)]">
+                خدمات کاربران
+              </h3>
+              <div className="flex flex-col items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBugOpen(true)}
+                  className={`${linkClass} cursor-pointer`}
+                >
+                  <Bug className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>گزارش باگ</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -187,6 +211,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
           </div>
         </Container>
       </footer>
+      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
     </>
   );
 }
