@@ -15,6 +15,7 @@ import { supabase } from '../lib/supabase';
 import { Reveal } from '../components/Reveal';
 import { Footer } from '../components/Footer';
 import { ClientIdentityCard } from '../components/ClientIdentityCard';
+import { SupportTicketsSection } from '../components/SupportTicketsSection';
 import type { ClientProfile, ClientProfileUpdateInput } from '../lib/clientProfile';
 import { fa, fee, modes, timeLabel, type Mode, type Payment } from '../booking/visits';
 import {
@@ -317,6 +318,8 @@ export function DashboardPageView({
             </div>
           )}
         </Card>
+
+        <SupportTicketsSection />
 
         <div className="flex justify-end">
           <Button variant="ghost" size="md" onClick={onSignOut}>
