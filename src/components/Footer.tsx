@@ -1,7 +1,9 @@
 import React, { Suspense, lazy } from 'react';
-import { Instagram, Facebook, AtSign, MessageCircle, Mail, Send, Youtube, Linkedin, Bug, Bell } from 'lucide-react';
+import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug, Bell } from 'lucide-react';
 import { Container } from '../ui';
 import digipayLogo from '../assets/images/digipay-logo.webp';
+import telegramLogo from '../assets/images/telegram.webp';
+import baleLogo from '../assets/images/bale.svg';
 import googleLogo from '../assets/images/google-logo.png';
 
 const BugReportModal = lazy(() =>
@@ -87,7 +89,16 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Send className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <img
+                    src={telegramLogo}
+                    alt=""
+                    width={20}
+                    height={20}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-5 h-5 shrink-0 object-contain"
+                    aria-hidden="true"
+                  />
                   <span>عضویت در تلگرام</span>
                 </a>
                 <a
@@ -96,7 +107,16 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <MessageCircle className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <img
+                    src={baleLogo}
+                    alt=""
+                    width={20}
+                    height={20}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-5 h-5 shrink-0 object-contain"
+                    aria-hidden="true"
+                  />
                   <span>عضویت در بله</span>
                 </a>
               </div>
