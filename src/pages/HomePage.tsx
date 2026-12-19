@@ -23,12 +23,10 @@ export function HomePage() {
             }}
           />
           <Container className="relative text-center space-y-6">
-            <Reveal delay={0.04}>
-              <h1 className="font-[var(--pnh-font-display)] font-black text-[clamp(2rem,5.2vw,4rem)] leading-[1.35] text-[var(--pnh-text)] max-w-4xl mx-auto">
-                {display.title || 'مسیر، به پناه ختم می‌شود'}
-              </h1>
-            </Reveal>
-            <Reveal delay={0.12} className="space-y-8">
+            <h1 className="font-[var(--pnh-font-display)] font-black text-[clamp(2rem,5.2vw,4rem)] leading-[1.35] text-[var(--pnh-text)] max-w-4xl mx-auto">
+              {display.title || 'مسیر، به پناه ختم می‌شود'}
+            </h1>
+            <div className="space-y-8">
               <p className="text-base sm:text-lg text-[var(--pnh-text-muted)] max-w-2xl mx-auto leading-[1.9]">
                 {display.intro ||
                   'پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.'}
@@ -38,7 +36,7 @@ export function HomePage() {
                   رزرو نوبت مشاوره
                 </Button>
               </div>
-            </Reveal>
+            </div>
           </Container>
         </section>
 
