@@ -57,62 +57,65 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
               <div className="flex flex-wrap gap-2">
                 <a
                   href="https://instagram.com/panah.psych"
-                  className={linkClass}
+                  className={`${linkClass} border-[#E1306C]/35 bg-[#E1306C]/10 hover:bg-[#E1306C]/20 hover:border-[#E1306C]`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Instagram className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <Instagram className="w-4 h-4 text-[#E1306C] shrink-0" aria-hidden="true" />
                   <span>دنبال کردن در اینستاگرام</span>
                 </a>
 
                 <a
                   href="https://facebook.com/panahpsych"
-                  className={linkClass}
+                  className={`${linkClass} border-[#1877F2]/35 bg-[#1877F2]/10 hover:bg-[#1877F2]/20 hover:border-[#1877F2]`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Facebook className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <Facebook className="w-4 h-4 text-[#1877F2] shrink-0" aria-hidden="true" />
                   <span>دنبال کردن در فیس‌بوک</span>
                 </a>
 
                 <a
                   href="https://www.threads.com/@panah.psych"
-                  className={linkClass}
+                  className={`${linkClass} border-[var(--pnh-text)]/30 bg-[var(--pnh-text)]/8 hover:bg-[var(--pnh-text)]/15 hover:border-[var(--pnh-text)]`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <AtSign className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <AtSign className="w-4 h-4 text-[var(--pnh-text)] shrink-0" aria-hidden="true" />
                   <span>دنبال کردن در تردز</span>
                 </a>
 
                 <a
                   href="https://wa.me/message/Y66NTLALSOLTJ1"
-                  className={linkClass}
+                  className={`${linkClass} border-[#25D366]/40 bg-[#25D366]/10 hover:bg-[#25D366]/20 hover:border-[#25D366]`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <MessageCircle className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <MessageCircle className="w-4 h-4 text-[#1FA855] shrink-0" aria-hidden="true" />
                   <span>ارتباط در واتس‌اپ</span>
                 </a>
 
-                <a href="mailto:info@panahpsych.ir" className={linkClass}>
-                  <Mail className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                <a
+                  href="mailto:info@panahpsych.ir"
+                  className={`${linkClass} border-[#D97706]/35 bg-[#D97706]/10 hover:bg-[#D97706]/20 hover:border-[#D97706]`}
+                >
+                  <Mail className="w-4 h-4 text-[#D97706] shrink-0" aria-hidden="true" />
                   <span style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}>info@panahpsych.ir</span>
                 </a>
 
                 <a
                   href="https://www.youtube.com/@panahpsych"
-                  className={linkClass}
+                  className={`${linkClass} border-[#FF0000]/35 bg-[#FF0000]/10 hover:bg-[#FF0000]/20 hover:border-[#FF0000]`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Youtube className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <Youtube className="w-4 h-4 text-[#FF0000] shrink-0" aria-hidden="true" />
                   <span>یوتیوب پناه</span>
                 </a>
 
                 <a
                   href="https://www.tiktok.com/@panahpsych"
-                  className={linkClass}
+                  className={`${linkClass} border-[#FE2C55]/35 bg-[#FE2C55]/10 hover:bg-[#FE2C55]/20 hover:border-[#FE2C55]`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -123,7 +126,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                     strokeWidth="1.75"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0"
+                    className="w-4 h-4 text-[#FE2C55] shrink-0"
                     aria-hidden="true"
                   >
                     <path d="M13 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.76V15.5A6.5 6.5 0 1 1 10 9v3a3.5 3.5 0 1 0 3 3.5Z" />
@@ -133,11 +136,11 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
 
                 <a
                   href="https://www.linkedin.com/company/147123087/"
-                  className={linkClass}
+                  className={`${linkClass} border-[#0A66C2]/35 bg-[#0A66C2]/10 hover:bg-[#0A66C2]/20 hover:border-[#0A66C2]`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Linkedin className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <Linkedin className="w-4 h-4 text-[#0A66C2] shrink-0" aria-hidden="true" />
                   <span>دنبال کردن در لینکدین</span>
                 </a>
               </div>
