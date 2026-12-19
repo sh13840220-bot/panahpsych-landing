@@ -1,9 +1,11 @@
 import React from 'react';
-import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug } from 'lucide-react';
+import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug, Bell } from 'lucide-react';
 import { Container } from '../ui';
 import digipayLogo from '../assets/images/digipay-logo.webp';
 import googleLogo from '../assets/images/google-logo.png';
 import { BugReportModal } from './BugReportModal';
+import { PushNotificationPrompt } from './PushNotificationPrompt';
+import { enableWebPush, isPushSupported } from '../lib/webPush';
 
 interface FooterProps {
   showCollabNote?: boolean;
@@ -13,6 +15,15 @@ interface FooterProps {
 export function Footer({ showCollabNote = false, isShort = false }: FooterProps) {
   const [sealLoaded, setSealLoaded] = React.useState(false);
   const [bugOpen, setBugOpen] = React.useState(false);
+  const [pushState, setPushState] = React.useState<'idle' | 'granted' | 'denied'>(() =>
+    isPushSupported() && Notification.permission === 'granted' ? 'granted' : 'idle',
+  );
+
+  async function handleEnablePush() {
+    const res = await enableWebPush('guest');
+    if (res.ok) setPushState('granted');
+    else if (res.status === 'denied') setPushState('denied');
+  }
 
   const linkClass =
     'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[var(--pnh-radius-pill)] border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-xs sm:text-[13px] font-semibold text-[var(--pnh-text)] hover:border-[var(--pnh-primary)] transition-colors pnh-focus-ring';
@@ -171,6 +182,24 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                   <img src={googleLogo} alt="" className="w-4 h-4 shrink-0 object-contain" aria-hidden="true" />
                   <span>افزودن به منابع ترجیحی گوگل</span>
                 </a>
+
+                {isPushSupported() && (
+                  <button
+                    type="button"
+                    onClick={() => void handleEnablePush()}
+                    disabled={pushState === 'granted'}
+                    className={`${linkClass} cursor-pointer disabled:opacity-70`}
+                  >
+                    <Bell className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                    <span>
+                      {pushState === 'granted'
+                        ? 'اعلان‌های مرورگر فعال است'
+                        : pushState === 'denied'
+                          ? 'دسترسی اعلان مسدود شده'
+                          : 'فعال‌سازی اعلان‌های سایت'}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -226,6 +255,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
         </Container>
       </footer>
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
+      <PushNotificationPrompt />
     </>
   );
 }
