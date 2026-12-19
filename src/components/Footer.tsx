@@ -2,6 +2,8 @@ import React from 'react';
 import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug, Bell } from 'lucide-react';
 import { Container } from '../ui';
 import digipayLogo from '../assets/images/digipay-logo.webp';
+import telegramLogo from '../assets/images/telegram.webp';
+import baleLogo from '../assets/images/bale.svg';
 import googleLogo from '../assets/images/google-logo.png';
 import { BugReportModal } from './BugReportModal';
 import { PushNotificationPrompt } from './PushNotificationPrompt';
@@ -50,7 +52,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
         <Container className="space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             {/* Brand & Legal */}
-            <div className="md:col-span-4 space-y-2.5 text-start">
+            <div className="md:col-span-6 lg:col-span-3 space-y-2.5 text-start">
               <span className="block text-base font-extrabold text-[var(--pnh-text)]">
                 پناه © ۱۴۰۴
               </span>
@@ -62,7 +64,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
             </div>
 
             {/* Column: پناه در فضای مجازی */}
-            <div className="md:col-span-5 space-y-3 text-start">
+            <div className="md:col-span-6 lg:col-span-4 space-y-3 text-start">
               <h3 className="text-sm font-extrabold text-[var(--pnh-text)]">
                 پناه در فضای مجازی
               </h3>
@@ -159,7 +161,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
             </div>
 
             {/* Column: خدمات کاربران */}
-            <div className="md:col-span-3 space-y-3 text-start">
+            <div className="md:col-span-6 lg:col-span-3 space-y-3 text-start">
               <h3 className="text-sm font-extrabold text-[var(--pnh-text)]">
                 خدمات کاربران
               </h3>
@@ -202,6 +204,32 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                 )}
               </div>
             </div>
+            {/* Announcement channels */}
+            <nav aria-labelledby="footer-announcements" className="md:col-span-6 lg:col-span-2 space-y-3 text-start">
+              <h3 id="footer-announcements" className="text-sm font-extrabold text-[var(--pnh-text)]">
+                کانال‌های اطلاع‌رسانی
+              </h3>
+              <div className="flex flex-col items-start gap-2">
+                <a
+                  href="https://t.me/panah_psychology_platform"
+                  className={`${linkClass} border-[#229ED9]/35 bg-[#229ED9]/10 hover:bg-[#229ED9]/20 hover:border-[#229ED9]`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img src={telegramLogo} alt="" className="w-5 h-5 shrink-0 object-contain" aria-hidden="true" />
+                  <span>عضویت در تلگرام</span>
+                </a>
+                <a
+                  href="https://ble.ir/panah_psychology_platform"
+                  className={`${linkClass} border-[#0CBC8D]/35 bg-[#0CBC8D]/10 hover:bg-[#0CBC8D]/20 hover:border-[#0CBC8D]`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img src={baleLogo} alt="" className="w-5 h-5 shrink-0 object-contain" aria-hidden="true" />
+                  <span>عضویت در بله</span>
+                </a>
+              </div>
+            </nav>
           </div>
 
           {/* Payment & Trust Seals (light-backed strip for consistent contrast in dark mode) */}
