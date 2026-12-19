@@ -1,5 +1,5 @@
 import React from 'react';
-import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug } from 'lucide-react';
+import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug, Star } from 'lucide-react';
 import { Container } from '../ui';
 import digipayLogo from '../assets/images/digipay-logo.webp';
 import { BugReportModal } from './BugReportModal';
@@ -160,6 +160,16 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                   <Bug className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
                   <span>گزارش باگ</span>
                 </button>
+
+                <a
+                  href="https://www.google.com/preferences/favorites?q=https://panahpsych.ir"
+                  className={`${linkClass} border-[#4285F4]/35 bg-[#4285F4]/10 hover:bg-[#4285F4]/20 hover:border-[#4285F4]`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Star className="w-4 h-4 text-[#4285F4] shrink-0" aria-hidden="true" />
+                  <span>افزودن به منابع ترجیحی گوگل</span>
+                </a>
               </div>
             </div>
           </div>
