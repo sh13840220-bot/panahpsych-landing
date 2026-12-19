@@ -1,5 +1,5 @@
 import React from 'react';
-import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin } from 'lucide-react';
+import { Instagram, Facebook, AtSign, MessageCircle, Mail, Send, Youtube, Linkedin } from 'lucide-react';
 import { Container } from '../ui';
 import digipayLogo from '../assets/images/digipay-logo.webp';
 
@@ -36,7 +36,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
         <Container className="space-y-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Brand & Legal */}
-            <div className="lg:col-span-5 space-y-2.5 text-start">
+            <div className="lg:col-span-4 space-y-2.5 text-start">
               <span className="block text-base font-extrabold text-[var(--pnh-text)]">
                 پناه © ۱۴۰۴
               </span>
@@ -47,8 +47,34 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
               </p>
             </div>
 
+            <nav aria-labelledby="footer-channels" className="lg:col-span-3 space-y-3 text-start">
+              <h2 id="footer-channels" className="text-base font-extrabold text-[var(--pnh-text)]">
+                کانال‌های اطلاع‌رسانی
+              </h2>
+              <div className="flex flex-wrap gap-2.5 lg:flex-col lg:items-start">
+                <a
+                  href="https://t.me/panah_psychology_platform"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Send className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>عضویت در تلگرام</span>
+                </a>
+                <a
+                  href="https://ble.ir/panah_psychology_platform"
+                  className={linkClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageCircle className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+                  <span>عضویت در بله</span>
+                </a>
+              </div>
+            </nav>
+
             {/* Social & Contact Pills */}
-            <div className="lg:col-span-7 flex flex-wrap gap-2.5 lg:justify-end">
+            <div className="lg:col-span-5 flex flex-wrap gap-2.5 lg:justify-end">
               <a
                 href="https://instagram.com/panah.psych"
                 className={linkClass}
