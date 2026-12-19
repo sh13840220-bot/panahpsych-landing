@@ -1,7 +1,8 @@
 import React from 'react';
-import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug, Star } from 'lucide-react';
+import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug } from 'lucide-react';
 import { Container } from '../ui';
 import digipayLogo from '../assets/images/digipay-logo.webp';
+import googleLogo from '../assets/images/google-logo.png';
 import { BugReportModal } from './BugReportModal';
 
 interface FooterProps {
@@ -167,7 +168,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Star className="w-4 h-4 text-[#4285F4] shrink-0" aria-hidden="true" />
+                  <img src={googleLogo} alt="" className="w-4 h-4 shrink-0 object-contain" aria-hidden="true" />
                   <span>افزودن به منابع ترجیحی گوگل</span>
                 </a>
               </div>
