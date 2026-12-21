@@ -66,8 +66,8 @@ const ARTICLE_PROMPT = `تو هیئت تحریریه علمی «پناه» هس�
 همه امتیازها ۰ تا ۱۰۰. decision: pass فقط اگر مقاله قابل انتشار و ایمن است؛ review اگر نیاز به نظر انسانی دارد؛ reject اگر خطای جدی علمی/ایمنی/اخلاقی یا اسپم دارد.
 تمام توضیحات به فارسی روان و محترمانه خطاب به نویسنده باشد. ${GUARD}`;
 
-async function gemini(system: string, user: string, schema: object) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+async function gemini(system: string, user: string, schema: object, model = MODEL, timeout = 90000) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
     body: JSON.stringify({
@@ -75,12 +75,26 @@ async function gemini(system: string, user: string, schema: object) {
       contents: [{ role: 'user', parts: [{ text: user }] }],
       generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: schema },
     }),
-    signal: AbortSignal.timeout(90000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (!res.ok) throw Error('gemini_' + res.status);
   const data = await res.json();
   const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
   return JSON.parse(text);
+}
+
+async function suggestSeo(system: string, user: string) {
+  const fallback = MODEL === 'gemini-3.1-flash-lite' ? 'gemini-flash-latest' : 'gemini-3.1-flash-lite';
+  try {
+    return await gemini(system, user, seoSchema, MODEL, 25000);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : '';
+    if (!(err instanceof TypeError || err instanceof SyntaxError ||
+        (err instanceof Error && ['AbortError', 'TimeoutError'].includes(err.name)) ||
+        /^gemini_(404|408|429|5\d\d)$/.test(reason))) throw err;
+    console.warn('SEO fallback', /^gemini_\d+$/.test(reason) ? reason : 'transport_or_json');
+    return await gemini(system, user, seoSchema, fallback, 30000);
+  }
 }
 
 const clamp = (n: unknown) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
@@ -120,7 +134,7 @@ Deno.serve(async (req) => {
     if (body.mode === 'assist') {
       const { data: input, error } = await db.rpc('article_ai_assist_input', { p_id: id, p_uid: uid });
       if (error) return json(req, { error: error.message }, error.message.includes('quota') ? 429 : 403);
-      const r = await gemini(`تو متخصص سئوی محتوای سلامت روان فارسی هستی. برای مقاله زیر ۳ عنوان جذاب و دقیق (حداکثر ۶۰ نویسه، بدون اغراق و کلیک‌بیت)، توضیح متا (۱۲۰ تا ۱۵۵ نویسه)، کلمه کلیدی اصلی، خلاصه ۲ جمله‌ای، حداکثر ۶ برچسب و نکات بهبود سئو و خوانایی پیشنهاد بده. ${GUARD}`, wrap(input), seoSchema);
+      const r = await suggestSeo(`تو متخصص سئوی محتوای سلامت روان فارسی هستی. برای مقاله زیر ۳ عنوان جذاب و دقیق (حداکثر ۶۰ نویسه، بدون اغراق و کلیک‌بیت)، توضیح متا (۱۲۰ تا ۱۵۵ نویسه)، کلمه کلیدی اصلی، خلاصه ۲ جمله‌ای، حداکثر ۶ برچسب و نکات بهبود سئو و خوانایی پیشنهاد بده. ${GUARD}`, wrap(input));
       return json(req, { ...r, remaining: input.remaining });
     }
     if (body.mode === 'comment') {
