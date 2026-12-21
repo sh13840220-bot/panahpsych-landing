@@ -5,7 +5,7 @@ const env = (k: string) => Deno.env.get(k)?.trim() || '';
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
 const KEY = env('GEMINI_API_KEY');
 const MODEL = env('GEMINI_MODEL') || 'gemini-flash-latest';
-const ALLOWED_ORIGINS = new Set(['https://panahpsych.ir', 'https://app.panahpsych.ir']);
+const ALLOWED_ORIGINS = new Set(['https://panahpsych.ir', 'https://app.panahpsych.ir', 'https://admin.panahpsych.ir']);
 function corsHeaders(req: Request) {
   const origin = req.headers.get('Origin') || '';
   return {
@@ -83,17 +83,26 @@ async function gemini(system: string, user: string, schema: object, model = MODE
   return JSON.parse(text);
 }
 
-async function suggestSeo(system: string, user: string) {
+async function withFallback(system: string, user: string, schema: object) {
+  const article = schema === articleSchema;
+  async function run(model: string, timeout: number) {
+    const result = await gemini(system, user, schema, model, timeout);
+    if (article && (!Array.isArray(result?.flags) || !Number.isInteger(result.overall_score) ||
+        !['pass', 'review', 'reject'].includes(result.decision) || !result.summary_fa ||
+        !result.scores || !Array.isArray(result.suggestions_fa) ||
+        typeof result.crisis_resources_needed !== 'boolean')) throw new SyntaxError('invalid_review');
+    return { result, model };
+  }
   const fallback = MODEL === 'gemini-3.1-flash-lite' ? 'gemini-flash-latest' : 'gemini-3.1-flash-lite';
   try {
-    return await gemini(system, user, seoSchema, MODEL, 25000);
+    return await run(MODEL, article ? 40000 : 25000);
   } catch (err) {
     const reason = err instanceof Error ? err.message : '';
     if (!(err instanceof TypeError || err instanceof SyntaxError ||
         (err instanceof Error && ['AbortError', 'TimeoutError'].includes(err.name)) ||
         /^gemini_(404|408|429|5\d\d)$/.test(reason))) throw err;
-    console.warn('SEO fallback', /^gemini_\d+$/.test(reason) ? reason : 'transport_or_json');
-    return await gemini(system, user, seoSchema, fallback, 30000);
+    console.warn(article ? 'article fallback' : 'SEO fallback', /^gemini_\d+$/.test(reason) ? reason : 'transport_or_json');
+    return await run(fallback, article ? 45000 : 30000);
   }
 }
 
@@ -120,13 +129,13 @@ Deno.serve(async (req) => {
       const { data: input, error } = await db.rpc('article_ai_input', { p_id: id, p_uid: uid });
       if (error) return json(req, { error: error.message }, 403);
       if (input.status !== 'submitted') return json(req, { outcome: 'skipped', status: input.status });
-      const r = await gemini(ARTICLE_PROMPT, wrap(input), articleSchema);
+      const { result: r, model } = await withFallback(ARTICLE_PROMPT, wrap(input), articleSchema);
       const flags = Array.isArray(r.flags) ? r.flags.slice(0, 30) : [];
       let decision: string = ['pass', 'review', 'reject'].includes(r.decision) ? r.decision : 'review';
       // Server-side guardrails: never trust the model's own decision alone.
       if (flags.some((f: { category: string; severity: string }) => f.severity === 'high' && HARD.has(f.category))) decision = 'reject';
       else if (decision === 'pass' && flags.some((f: { severity: string }) => f.severity !== 'low')) decision = 'review';
-      const review = { ...r, flags, overall_score: clamp(r.overall_score), model: MODEL, reviewed_at: new Date().toISOString() };
+      const review = { ...r, flags, overall_score: clamp(r.overall_score), model, reviewed_at: new Date().toISOString() };
       const { data, error: e2 } = await db.rpc('article_ai_store', { p_id: id, p_review: review, p_score: review.overall_score, p_decision: decision });
       if (e2) throw e2;
       return json(req, data);
@@ -134,7 +143,7 @@ Deno.serve(async (req) => {
     if (body.mode === 'assist') {
       const { data: input, error } = await db.rpc('article_ai_assist_input', { p_id: id, p_uid: uid });
       if (error) return json(req, { error: error.message }, error.message.includes('quota') ? 429 : 403);
-      const r = await suggestSeo(`تو متخصص سئوی محتوای سلامت روان فارسی هستی. برای مقاله زیر ۳ عنوان جذاب و دقیق (حداکثر ۶۰ نویسه، بدون اغراق و کلیک‌بیت)، توضیح متا (۱۲۰ تا ۱۵۵ نویسه)، کلمه کلیدی اصلی، خلاصه ۲ جمله‌ای، حداکثر ۶ برچسب و نکات بهبود سئو و خوانایی پیشنهاد بده. ${GUARD}`, wrap(input));
+      const { result: r } = await withFallback(`تو متخصص سئوی محتوای سلامت روان فارسی هستی. برای مقاله زیر ۳ عنوان جذاب و دقیق (حداکثر ۶۰ نویسه، بدون اغراق و کلیک‌بیت)، توضیح متا (۱۲۰ تا ۱۵۵ نویسه)، کلمه کلیدی اصلی، خلاصه ۲ جمله‌ای، حداکثر ۶ برچسب و نکات بهبود سئو و خوانایی پیشنهاد بده. ${GUARD}`, wrap(input), seoSchema);
       return json(req, { ...r, remaining: input.remaining });
     }
     if (body.mode === 'comment') {
