@@ -19,8 +19,7 @@
       "/articles",
       "/articles/*",
       "/articles-soon",
-      "/sitemap.xml",
-      "/articles/feed.xml"
+      "/sitemap.xml"
     ]
   }
 }
