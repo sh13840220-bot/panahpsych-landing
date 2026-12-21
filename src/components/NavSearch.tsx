@@ -248,7 +248,7 @@ export const SEARCH_INDEX: SearchItem[] = [
     description:
       "آشنایی با خطاهای شناختی و راهکارهای تغییر افکار ناکارآمد",
     category: "مقالات",
-    path: "/articles-soon",
+    path: "/articles/category/therapy",
     tags: [
       "شناختی رفتاری",
       "cbt",
@@ -264,7 +264,7 @@ export const SEARCH_INDEX: SearchItem[] = [
     description:
       "راهکارهای عملی برای مواجهه با استرس روزمره و تنش روانی",
     category: "مقالات",
-    path: "/articles-soon",
+    path: "/articles/category/anxiety",
     tags: [
       "استرس",
       "آرام‌سازی",
@@ -280,7 +280,7 @@ export const SEARCH_INDEX: SearchItem[] = [
     description:
       "تمرینات حضور در لحظه برای کاهش نوسانات خلقی و اضطراب",
     category: "مقالات",
-    path: "/articles-soon",
+    path: "/articles/category/self-growth",
     tags: [
       "مایندفولنس",
       "ذهن آگاهی",
@@ -296,7 +296,7 @@ export const SEARCH_INDEX: SearchItem[] = [
     description:
       "اصول خودباوری، پذیرش فردی و غلبه بر منتقد درونی",
     category: "مقالات",
-    path: "/articles-soon",
+    path: "/articles/category/self-growth",
     tags: [
       "عزت نفس",
       "اعتماد به نفس",
@@ -370,12 +370,27 @@ export const SEARCH_INDEX: SearchItem[] = [
     description:
       "مطالعه جدیدترین مقالات روانشناسی، سلامت روان و خودشناسی",
     category: "صفحات",
-    path: "/articles-soon",
+    path: "/articles",
     tags: [
       "مقاله",
       "بلاگ",
       "آموزش",
       "مطالب",
+    ],
+  },
+
+  {
+    id: "article-write",
+    title: "نوشتن و انتشار رایگان مقاله",
+    description:
+      "ارسال مقاله روانشناسی و سلامت روان با بررسی هوشمند و دستیار سئو",
+    category: "مقالات",
+    path: "/articles/write",
+    tags: [
+      "نوشتن مقاله",
+      "انتشار مقاله",
+      "ارسال مقاله",
+      "نویسندگی",
     ],
   },
 

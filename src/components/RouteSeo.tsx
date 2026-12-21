@@ -186,11 +186,18 @@ const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
     canonicalPath: '/collaboration',
     breadcrumbName: 'همکاری با پناه',
   },
+  '/articles': {
+    title: 'مقالات روانشناسی و سلامت روان | پناه',
+    description:
+      'مقالات علمی و معتبر روانشناسی، سلامت روان، روابط، خانواده و خودشناسی؛ نوشته متخصصان و نویسندگان پناه و بررسی‌شده توسط تحریریه علمی.',
+    canonicalPath: '/articles',
+    breadcrumbName: 'مقالات روانشناسی',
+  },
   '/articles-soon': {
     title: 'مقالات و دانستنی‌های روانشناسی | پناه',
     description:
       'مقالات تخصصی روانشناسی، سلامت روان، روابط و خودشناسی در کلینیک روانشناسی پناه.',
-    canonicalPath: '/articles-soon',
+    canonicalPath: '/articles',
     breadcrumbName: 'مقالات روانشناسی',
   },
   '/auth-soon': {
@@ -292,6 +299,8 @@ export function RouteSeo() {
 
   useEffect(() => {
     const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
+    // Article detail/author/category/editor pages set their own SEO via applySeo().
+    if (normalizedPath.startsWith('/articles/')) return;
     const isPrivatePsychologistRoute = normalizedPath.startsWith('/ravanshenas/');
     const config: RouteSeoConfig = isPrivatePsychologistRoute
       ? {
@@ -301,7 +310,13 @@ export function RouteSeo() {
           noindex: true,
         }
       : ROUTE_SEO_MAP[normalizedPath] ?? DEFAULT_SEO;
+    applySeo(config);
+  }, [pathname]);
 
+  return null;
+}
+
+export function applySeo(config: RouteSeoConfig, image = DEFAULT_IMAGE, extraJsonLd?: object) {
     const canonicalUrl = `${SITE_URL}${config.canonicalPath === '/' ? '/' : config.canonicalPath}`;
 
     document.title = config.title;
@@ -318,14 +333,20 @@ export function RouteSeo() {
     upsertMeta('property', 'og:title', config.title);
     upsertMeta('property', 'og:description', config.description);
     upsertMeta('property', 'og:url', canonicalUrl);
-    upsertMeta('property', 'og:image', DEFAULT_IMAGE);
+    upsertMeta('property', 'og:image', image);
 
     upsertMeta('name', 'twitter:title', config.title);
     upsertMeta('name', 'twitter:description', config.description);
-    upsertMeta('name', 'twitter:image', DEFAULT_IMAGE);
+    upsertMeta('name', 'twitter:image', image);
 
     upsertBreadcrumbJsonLd(config);
-  }, [pathname]);
-
-  return null;
+    const extra = document.getElementById('pnh-page-ld');
+    if (!extraJsonLd || config.noindex) extra?.remove();
+    else {
+      const s = extra ?? Object.assign(document.createElement('script'), { id: 'pnh-page-ld', type: 'application/ld+json' });
+      s.textContent = JSON.stringify(extraJsonLd);
+      document.head.appendChild(s);
+    }
 }
+
+export type { RouteSeoConfig };

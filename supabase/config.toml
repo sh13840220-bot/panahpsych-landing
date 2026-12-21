@@ -1,2 +1,6 @@
 [functions.zibal]
 verify_jwt = false
+
+[functions.article-review]
+verify_jwt = false
+

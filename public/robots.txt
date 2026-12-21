@@ -5,5 +5,7 @@ Disallow: /assessment-results
 Disallow: /darmangar
 Disallow: /ravanshenas/
 Disallow: /auth-soon
+Disallow: /articles/write
+Disallow: /articles/mine
 
 Sitemap: https://panahpsych.ir/sitemap.xml

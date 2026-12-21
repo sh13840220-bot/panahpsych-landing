@@ -49,8 +49,17 @@ const Scl90QuizPage = lazy(() =>
 const NeoQuizPage = lazy(() =>
   import('./pages/NeoQuizPage').then((m) => ({ default: m.NeoQuizPage })),
 );
-const ArticlesSoonPage = lazy(() =>
-  import('./pages/ArticlesSoonPage').then((m) => ({ default: m.ArticlesSoonPage })),
+const ArticlesPage = lazy(() =>
+  import('./pages/ArticlesPage').then((m) => ({ default: m.ArticlesPage })),
+);
+const ArticlePage = lazy(() =>
+  import('./pages/ArticlePage').then((m) => ({ default: m.ArticlePage })),
+);
+const ArticleEditorPage = lazy(() =>
+  import('./pages/ArticleEditorPage').then((m) => ({ default: m.ArticleEditorPage })),
+);
+const MyArticlesPage = lazy(() =>
+  import('./pages/MyArticlesPage').then((m) => ({ default: m.MyArticlesPage })),
 );
 const AuthSoonPage = lazy(() =>
   import('./pages/AuthSoonPage').then((m) => ({ default: m.AuthSoonPage })),
@@ -83,10 +92,13 @@ function RouteFallback() {
 }
 
 export default function App() {
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
   const paymentReturn = params.has('zibal') || params.has('digipay');
   const forgot = params.get('mode') === 'forgot';
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
   useEffect(() => {
     try {
       localStorage.removeItem('panah-selected-font');
@@ -125,7 +137,14 @@ export default function App() {
         <Route path="/assessments/scl90" element={<Scl90QuizPage />} />
         <Route path="/assessments/scl-90-r" element={<Scl90QuizPage />} />
         <Route path="/assessments/dass-21" element={<Dass21QuizPage />} />
-        <Route path="/articles-soon" element={<ArticlesSoonPage />} />
+        <Route path="/articles" element={<ArticlesPage />} />
+        <Route path="/articles/write" element={<ArticleEditorPage />} />
+        <Route path="/articles/write/:id" element={<ArticleEditorPage />} />
+        <Route path="/articles/mine" element={<MyArticlesPage />} />
+        <Route path="/articles/category/:category" element={<ArticlesPage />} />
+        <Route path="/articles/author/:author" element={<ArticlesPage />} />
+        <Route path="/articles/:slug" element={<ArticlePage />} />
+        <Route path="/articles-soon" element={<Navigate to="/articles" replace />} />
         <Route path="/auth-soon" element={<AuthSoonPage />} />
         <Route path="/darmangar" element={<PsychologistLogin />} />
         <Route path="/dashboard" element={<DashboardPage />} />

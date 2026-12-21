@@ -123,6 +123,7 @@ export function AuthProvider({
     }
 
     initializedRef.current = true;
+    setLoading(true);
     let mounted = true;
 
     (async () => {
@@ -135,9 +136,13 @@ export function AuthProvider({
           return;
         }
 
-        const {
-          data: { session: initialSession },
-        } = await supabase.auth.getSession();
+        const sessionResult = await Promise.race([
+          supabase.auth.getSession(),
+          new Promise<{ data: { session: null } }>((resolve) =>
+            window.setTimeout(() => resolve({ data: { session: null } }), 4000),
+          ),
+        ]);
+        const initialSession = sessionResult.data.session;
 
         if (!mounted) return;
 

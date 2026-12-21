@@ -34,7 +34,8 @@ export function SiteDisplay({children}:{children:ReactNode}){
     return ()=>{mounted=false;window.removeEventListener('focus',load)};
   },[]);
   const [page,test]=pathname.toLowerCase().split('/').filter(Boolean);
-  const unavailable=(['collaboration','articles-soon','assessments'].includes(page)&&settings[page]==='off')||
+  const pageKey=page==='articles'?'articles-soon':page;
+  const unavailable=(['collaboration','articles-soon','assessments'].includes(pageKey)&&settings[pageKey]==='off')||
     (page==='assessments'&&test&&settings[aliases[test]||test]==='off');
   return <Display.Provider value={settings}>
     {settings.banner&&<aside style={{marginTop:'106px',padding:'14px 5%',textAlign:'center',background:'#284337',color:'white',overflowWrap:'anywhere'}}>{settings.banner}</aside>}

@@ -1,5 +1,5 @@
 {
-  "exclude": ["supabase/functions", "node_modules", "dist"],
+  "exclude": ["supabase/functions", "node_modules", "dist", "worker", "worker-configuration.d.ts"],
   "compilerOptions": {
     "target": "ES2022",
     "experimentalDecorators": true,

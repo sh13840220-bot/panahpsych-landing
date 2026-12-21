@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import {
+  BookOpen,
   CalendarDays,
   ClipboardCheck,
   Clock3,
   LogOut,
   MapPin,
+  PenLine,
   Phone,
   RefreshCw,
   Video,
@@ -317,6 +319,28 @@ export function DashboardPageView({
               </div>
             </div>
           )}
+        </Card>
+
+        {/* Articles Authoring Section */}
+        <Card variant="surface" padding="lg" className="space-y-4 text-start">
+          <div className="flex items-center gap-2.5">
+            <BookOpen className="w-5 h-5 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+            <h2 className="text-xl font-bold text-[var(--pnh-text)]">مقالات و نویسندگی</h2>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)]">
+            <p className="text-sm text-[var(--pnh-text)]">
+              مقالات علمی خود را رایگان منتشر کنید و وضعیت بررسی هوشمند آن‌ها را ببینید.
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <Button as={Link} to="/articles/write" variant="primary" size="sm">
+                <PenLine className="w-4 h-4" aria-hidden="true" />
+                <span>نوشتن مقاله جدید</span>
+              </Button>
+              <Button as={Link} to="/articles/mine" variant="secondary" size="sm">
+                مقالات من
+              </Button>
+            </div>
+          </div>
         </Card>
 
         <SupportTicketsSection />
