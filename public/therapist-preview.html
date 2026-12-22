@@ -1,0 +1,58 @@
+<!doctype html><html dir="rtl" lang="fa"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>پناه | همراهی درمانگران</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163b3b;background:#f4f7f4;font:15px/1.95 Tahoma,Arial,sans-serif}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:15px 6%;background:white;border-bottom:1px solid #dfe9e5}strong{font-size:27px;color:#0b655b}small,p{color:#536f6d}main{max-width:976px;margin:5vh auto;padding:16px;display:grid;grid-template-columns:255px 1fr;gap:20px}aside,article{border-radius:26px;padding:32px}aside{background:#104c49;color:white;position:relative;overflow:hidden}aside small{color:#b6dfcf}article{background:white;border:1px solid #dfe9e5;box-shadow:0 12px 40px #173a3010;min-width:0}h1{font-size:24px;margin:6px 0}p{margin:4px 0 20px}button,input,select{font:inherit;border:1px solid #ccded9;background:white;color:inherit;padding:10px 14px;border-radius:13px}button{cursor:pointer;font-weight:bold}button:hover{border-color:#008571}button:disabled{opacity:.5;cursor:default}.primary{background:#09695e;color:white;border:0;padding:12px 24px}.step{padding:10px 5px;color:#b8d5cf}.step b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid #ffffff50;margin-left:10px}.current{color:white;font-weight:bold}.current b,.done b{background:#c9efda;color:#104c49}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}label{display:block;font-size:14px}input,select{width:100%;margin-top:5px;font-size:16px;min-width:0}input:focus{outline:2px solid #62af9e}input[type=checkbox]{width:auto;accent-color:#09695e}.note,blockquote{background:#eaf6ef;padding:14px;border-radius:14px;margin:16px 0}.notice{text-align:center;background:#fff2da;color:#785321;font-size:13px;padding:7px}.tag{color:#09695e;background:#e6f4ed;border-radius:50px;padding:4px 12px;font-size:13px}.line{padding:11px 0;border-bottom:1px solid #edf2ef;overflow-wrap:anywhere}footer{margin-top:25px;border-top:1px solid #e6eeea;padding-top:20px}video{width:100%;max-height:300px;border-radius:20px;background:#193b3c}progress{width:100%;accent-color:#a6e2c6;height:7px}svg{display:block;margin:30px auto -40px;width:100%}#error{color:#a34824}button{touch-action:manipulation}
+@media(max-width:700px){main{margin:0;display:block;padding:12px}aside,article{padding:19px;border-radius:20px}aside{margin-bottom:12px}.step,svg,header small{display:none}.grid{grid-template-columns:1fr;gap:9px}h1{font-size:21px}header{padding:10px 16px}button{font-size:13px}.primary{padding:12px 16px}p{font-size:14px}aside h3{margin:0}}
+</style>
+<header><div><strong>پناه</strong>　<small>همکاری با درمانگران</small></div><div><button id="mode">پنل مدیریت</button> <button id="reset">از ابتدا</button></div></header>
+<div class="notice">نسخه آزمایشی · فقط اطلاعات ساختگی وارد کن. هیچ فایلی ارسال و هیچ مبلغی پرداخت نمی‌شود.</div>
+<main><aside id="rail"></aside><article id="card"></article></main>
+<script>
+const $=id=>document.getElementById(id),fa=n=>n.toLocaleString('fa-IR'),steps=['شروع همکاری','تأیید موبایل','اطلاعات هویتی','سوابق و مدارک','بررسی درخواست','اطلاعات تسویه','قرارداد و ویدیو','پرداخت جیبیت','نتیجه درخواست']
+let i=0,admin=false,values={},clip='',stream,rec,timer,reason='',pending=false,run=0
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const sample=['۰۹۱۲•••۱۲۳۴','۱۲۳۴۵','آوا نمونه','۰۰••••••۴۲','۱۳۷۰/۰۱/۰۱','نمونه ۴۵','تهران','روان‌شناسی بالینی','کارشناسی ارشد','دانشگاه نمونه','۵ سال','اضطراب و روابط','آنلاین','۸۰۰٬۰۰۰','example@example.com','IR•••• ۴۳۲۱','۱۲۳۴۵•••••']
+function fields(names,start){return '<div class="grid">'+names.split('|').map((n,j)=>'<label>'+n+'<input autocomplete="off" required data-key="'+(start+j)+'" value="'+esc(values[start+j]??sample[start+j])+'"></label>').join('')+'</div>'}
+function line(a,b){return '<div class="row line"><span>'+a+'</span><b>'+esc(b)+'</b></div>'}
+function consent(t){return '<label><input required type="checkbox"> '+t+'</label>'}
+function stop(){clearInterval(timer);if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop())}
+function clearClip(){if(clip)URL.revokeObjectURL(clip);clip=''}
+function draw(){
+run++;stop()
+$('mode').textContent=admin?'نمای درمانگر':'پنل مدیریت'
+$('rail').innerHTML='<div class="row"><small>'+(admin?'مدیریت پناه':'پرونده همکاری')+'</small><small>'+fa(i+1)+' از ۹</small></div><progress max="9" value="'+(i+1)+'"></progress><h3>'+steps[i]+'</h3>'+steps.map((s,k)=>'<div class="step '+(k===i?'current':k<i?'done':'')+'"><b>'+(k<i?'✓':fa(k+1))+'</b>'+s+'</div>').join('')+'<svg viewBox="0 0 200 126" fill="none"><circle cx="65" cy="52" r="32" fill="#ecc48e"/><path d="M0 85Q80 125 200 24V126H0" fill="#458579"/><path d="M0 54Q95 45 200 120V130H0" fill="#75ac98"/><path d="M120 88Q91 76 120 4Q150 76 120 88M161 92Q137 73 161 32Q180 80 161 92" fill="#b5dac0"/></svg>'
+let body='',next=['شروع درخواست','تأیید کد نمونه','ادامه','ارسال برای بررسی','بررسی در پنل مدیریت','مشاهده قرارداد','ادامه به پرداخت','شبیه‌سازی پرداخت','بررسی نهایی'][i]
+if(admin){
+body='<h1>پرونده درمانگر</h1>'+line('وضعیت',steps[i])+(i>=4?line('متقاضی',values[2])+line('شماره نظام',values[5])+line('تخصص',values[11])+line('وضعیت بررسی','آزمایشی')+(i===8?line('پرداخت','شبیه‌سازی شده')+line('بایومتریک','استعلام نشده')+(clip?'<video controls playsinline src="'+clip+'"></video>':'ویدیوی نمونه انتخاب شده'):''):'<p>هنوز درخواستی ارسال نشده.</p>')
+if(i===4||i===8)body+='<label>درخواست اصلاح<input id="fix" placeholder="مثلاً تصویر پروانه خوانا نیست"></label><button type="button" id="return">بازگشت برای اصلاح</button>'
+next=i===4?'تأیید اولیه نمونه':i===8&&pending?'تأیید نهایی نمونه':'بازگشت به فرم'
+}else switch(i){
+case 0:body='<span class="tag">ویژه روان‌شناسان و مشاوران</span><h1>همکاری با پناه رو از اینجا شروع کن</h1><p>اول مشخصات و سوابقت رو می‌گیریم. بعد از بررسی رزومه، نوبت قرارداد و احراز هویته.</p>'+line('۱　مدارک مورد نیاز','رزومه و پروانه فعالیت')+line('۲　پس از تأیید اولیه','شبای شخصی و امضا')+line('۳　برای ضبط ویدیو','دوربین و میکروفون')+'<div class="note">ثبت درخواست در پناه رایگانه. هزینه احراز هویت رو در مرحله آخر مستقیم به جیبیت می‌پردازی.</div>';break
+case 1:body=fields('موبایل به نام خودت|کد تأیید نمونه',0)+'<p>در نسخه آزمایشی پیامک ارسال نمی‌شه.</p>';break
+case 2:body=fields('نام و نام خانوادگی|کد ملی|تاریخ تولد شمسی|شماره نظام روان‌شناسی|شهر فعالیت|رشته',2)+'<div class="note">در نسخه اصلی، مالکیت موبایل، هویت و شماره نظام بررسی می‌شن.</div>'+consent('با استعلام اطلاعات واردشده برای بررسی درخواست موافقم.');break
+case 3:body=(reason?'<div class="note">'+esc(reason)+'</div>':'')+fields('مدرک تحصیلی|دانشگاه|سابقه کار|زمینه تخصص|نوع جلسه|تعرفه جلسه (تومان)|ایمیل',8)+['رزومه','پروانه فعالیت'].map(n=>'<label>'+n+' · فایل نمونه آماده است<input type="file" accept="image/*,.pdf"></label>').join('');break
+case 4:body='<h1>درخواستت منتظر بررسیه</h1><p>برای ادامه تست، وارد نمای مدیر شو و پرونده رو تأیید کن یا برای اصلاح برگردون.</p>'+line('نام',values[2])+line('رشته',values[7])+line('کد پیگیری نمونه','پ‌ ۱۰۴۲');break
+case 5:body='<span class="tag">تأیید اولیه آزمایشی</span><p>برای تسویه، شماره شبای حسابی رو وارد کن که به نام خودته.</p>'+fields('شماره شبا|کد پستی',15);break
+case 6:body='<details open><summary>خلاصه نمونه قرارداد · ۱۰۴۲</summary>'+line('درمانگر',values[2])+line('شیوه برگزاری',values[12])+line('تعرفه جلسه',values[13])+'<small>این صفحه فقط برای تست تجربه امضاست و قراردادی منعقد نمی‌کند.</small></details>'+consent('خلاصه نمونه رو دیدم و با ضبط آزمایشی روی همین دستگاه موافقم.')+'<p>کاغذ نمونه امضاشده رو کنار صورتت بگیر، صورتت رو نپوشون و این جمله رو بخون.</p><blockquote>«من در حال امضای قرارداد با پلتفرم پناه هستم»</blockquote><video id="film" playsinline '+(clip?'controls src="'+clip+'"':'muted')+'></video><div class="row"><button id="record" type="button">ضبط ۱۵ ثانیه‌ای</button><small id="clock">فقط روی همین دستگاه</small></div><label><input type="checkbox" id="skip"> بدون ضبط، مسیر نمونه را ادامه می‌دهم</label>';break
+case 7:body='<h1>پرداخت هزینه احراز هویت</h1>'+line('دریافت‌کننده','جیبیت')+line('مبلغ','طبق تعرفه درگاه')+'<p>در این پیش‌نمایش، پرداخت و پاسخ درگاه شبیه‌سازی می‌شن.</p>';break
+case 8:body=pending?'<h1>منتظر تأیید نهایی</h1><p>از پنل مدیریت می‌تونی ویدیوی ضبط‌شده رو ببینی و تست رو کامل کنی.</p>':'<h1>تست همکاری کامل شد ✓</h1><p>هیچ حساب واقعی ساخته نشده. با شروع مجدد، ویدیو و اطلاعات این پیش‌نمایش پاک می‌شن.</p>';if(!pending)next='شروع دوباره'
+}
+$('card').innerHTML='<form id="form">'+(!admin&&![0,4,7,8].includes(i)?'<h1>'+steps[i]+'</h1>':'')+body+'<div id="error" role="alert"></div><footer>'+(i&&![4,5,8].includes(i)&&!admin?'<button type="button" id="back">قبلی</button>':'<small>پناه · آزمایشی</small>')+'<button class="primary">'+next+'</button></footer></form>'
+if($('back'))$('back').onclick=()=>{i--;draw()}
+if($('return'))$('return').onclick=()=>{reason=$('fix').value.trim()||'مدارک رو دوباره بررسی کن.';i=3;admin=false;clearClip();draw()}
+if($('record'))$('record').onclick=record
+$('form').oninput=e=>{if(e.target.dataset.key)values[e.target.dataset.key]=e.target.value}
+$('form').onsubmit=e=>{e.preventDefault();document.querySelectorAll('[data-key]').forEach(x=>values[x.dataset.key]=x.value)
+if(admin){if(i===4)i++;else if(i===8)pending=false;admin=false}
+else if(i===8&&!pending)return $('reset').click()
+else if(i===4||i===8)admin=true
+else{if(i===6&&!clip&&!$('skip').checked){$('error').textContent='ویدیو ضبط کن یا ادامه بدون ضبط رو انتخاب کن.';return}
+if(i===6&&$('skip').checked)clearClip();if(i===7)pending=true;i++}draw()}
+scrollTo(0,0)}
+async function record(){if(!$('form').querySelector('input').checked){$('error').textContent='اول رضایت ضبط رو تأیید کن.';return}
+if(rec?.state==='recording')return stop()
+let id=run,parts=[];try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640},audio:true});if(id!==run){st.getTracks().forEach(t=>t.stop());return}
+stream=st;let v=$('film');v.srcObject=st;v.muted=true;await v.play();rec=new MediaRecorder(st);let r=rec;clearClip();r.ondataavailable=e=>parts.push(e.data);r.onstop=()=>{st.getTracks().forEach(t=>t.stop());if(run!==id)return;clearInterval(timer);clip=URL.createObjectURL(new Blob(parts,{type:r.mimeType}));v.srcObject=null;v.muted=false;v.src=clip;v.controls=true;$('record').textContent='ضبط مجدد';$('clock').textContent='آماده بازبینی';$('skip').checked=false;document.querySelector('.primary').disabled=false};r.start();$('error').textContent='';document.querySelector('.primary').disabled=true;$('record').textContent='توقف';let n=15;timer=setInterval(()=>{$('clock').textContent=fa(--n)+' ثانیه';if(!n)stop()},1000)
+}catch{stop();if(id===run)$('error').textContent='دوربین در دسترس نیست. از گزینه ادامه بدون ضبط استفاده کن.'}}
+$('reset').onclick=()=>{clearClip();values={};i=0;reason='';pending=admin=false;draw()}
+$('mode').onclick=()=>{admin=!admin;draw()};draw()
+</script></html>
