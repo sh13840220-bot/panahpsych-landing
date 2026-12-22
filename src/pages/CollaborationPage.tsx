@@ -423,12 +423,15 @@ function TherapistIntake(){
  let data
  if(first){
  if(ticket){go('work');window.scrollTo(0,0);return}
+ show({})
  data=await call({action:'check',identity})
  if(data.limit){say('سقف بررسی امروز تکمیل شده است. فردا دوباره تلاش کنید.');return}
  if(data.invalid){say('نام فارسی و اطلاعات هویتی را بررسی کنید.');return}
- if(data.ticket&&data.result){
+ if(data.result){
  show(data.result)
- if(Object.values(data.result).includes('عدم تطابق'))say('اطلاعات نامطابق را اصلاح و دوباره بررسی کنید.')
+ if(!data.ticket||!['استعلام نظام','استعلام هویت','استعلام موبایل','استعلام شبا'].every(k=>data.result[k]==='مطابق')){
+ tag('');say(Object.values(data.result).some(v=>v==='عدم تطابق'||v==='عضویت یافت نشد')?'اطلاعات مشخص‌شده را اصلاح کنید. درخواستی ارسال نشده است.':'هنوز همه استعلام‌ها تأیید نشده‌اند. کمی بعد دوباره تلاش کنید. درخواستی ارسال نشده است.')
+ }
  else tag(data.ticket)
  return
  }
@@ -474,7 +477,7 @@ function TherapistIntake(){
  }}/>
  {status&&<span className={'block mt-2 text-xs '+(status==='مطابق'?'text-emerald-600':'text-amber-700')}>{status}</span>}</label>})}</div>
  {first?<label className="block text-sm leading-7"><input type="checkbox" required defaultChecked={consent.current} onChange={e=>{consent.current=e.target.checked}}/> با بررسی اطلاعات هویتی و بانکی از طریق جیبیت و استعلام عضویت از سازمان نظام روان‌شناسی موافقم.</label>:docLabels.map(k=><label key={k} className="block border border-dashed rounded-2xl p-4 text-sm">{k}<span className="block my-1 text-xs">PDF، JPG یا PNG · حداکثر ۲ مگابایت</span><input type="file" accept="image/jpeg,image/png,application/pdf" className="w-full" onChange={e=>{const f=e.target.files?.[0];if(f)attach({...files,[k]:f})}}/>{files[k]&&<span className="block break-all">{files[k].name}</span>}</label>)}
- {first&&ticket&&<p role="status" className="rounded-xl p-3 bg-blue-50 text-blue-950 text-sm">نتیجه کنار اطلاعات شماست. موارد تأییدنشده را مدیر همراه مدارک بررسی می‌کند.</p>}
+ {first&&ticket&&<p role="status" className="rounded-xl p-3 bg-blue-50 text-blue-950 text-sm">هر چهار استعلام تأیید شد. حالا می‌توانید مدارک را بارگذاری کنید.</p>}
  <div className="flex flex-wrap gap-3 items-center">{!first&&<button type="button" onClick={()=>go('identity')}>مرحله قبل</button>}<button type="submit" className={action}>{busy?'در حال پردازش…':first?ticket?'ادامه به مدارک ←':'بررسی اطلاعات':'ثبت درخواست همکاری'}</button></div>
  {msg&&<p role="alert" className="text-sm text-red-600">{msg}</p>}
  </fieldset></form>}
