@@ -1,3 +1,4 @@
+import {readDraft,saveDraft,saveFiles,loadFiles,clearDraft} from '../draft'
 import React from 'react';
 import {
   BookOpen,
@@ -394,6 +395,51 @@ function TherapistIntake(){
  const [s,S]=React.useState(-1),[f,F]=React.useState<Record<string,string>>({}),[files,A]=React.useState<Record<string,File>>({})
  const [busy,B]=React.useState(false),[err,E]=React.useState(''),[ticket,T]=React.useState(''),[open,O]=React.useState(false),[status,H]=React.useState(''),[summary,R]=React.useState('')
  const uid=React.useRef('')
+ const draftKey=React.useRef('')
+ const [hint,hintSet]=React.useState('')
+ const [ready,readySet]=React.useState(false)
+ const keyFor=(id:string)=>'intake-v1.'+(id||'guest')
+ const warn=()=>hintSet('ذخیره موقت کامل نشد. این صفحه را باز نگه دارید.')
+ React.useEffect(()=>{
+  let active=true
+  const role=new URLSearchParams(location.search).get('role')
+  async function restore(){
+   const {data:{session}}=await intakeClient.auth.getSession()
+   if(!active)return
+   uid.current=session?.user.id||''
+   const key=keyFor(uid.current)
+   draftKey.current=key
+   const d=readDraft(key)
+   if(d&&d.s>=1&&d.s<=4&&Object.hasOwn(roles,d.f.role)&&(!role||role===d.f.role)){
+    let docs:Record<string,File>={}
+    try{docs=await loadFiles(key)}catch{}
+    if(!active)return
+    const missing=d.labels.filter((k:string)=>!docs[k])
+    const step=d.s
+    F(d.f);A(docs);T(d.ticket);R(d.summary);S(step)
+    hintSet(missing.length?'اطلاعات برگشت. فایل‌های زیر را دوباره انتخاب کنید. '+missing.join('، '):'پیش‌نویس این تب بازیابی شد.')
+   }else if(role&&Object.hasOwn(roles,role))await start(role)
+   if(active)readySet(true)
+  }
+  void restore().catch(()=>{if(active){readySet(true);warn()}})
+  const {data:{subscription}}=intakeClient.auth.onAuthStateChange((_,session)=>{
+   if(draftKey.current&&uid.current!==(session?.user.id||'')){
+    clearDraft(draftKey.current);draftKey.current='';location.reload()
+   }
+  })
+  return ()=>{active=false;subscription.unsubscribe()}
+ },[])
+ React.useLayoutEffect(()=>{
+  if(!ready||s<1||s>4||!draftKey.current)return
+  try{saveDraft(draftKey.current,{s,f,ticket,summary,labels:Object.keys(files)})}catch{warn()}
+ },[ready,s,f,ticket,summary,files])
+ React.useEffect(()=>{
+  let active=true
+  if(ready&&draftKey.current&&(Object.keys(files).length||f.role))
+   void saveFiles(draftKey.current,files,()=>active).catch(()=>{if(active)warn()})
+  return ()=>{active=false}
+ },[ready,files])
+ 
  const abroad=f.role==='abroad',md=f.role==='md'
  const action='rounded-xl bg-teal-800 text-white px-5 py-3 inline-block disabled:opacity-50'
  const box='min-w-0 max-w-full w-full p-3 border rounded-xl bg-transparent'
@@ -407,10 +453,11 @@ function TherapistIntake(){
  }
  function receipt(d:Record<string,string>){
  if(!d.receipt)return false
+ clearDraft(draftKey.current);draftKey.current="";A({});F({});T("")
  H((d.approved?'تأیید نهایی شد':d.signed?'در انتظار تأیید نهایی مدیریت':d.phase==='rejected'?'پذیرفته نشد':d.phase==='correction'?'نیاز به اصلاح مدارک، ایمیل را بررسی کنید':d.gateway==='verified'?'احراز هویت تأیید شد':d.sent?'دعوت‌نامه ارسال شد، ایمیل را بررسی کنید':'در انتظار بررسی مدارک')+' • کد پیگیری '+d.receipt.slice(0,8).toUpperCase());move(5);return true
  }
  async function start(role:string){
- F({role});A({});T('');R('');B(true)
+ clearDraft(draftKey.current);hintSet('');F({role});A({});T('');R('');B(true)
  try{
  const {data:{session}}=await intakeClient.auth.getSession()
  if(session){
@@ -422,7 +469,7 @@ function TherapistIntake(){
  }
  }catch{E('ارتباط برقرار نشد. دوباره تلاش کنید.')}finally{B(false)}
  }
- React.useEffect(()=>{const role=new URLSearchParams(location.search).get('role');if(role&&Object.hasOwn(roles,role))void start(role)},[])
+
  const bank=(k:string)=>banks.find(row=>k==='card'?f.card?.startsWith(row[1]):f.iban?.slice(4,7)===row[0])?.[2]
  function field(k:string,label:string,pattern?:string,opts?:string[]){
  return <label className="block space-y-1">{label}{opts?<select required className={box} value={f[k]||''} onChange={e=>set(k,e.target.value)}><option value="">انتخاب کنید</option>{opts.map(v=><option key={v}>{v}</option>)}</select>:<input required className={box} dir={pattern?'ltr':'auto'} maxLength={300} pattern={pattern} title={label} value={f[k]||''} onChange={e=>set(k,pattern?digits(e.target.value).replace(/\s/g,'').toUpperCase():e.target.value)}/>}
@@ -465,7 +512,7 @@ function TherapistIntake(){
  try{
  if(s===4&&(!f.fee?.trim()||!f.region?.trim()||!f.city?.trim()))return E('شهر، استان یا کشور و تعرفه را بنویسید.')
  if(s===1&&!f.birth)return E('تاریخ تولد را از تقویم انتخاب کنید.')
- for(const k of docs.filter(k=>k==='تصویر کارت ملی'?s===1:s===3)){
+ for(const k of docs.filter(k=>s===4||(k==='تصویر کارت ملی'?s===1:s===3))){
  const v=files[k]
  if(!v?.size||v.size>2097152||!['application/pdf','image/jpeg','image/png'].includes(v.type))return E(k+' الزامی است. فایل معتبر تا ۲ مگابایت انتخاب کنید.')
  }
@@ -484,10 +531,11 @@ function TherapistIntake(){
  }
  return <main dir="rtl" className="min-h-screen pt-36 pb-20 px-4"><section className="mx-auto w-full min-w-0 max-w-xl rounded-3xl border p-4 sm:p-6 space-y-5 leading-8">
  <h1 className="text-2xl font-bold">درخواست همکاری با پناه</h1>
- {s===-1?<><p>برای شروع درخواست همکاری، مسیر خود را انتخاب کنید.</p>{Object.entries(roles).map(([k,v])=><button key={k} disabled={busy} className={box+' hover:border-teal-600'} onClick={()=>start(k)}>{v}</button>)}</>:s===5?<p>{status}</p>:<>
+ {!ready?<p>در حال بررسی پیش‌نویس…</p>:s===-1?<><p>برای شروع درخواست همکاری، مسیر خود را انتخاب کنید.</p>{Object.entries(roles).map(([k,v])=><button key={k} disabled={busy} className={box+' hover:border-teal-600'} onClick={()=>start(k)}>{v}</button>)}</>:s===5?<p>{status}</p>:<>
  <p>{roles[f.role as keyof typeof roles]}</p>
  <progress className="w-full accent-teal-700" value={abroad&&s>2?s-1:s} max={abroad?3:4}/>
  <h2 className="text-xl font-bold">مرحله {abroad&&s>2?s-1:s} از {abroad?3:4} · {['','مشخصات فردی','اطلاعات تسویه','مدارک حرفه‌ای','تکمیل درخواست'][s]}</h2>
+ {s>0&&s<5&&<div className="text-sm space-y-2"><p role="status">{hint||'اطلاعات تا ۲۴ ساعت در همین تب نگه داشته می‌شود.'}</p><button type="button" disabled={busy} onClick={()=>{if(confirm('پیش‌نویس این درخواست پاک شود؟')){clearDraft(draftKey.current);F({});A({});T('');R('');hintSet('');move(-1)}}}>پاک کردن پیش‌نویس</button></div>}
  {summary&&<p role="status" className="text-teal-800">{summary}</p>}
  <form onSubmit={submit}><fieldset disabled={busy} className="space-y-4 w-full min-w-0" style={{minInlineSize:0,margin:0,padding:0,maxWidth:"100%",boxSizing:"border-box"}} key={s}>
  {s===1&&<>{field('first','نام')}{field('last','نام خانوادگی')}
@@ -498,7 +546,7 @@ function TherapistIntake(){
  <p className="text-sm">هویت، مالکیت موبایل و اطلاعات بانکی{!md&&'، عضویت و اعتبار پروانه'} استعلام می‌شود.</p></>}</>}
  {s===2&&<><p>هر دو باید به نام شما باشند. می‌توانید دو بانک مختلف انتخاب کنید.</p>{field('card','شماره کارت ۱۶ رقمی','[0-9]{16}')}{field('iban','شبا با IR و ۲۴ رقم','IR[0-9]{24}')}</>}
  {s===3&&<>{docLabels.map(upload)}{!md&&!abroad&&field('member','شماره عضویت نظام روان‌شناسی','[0-9]{1,10}')}{!md&&!abroad&&field('license','شماره پروانه اشتغال','[0-9]{1,16}')}{field('degree','مدرک',undefined,md?['تخصص روان‌پزشکی']:['کارشناسی ارشد','دکتری','پسادکتری'])}{field('subject','رشته و گرایش')}{field('university','دانشگاه آخرین مدرک')}{field('years','سابقه کار به سال','[0-9]{1,2}')}</>}
- {s===4&&<>{field('region',abroad?'کشور':'استان')}{field('city','شهر')}{group('specialty','زمینه فعالیت',['کودک','نوجوان','بزرگسال','زوج‌درمانی','خانواده','اضطراب','افسردگی','اعتیاد','روان‌پزشکی','سایر'])}{group('mode','نوع جلسه',['آنلاین','حضوری','تلفنی'])}
+ {s===4&&<>{docs.filter(k=>!files[k]).map(upload)}{field('region',abroad?'کشور':'استان')}{field('city','شهر')}{group('specialty','زمینه فعالیت',['کودک','نوجوان','بزرگسال','زوج‌درمانی','خانواده','اضطراب','افسردگی','اعتیاد','روان‌پزشکی','سایر'])}{group('mode','نوع جلسه',['آنلاین','حضوری','تلفنی'])}
  <textarea className={box} required maxLength={300} placeholder="تعرفه، واحد پول و مدت هر جلسه" value={f.fee||''} onChange={e=>set('fee',e.target.value)}/>
  <label><input type="checkbox" required/> صحت اطلاعات و ارسال مدارک برای بررسی پناه را تأیید می‌کنم. هزینه احتمالی خدمات بر عهده متقاضی است.</label></>}
  <div className="flex flex-wrap gap-3 justify-between"><button type="button" onClick={()=>{R('');move(s===1?-1:1)}}>{s===1?"تغییر مسیر":"بازگشت به مشخصات"}</button>
