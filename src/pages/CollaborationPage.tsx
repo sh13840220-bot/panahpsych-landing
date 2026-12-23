@@ -368,8 +368,6 @@ export function CollaborationPage() {
 import {supabase as intakeClient} from '../lib/supabase'
 import {useSearchParams as useIntakeParams} from 'react-router-dom'
 
-const contactFields=[['name','نام و نام خانوادگی','مطابق کارت ملی'],['mobile','شماره موبایل','09xxxxxxxxx'],['national','کد ملی','۱۰ رقم'],['birth','تاریخ تولد شمسی','1370/01/01'],['member','شماره نظام روان‌شناسی','شماره عضویت'],['iban','شماره شبا','IR + ۲۴ رقم']]
-const workFields=[['city','شهر فعالیت','شهر'],['degree','آخرین مدرک تحصیلی','مقطع تحصیلی'],['subject','رشته تحصیلی','رشته و گرایش'],['university','دانشگاه','نام دانشگاه'],['years','سابقه کار (سال)','تعداد سال'],['specialty','زمینه تخصص','زمینه‌های فعالیت'],['mode','نوع مشاوره','آنلاین، حضوری یا تلفنی'],['fee','تعرفه جلسه (تومان)','مبلغ به تومان']]
 const docLabels=['آپلود رزومه','آپلود پروانه فعالیت']
 const readDoc=(file:File)=>new Promise<string>((resolve,reject)=>{
  const reader=new FileReader()
@@ -377,109 +375,105 @@ const readDoc=(file:File)=>new Promise<string>((resolve,reject)=>{
  reader.onerror=()=>reject(Error())
  reader.readAsDataURL(file)
 })
-function validateIntake(f:Record<string,string>){
- const n=f.national||'',b=f.birth||'',iban=(f.iban||'').replace(/^IR/i,'')
- const rem=n.slice(0,9).split('').reduce((a,c,i)=>a+Number(c)*(10-i),0)%11
- if(!/^09\d{9}$/.test(f.mobile))return 'شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود.'
- if(!/^\d{10}$/.test(n)||new Set(n).size===1||Number(n[9])!==(rem<2?rem:11-rem))return 'کد ملی معتبر نیست.'
- if(!/^13\d{2}\/(0[1-9]|1[012])\/(0[1-9]|[12]\d|3[01])$/.test(b)||(+b.slice(5,7)>6&&b.endsWith('31')))return 'تاریخ تولد را به‌صورت ۱۳۷۰/۰۱/۰۱ وارد کنید.'
- if(!/^\d{1,10}$/.test(f.member))return 'شماره نظام باید فقط شامل رقم باشد.'
- if(!/^\d{24}$/.test(iban)||BigInt(iban.slice(2)+'1827'+iban.slice(0,2))%BigInt(97)!==BigInt(1))return 'شماره شبا معتبر نیست. ۲۴ رقم بعد از IR را بررسی کنید.'
- return ''
+const roles={ir:'روان‌شناس مقیم ایران',abroad:'روان‌شناس مقیم خارج از ایران',md:'روان‌پزشک مقیم ایران'}
+const months='فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ')
+const digits=(s:string)=>s.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)&15))
+const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'})
+function Calendar({choose}:{choose:(s:string)=>void}){
+ const [year,Y]=React.useState(1370),[month,M]=React.useState(1)
+ const start=new Date(Date.UTC(year+621,2,18))
+ while(start.getUTCMonth()===2&&fmt.format(start).split(' ')[0]!=='1/1/'+year)start.setUTCDate(start.getUTCDate()+1)
+ start.setUTCDate(start.getUTCDate()+Math.min(month-1,6)*31+Math.max(month-7,0)*30)
+ return <div className="p-3 border rounded-2xl"><select aria-label="سال" value={year} onChange={e=>Y(+e.target.value)}>{Array.from({length:100},(_,i)=><option key={i}>{1399-i}</option>)}</select>
+ <select aria-label="ماه" value={month} onChange={e=>M(+e.target.value)}>{months.map((m,i)=><option key={m} value={i+1}>{m}</option>)}</select>
+ <div className="grid grid-cols-7 text-center">{[...'شی سدچپج'.replace(' ','')].map(x=><b key={x}>{x}</b>)}{Array.from({length:(start.getUTCDay()+1)%7},(_,i)=><span key={'s'+i}/>)}
+ {Array.from({length:31},(_,i)=>fmt.format(new Date(+start+i*86400000)).startsWith(month+'/')&&<button type="button" className="p-2 rounded-lg hover:bg-teal-100" key={i} onClick={()=>choose([year,month,i+1].map(n=>String(n).padStart(2,'0')).join('/'))}>{i+1}</button>)}</div></div>
 }
+const banks='012:610433:ملت|017:603799:ملی|015:589210:سپه|019:603769:صادرات|018:627353:تجارت|056:621986:سامان|057:502229:پاسارگاد|054:622106:پارسیان|016:603770:کشاورزی|014:628023:مسکن|055:627412:اقتصاد نوین|060:606373:مهر ایران|053:627488:کارآفرین|059:639346:سینا|013:589463:رفاه|022:627760:توسعه تعاون|021:627648:پست بانک|070:504172:رسالت|066:502938:دی|069:505785:ایران زمین|020:627961:توسعه صادرات|064:505416:گردشگری'.split('|').map(v=>v.split(':'))
 function TherapistIntake(){
- const [step,go]=React.useState('loading'),[fields,edit]=React.useState<Record<string,string>>({}),[files,attach]=React.useState<Record<string,File>>({})
- const [mail,email]=React.useState(''),[msg,say]=React.useState(''),[busy,lock]=React.useState(false),[ticket,tag]=React.useState(''),[receipt,setReceipt]=React.useState(''),[results,show]=React.useState<Record<string,string>>({})
- const uid=React.useRef(''),consent=React.useRef(false)
+ const [s,S]=React.useState(-1),[f,F]=React.useState<Record<string,string>>({}),[files,A]=React.useState<Record<string,File>>({})
+ const [busy,B]=React.useState(false),[err,E]=React.useState(''),[ticket,T]=React.useState(''),[open,O]=React.useState(false),[status,H]=React.useState(''),[summary,R]=React.useState('')
+ const uid=React.useRef('')
+ const abroad=f.role==='abroad',md=f.role==='md'
+ const action='rounded-xl bg-teal-800 text-white px-5 py-3 inline-block disabled:opacity-50'
+ const box='w-full p-3 border rounded-xl bg-transparent'
+ const docs=abroad?docLabels:[...docLabels,'تصویر کارت ملی']
+ function set(k:string,v:string){F({...f,[k]:v});E('')}
+ function move(i:number){S(i);E('');O(false);window.scrollTo(0,0)}
  async function call(body:Record<string,unknown>){
  const {data:{session}}=await intakeClient.auth.getSession()
  if(!session||session.user.id!==uid.current)throw Error()
- const {data,error}=await intakeClient.functions.invoke('panah-intake',{body})
+ const {data,error}=await intakeClient.functions.invoke('panah-intake-v3',{body})
  if(error||!data)throw Error()
  return data
  }
- React.useEffect(()=>{
- let active=true
- async function start(){
- const {data:{session}}=await intakeClient.auth.getSession()
- if(!active)return
- if(!session){go('login');return}
- uid.current=session.user.id;email(session.user.email||'')
- const data=await call({action:'status'})
- if(!active)return
- setReceipt(data.receipt||'');go(data.receipt||data.existing?'done':'identity')
+ function receipt(d:Record<string,string>){
+ if(!d.receipt)return false
+ H((d.approved?'تأیید نهایی شد':d.signed?'در انتظار تأیید نهایی مدیریت':d.phase==='rejected'?'پذیرفته نشد':d.phase==='correction'?'نیاز به اصلاح مدارک، ایمیل را بررسی کنید':d.gateway==='verified'?'احراز هویت تأیید شد':d.sent?'دعوت‌نامه ارسال شد، ایمیل را بررسی کنید':'در انتظار بررسی مدارک')+' • کد پیگیری '+d.receipt.slice(0,8).toUpperCase());move(5);return true
  }
- start().catch(()=>{if(active)go('error')})
- return ()=>{active=false}
- },[])
- const first=step==='identity'
+ async function start(role:string){
+ F({role});A({});T('');R('');B(true)
+ try{
+ const {data:{session}}=await intakeClient.auth.getSession()
+ if(!session){location.assign('/auth-soon?redirect='+encodeURIComponent('/collaboration?apply=1&role='+role));return}
+ uid.current=session.user.id
+ if(!receipt(await call({action:'status'})))move(1)
+ }catch{E('ارتباط برقرار نشد. دوباره تلاش کنید.')}finally{B(false)}
+ }
+ React.useEffect(()=>{const role=new URLSearchParams(location.search).get('role');if(role&&Object.hasOwn(roles,role))void start(role)},[])
+ const bank=(k:string)=>banks.find(row=>k==='card'?f.card?.startsWith(row[1]):f.iban?.slice(4,7)===row[0])?.[2]
+ function field(k:string,label:string,pattern?:string,opts?:string[]){
+ return <label className="block space-y-1">{label}{opts?<select required className={box} value={f[k]||''} onChange={e=>set(k,e.target.value)}><option value="">انتخاب کنید</option>{opts.map(v=><option key={v}>{v}</option>)}</select>:<input required className={box} dir={pattern?'ltr':'auto'} maxLength={300} pattern={pattern} title={label} value={f[k]||''} onChange={e=>set(k,pattern?digits(e.target.value).replace(/\s/g,'').toUpperCase():e.target.value)}/>}
+ {['card','iban'].includes(k)&&f[k]&&<small>{bank(k)?'بانک '+bank(k):'بانک از روی پیش‌شماره تشخیص داده نشد'}</small>}</label>
+ }
+ function upload(k:string){return <label key={k} className="block">{k} · JPG، PNG یا PDF تا ۲ مگابایت<input type="file" accept="image/png,image/jpeg,application/pdf" className={box} onChange={e=>{const file=e.target.files?.[0];if(file)A({...files,[k]:file})}}/>{files[k]?.name}</label>}
+ function group(k:string,title:string,list:string[]){
+ const selected=f[k]?.split('، ').filter(Boolean)||[]
+ return <fieldset><legend>{title} • چند انتخاب</legend>{list.map(v=><label key={v} className="inline-flex gap-2 p-2"><input type="checkbox" checked={selected.includes(v)} onChange={()=>set(k,(selected.includes(v)?selected.filter(x=>x!==v):[...selected,v]).join('، '))}/>{v}</label>)}</fieldset>
+ }
  async function submit(e:React.FormEvent){
  e.preventDefault();if(busy)return
- say('');lock(true)
+ B(true);E('')
  try{
- const identity=Object.fromEntries(contactFields.map(([k])=>[k,(fields[k]||'').trim()]))
- const problem=validateIntake(identity)
- if(problem){say(problem);return}
- let data
- if(first){
- if(ticket){go('work');window.scrollTo(0,0);return}
- show({})
- data=await call({action:'check',identity})
- if(data.limit){say('سقف بررسی امروز تکمیل شده است. فردا دوباره تلاش کنید.');return}
- if(data.invalid){say('نام فارسی و اطلاعات هویتی را بررسی کنید.');return}
- if(data.result){
- show(data.result)
- if(!data.ticket||!['استعلام نظام','استعلام هویت','استعلام موبایل','استعلام شبا'].every(k=>data.result[k]==='مطابق')){
- tag('');say(Object.values(data.result).some(v=>v==='عدم تطابق'||v==='عضویت یافت نشد')?'اطلاعات مشخص‌شده را اصلاح کنید. درخواستی ارسال نشده است.':'هنوز همه استعلام‌ها تأیید نشده‌اند. کمی بعد دوباره تلاش کنید. درخواستی ارسال نشده است.')
+ if(s===4&&(!f.fee?.trim()||!f.region?.trim()||!f.city?.trim()))return E('شهر، استان یا کشور و تعرفه را بنویسید.')
+ if(s===1&&!f.birth)return E('تاریخ تولد را از تقویم انتخاب کنید.')
+ for(const k of docs.filter(k=>k==='تصویر کارت ملی'?s===1:s===3)){
+ const v=files[k]
+ if(!v?.size||v.size>2097152||!['application/pdf','image/jpeg','image/png'].includes(v.type))return E(k+' الزامی است. فایل معتبر تا ۲ مگابایت انتخاب کنید.')
  }
- else tag(data.ticket)
- return
+ if(s===3&&(!f.subject?.trim()||!f.university?.trim()))return E('رشته و دانشگاه را بنویسید.')
+ if(s===4&&(!f.mode||!f.specialty))return E('حداقل یک زمینه تخصصی و نوع جلسه انتخاب کنید.')
+ const details=Object.fromEntries(['degree','subject','years','university','specialty','mode','region','city','fee'].map(k=>[k,f[k]?.trim()]))
+ const d=await call(s===4?{action:'submit',identity:f,ticket,details,consent:true,files:Object.fromEntries(await Promise.all(docs.map(async k=>[k,await readDoc(files[k])])))}:{action:'check',stage:s,identity:f,ticket})
+ if(receipt(d))return
+ if(d.expired){move(1);return E('اعتبار بررسی قبلی تمام شده. اطلاعات را دوباره تأیید کنید.')}
+ if(d.limit)return E('سقف تلاش امروز تکمیل شده. فردا دوباره تلاش کنید.')
+ if(d.invalid)return E(s===2?'شماره کارت و شبا همراه IR را بررسی کنید.':'نام، شماره‌ها و اطلاعات واردشده را بررسی کنید.')
+ const report=Object.entries(d.result||{}).map(([k,v])=>k+' — '+v).join(' • ')
+ if(!d.ticket)return E(report||'ثبت انجام نشد. مدارک و اطلاعات را بررسی کنید.')
+ T(d.ticket);R(report);move(abroad&&s===1?3:s+1)
+ }catch{E('پاسخ سامانه دریافت نشد. دوباره تلاش کنید.')}finally{B(false)}
  }
- }else{
- for(const k of docLabels){
- const file=files[k]
- if(!file||!file.size||file.size>2097152||!['application/pdf','image/jpeg','image/png'].includes(file.type)){
- say(k+' به صورت PDF، JPG یا PNG تا ۲ مگابایت الزامی است.');return
- }}
- const details=Object.fromEntries(workFields.map(([k])=>[k,(fields[k]||'').trim()]))
- if(Object.values(details).some(v=>!v||/^(private:|https?:|data:)/i.test(v))||!/^\d{1,2}$/.test(details.years)||!/^\d{1,10}$/.test(details.fee)){say('همه موارد را کامل کنید. سابقه و تعرفه را با عدد وارد کنید.');return}
- const docs=Object.fromEntries(await Promise.all(docLabels.map(async k=>[k,await readDoc(files[k])])))
- data=await call({action:'submit',ticket,identity,details,files:docs})
- if(data.fileError){say('محتوای فایل با نوع آن سازگار نیست. مدارک را دوباره انتخاب کنید.');return}
- }
- if(!data.receipt&&!data.existing)throw Error()
- setReceipt(data.receipt||'');edit({});attach({});show({});go('done');window.scrollTo(0,0)
- }catch{say('نتیجه دریافت نشد. اتصال را بررسی و دوباره تلاش کنید. اگر بیش از یک روز گذشته، اطلاعات را دوباره بررسی کنید.')}
- finally{lock(false)}
- }
- const action='rounded-xl bg-[#2058ad] text-white px-6 py-3 font-bold inline-block disabled:opacity-50'
- return <main dir="rtl" className="pt-32 pb-24 px-4 max-w-5xl mx-auto">
- <a href="/collaboration" className="text-sm text-[var(--pnh-text-muted)]">→ راهنمای همکاری</a>
- <div className="mt-4 grid md:grid-cols-[260px_1fr] items-start gap-5">
- <aside className="rounded-3xl overflow-hidden bg-[#173f79] text-white relative">
- <div className="p-6 relative z-10"><p className="text-xs text-blue-100">پناه　 /　 درمانگران</p><h1 className="font-bold text-xl mt-2">درخواست همکاری</h1>
- <div className="h-1.5 mt-5 bg-white/20 rounded-full max-w-[65%] md:max-w-full"><div className="h-full bg-[#94e6ce] rounded-full" style={{width:step==='done'?'100%':step==='work'?'66%':'33%'}}/></div>
- <ol className="hidden md:grid mt-6 gap-5 text-sm">{['اطلاعات و استعلام‌ها','سوابق و مدارک','بررسی درخواست'].map((t,j)=><li className={(step==='done'?2:step==='work'?1:0)===j?'font-bold':'opacity-70'} key={t}>{['۱','۲','۳'][j]}　{t}</li>)}</ol></div>
- <svg aria-hidden="true" viewBox="0 0 280 185" className="w-32 absolute left-0 bottom-0 md:relative md:w-full"><circle cx="66" cy="72" r="36" fill="#ffda99"/><path d="M0 95Q50 73 125 110T280 64V185H0" fill="#5385c7"/><path d="M0 146Q110 70 280 145V185H0" fill="#98d9d4"/><path d="M0 103Q110 176 280 117V185H0" fill="#338792"/><path fill="#124765" d="M112 149Q84 134 112 32Q140 134 112 149M145 162Q121 141 145 77Q168 141 145 162M40 172Q15 148 40 95Q65 148 40 172"/></svg></aside>
- <section className="rounded-3xl border border-[var(--pnh-border)] p-5 sm:p-8 bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text)] shadow-sm space-y-4 min-w-0">
- {step==='loading'?<p>در حال بررسی وضعیت درخواست…</p>:step==='error'?<><p>ارتباط با سامانه برقرار نشد.</p><button className={action} onClick={()=>location.reload()}>تلاش دوباره</button></>:step==='login'?<><h2 className="text-xl font-bold">ورود برای ثبت درخواست</h2><p>با حساب کاربری پناه وارد شوید یا حساب بسازید. دعوت‌نامه قرارداد پس از تأیید مدارک به ایمیل همین حساب ارسال می‌شود.</p><a className={action} href="/auth-soon?redirect=%2Fcollaboration%3Fapply%3D1">ورود یا ایجاد حساب</a></>:step==='done'?<><h2 className="text-xl font-bold">درخواست شما ثبت شده است</h2>{receipt&&<p>کد پیگیری　<bdi>{receipt.slice(0,8).toUpperCase()}</bdi></p>}<p>برای پیگیری، ایمیل <bdi>{mail}</bdi> را بررسی کنید. در صورت تأیید مدارک، دعوت‌نامه قرارداد جداگانه ارسال می‌شود.</p><a className={action} href="/">بازگشت به پناه</a></>:
- <form onSubmit={submit}><fieldset disabled={busy} className="min-w-0 space-y-5">
- <h2 className="text-xl font-bold">{first?'اطلاعات هویتی و حرفه‌ای':'سوابق و مدارک'}</h2>
- <p className="text-sm leading-7 text-[var(--pnh-text-muted)]">{first?'موبایل و شبا باید به نام خودتان باشند. نتیجه بررسی پیش از ارسال مدارک نمایش داده می‌شود.':'رزومه و پروانه فعالیت را به‌صورت خوانا بارگذاری کنید.'}<br/>ایمیل پیگیری　<bdi>{mail}</bdi></p>
- <div className="grid gap-4 sm:grid-cols-2">{(first?contactFields:workFields).map(([k,label,ph])=>{
- const numeric=['national','mobile','member','years','fee'].includes(k)
- const status=results[({national:'استعلام هویت',mobile:'استعلام موبایل',member:'استعلام نظام',iban:'استعلام شبا'} as Record<string,string>)[k]]
- return <label key={k} className="text-sm font-medium">{label}<input required maxLength={k==='name'?90:300} inputMode={numeric?'numeric':'text'} dir={numeric||['birth','iban'].includes(k)?'ltr':'rtl'} className="block rounded-xl border border-[var(--pnh-border)] mt-2 w-full bg-transparent p-3 text-base focus:ring-2 focus:ring-blue-400" placeholder={ph} value={fields[k]||''} onChange={e=>{
- let v=e.target.value.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)&15))
- if(numeric||k==='iban')v=v.replace(/[ -]/g,'')
- if(k==='birth')v=v.replace(/-/g,'/')
- edit({...fields,[k]:v});if(first){tag('');show({})}say('')
- }}/>
- {status&&<span className={'block mt-2 text-xs '+(status==='مطابق'?'text-emerald-600':'text-amber-700')}>{status}</span>}</label>})}</div>
- {first?<label className="block text-sm leading-7"><input type="checkbox" required defaultChecked={consent.current} onChange={e=>{consent.current=e.target.checked}}/> با بررسی اطلاعات هویتی و بانکی از طریق جیبیت و استعلام عضویت از سازمان نظام روان‌شناسی موافقم.</label>:docLabels.map(k=><label key={k} className="block border border-dashed rounded-2xl p-4 text-sm">{k}<span className="block my-1 text-xs">PDF، JPG یا PNG · حداکثر ۲ مگابایت</span><input type="file" accept="image/jpeg,image/png,application/pdf" className="w-full" onChange={e=>{const f=e.target.files?.[0];if(f)attach({...files,[k]:f})}}/>{files[k]&&<span className="block break-all">{files[k].name}</span>}</label>)}
- {first&&ticket&&<p role="status" className="rounded-xl p-3 bg-blue-50 text-blue-950 text-sm">هر چهار استعلام تأیید شد. حالا می‌توانید مدارک را بارگذاری کنید.</p>}
- <div className="flex flex-wrap gap-3 items-center">{!first&&<button type="button" onClick={()=>go('identity')}>مرحله قبل</button>}<button type="submit" className={action}>{busy?'در حال پردازش…':first?ticket?'ادامه به مدارک ←':'بررسی اطلاعات':'ثبت درخواست همکاری'}</button></div>
- {msg&&<p role="alert" className="text-sm text-red-600">{msg}</p>}
- </fieldset></form>}
- </section></div></main>
+ return <main dir="rtl" className="min-h-screen pt-36 pb-20 px-4"><section className="mx-auto max-w-xl rounded-3xl border p-6 space-y-5 leading-8">
+ <h1 className="text-2xl font-bold">درخواست همکاری با پناه</h1>
+ {s===-1?<><p>برای شروع یا پیگیری، مسیر خود را انتخاب کنید. ورود با حساب ایمیلی پناه انجام می‌شود.</p>{Object.entries(roles).map(([k,v])=><button key={k} disabled={busy} className={box+' hover:border-teal-600'} onClick={()=>start(k)}>{v}</button>)}</>:s===5?<p>{status}</p>:<>
+ <p>{roles[f.role as keyof typeof roles]}</p>
+ <progress className="w-full accent-teal-700" value={abroad&&s>2?s-1:s} max={abroad?3:4}/>
+ <h2 className="text-xl font-bold">مرحله {abroad&&s>2?s-1:s} از {abroad?3:4} · {['','مشخصات فردی','اطلاعات تسویه','مدارک حرفه‌ای','تکمیل درخواست'][s]}</h2>
+ {summary&&<p role="status" className="text-teal-800">{summary}</p>}
+ <form onSubmit={submit}><fieldset disabled={busy} className="space-y-4" key={s}>
+ {s===1&&<>{field('first','نام')}{field('last','نام خانوادگی')}
+ <button type="button" className={box} onClick={()=>O(!open)}>{f.birth||'انتخاب تاریخ تولد شمسی'}</button>
+ {open&&<Calendar choose={v=>{set('birth',v);O(false)}}/>}
+ {abroad?<>{field('whatsapp','واتساپ با کد کشور مانند ‎+491234567890','[+][1-9][0-9]{6,14}')}<p>مدارک شما را مدیریت به‌صورت دستی بررسی می‌کند.</p></>:<>{field('mobile','موبایل به نام خودتان، ۱۱ رقم','09[0-9]{9}')}{field('national','کد ملی ۱۰ رقمی','[0-9]{10}')}{upload('تصویر کارت ملی')}
+ <label><input required type="checkbox"/> با استعلام هویت، مالکیت موبایل و اطلاعات بانکی{!md&&' و عضویت نظام'} موافقم.</label></>}</>}
+ {s===2&&<><p>هر دو باید به نام شما باشند. می‌توانید دو بانک مختلف انتخاب کنید.</p>{field('card','شماره کارت ۱۶ رقمی','[0-9]{16}')}{field('iban','شبا با IR و ۲۴ رقم','IR[0-9]{24}')}</>}
+ {s===3&&<>{docLabels.map(upload)}{!md&&!abroad&&field('member','شماره عضویت نظام روان‌شناسی','[0-9]{1,10}')}{field('degree','مدرک',undefined,md?['تخصص روان‌پزشکی']:['کارشناسی ارشد','دکتری','پسادکتری'])}{field('subject','رشته و گرایش')}{field('university','دانشگاه آخرین مدرک')}{field('years','سابقه کار به سال','[0-9]{1,2}')}</>}
+ {s===4&&<>{field('region',abroad?'کشور':'استان')}{field('city','شهر')}{group('specialty','زمینه فعالیت',['کودک','نوجوان','بزرگسال','زوج‌درمانی','خانواده','اضطراب','افسردگی','اعتیاد','روان‌پزشکی','سایر'])}{group('mode','نوع جلسه',['آنلاین','حضوری','تلفنی'])}
+ <textarea className={box} required maxLength={300} placeholder="تعرفه، واحد پول و مدت هر جلسه" value={f.fee||''} onChange={e=>set('fee',e.target.value)}/>
+ <label><input type="checkbox" required/> صحت اطلاعات و ارسال مدارک برای بررسی پناه را تأیید می‌کنم. هزینه احتمالی خدمات بر عهده متقاضی است.</label></>}
+ <div className="flex justify-between"><button type="button" onClick={()=>{R('');move(s===1?-1:1)}}>{s===1?"تغییر مسیر":"بازگشت به مشخصات"}</button>
+ <button className={action}>{busy?'در حال بررسی…':s===4?'ثبت درخواست':abroad||s===3&&md?'ادامه':'استعلام و ادامه'}</button></div>
+ </fieldset></form></>}
+ {err&&<p role="alert" className="text-red-700">{err}</p>}</section></main>
 }
