@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 : "${PGSERVICE:?Set a private libpq service with TLS verification}"
-: "${AGE_RECIPIENT:?Set the owner's age public recipient}"
+: "${AGE_RECIPIENT:?Set the owner age public recipient}"
 : "${BACKUP_DIR:?Set a private off-site mounted directory}"
 [[ "$BACKUP_DIR" = /* && -d "$BACKUP_DIR" && "$AGE_RECIPIENT" == age1* ]]
 export PGSSLMODE=verify-full
