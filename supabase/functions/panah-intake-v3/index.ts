@@ -47,13 +47,16 @@ async function verify(f:Record<string,string>,stage:number){
  for(const k of labels)if(result[k]===pending)result[k]=msg
  return result
  }
+ let phase='token'
  try{
  const apiKey=env('JIBIT_API_KEY'),secretKey=env('JIBIT_SECRET_KEY')
  if(!apiKey||!secretKey)return failure('config','تنظیمات استعلام پناه تکمیل نشده است')
- const token=await fetch(base+'tokens/generate',{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({apiKey,secretKey}),signal:AbortSignal.timeout(9000)})
+ const token=await fetch(base+'tokens/generate',{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({apiKey,secretKey}),signal:AbortSignal.timeout(15000)})
  if(!token.ok)return failure('token_'+token.status,'دریافت مجوز استعلام از جیبیت انجام نشد')
+ phase='token_body'
  const {accessToken}=await token.json()
  if(!accessToken)return failure('token_format','پاسخ مجوز جیبیت قابل بررسی نبود')
+ phase='matching'
  const nationalCode=f.national,birthDate=f.birth.replaceAll('/','')
  async function call(label:string,params:Record<string,string>,identity=false){
  result[label]=pending
@@ -63,6 +66,7 @@ async function verify(f:Record<string,string>,stage:number){
  result[label]=r.status===429?'سقف درخواست سرویس پر شده است':r.status===401||r.status===403?'سرویس اجازه استعلام نداد':r.status===422?'سرویس ورودی استعلام را نپذیرفت، شماره و کد ملی را بررسی کنید':'سرویس استعلام با خطا پاسخ داد'
  return
  }
+ phase='matching_body'
  const x=await r.json()
  result[label]='پاسخ سرویس قابل تشخیص نبود'
  if(identity){if(typeof x.fullNameSimilarityPercentage==='number')result[label]=x.fullNameSimilarityPercentage===100?ok:bad}
@@ -72,7 +76,11 @@ async function verify(f:Record<string,string>,stage:number){
  await call('موبایل',{nationalCode,mobileNumber:f.mobile})
  if(result['موبایل']===ok)await call('هویت',{nationalCode,birthDate,fullName:f.name},true)
  }else await Promise.allSettled([call('کارت',{nationalCode,birthDate,cardNumber:f.card}),call('شبا',{nationalCode,birthDate,iban:f.iban})])
- }catch{return failure('connection','ارتباط با جیبیت یا خواندن پاسخ ناموفق بود')}
+ }catch(err){
+ const timeout=err instanceof Error&&['TimeoutError','AbortError'].includes(err.name)
+ const tokenPhase=phase.startsWith('token')
+ return failure(phase+(timeout?'_timeout':'_error'),timeout?(tokenPhase?'مهلت اتصال پناه برای دریافت مجوز جیبیت تمام شد':'زمان پاسخ استعلام جیبیت تمام شد'):tokenPhase?'ارتباط پناه برای دریافت مجوز جیبیت ناموفق بود':'پاسخ استعلام جیبیت دریافت نشد')
+ }
  return result
 }
 function pick(x:Record<string,string>,stage:number){
