@@ -426,12 +426,16 @@ function TherapistIntake(){
  return <label className="block space-y-1">{label}{opts?<select required className={box} value={f[k]||''} onChange={e=>set(k,e.target.value)}><option value="">انتخاب کنید</option>{opts.map(v=><option key={v}>{v}</option>)}</select>:<input required className={box} dir={pattern?'ltr':'auto'} maxLength={300} pattern={pattern} title={label} value={f[k]||''} onChange={e=>set(k,pattern?digits(e.target.value).replace(/\s/g,'').toUpperCase():e.target.value)}/>}
  {['card','iban'].includes(k)&&f[k]&&<small>{bank(k)?'بانک '+bank(k):'بانک از روی پیش‌شماره تشخیص داده نشد'}</small>}</label>
  }
+ function shortFileName(name:string){
+ const chars=Array.from(name.replace(/[\u202a-\u202e\u2066-\u2069]/g,''))
+ return chars.length<=18?chars.join(''):chars.slice(0,9).join('')+'…'+chars.slice(-7).join('')
+ }
  function upload(k:string){
  const selected=files[k]
- return <label key={k} className="block min-w-0 w-full max-w-full cursor-pointer rounded-2xl border p-3 focus-within:ring-2 focus-within:ring-teal-700">
+ return <label key={k} style={{display:"block",position:"relative",contain:"inline-size",minWidth:0,maxWidth:"100%",boxSizing:"border-box",overflow:"hidden"}} className="block min-w-0 w-full max-w-full cursor-pointer rounded-2xl border p-3 focus-within:ring-2 focus-within:ring-teal-700">
  <span className="block font-medium">{k}</span>
  <span className="block text-xs leading-6">JPG، PNG یا PDF تا ۲ مگابایت</span>
- <input type="file" accept="image/png,image/jpeg,application/pdf" className="sr-only" onChange={e=>{
+ <input type="file" accept="image/png,image/jpeg,application/pdf" style={{position:"absolute",width:1,height:1,minWidth:0,padding:0,border:0,opacity:0,clipPath:"inset(50%)"}} onChange={e=>{
  const file=e.target.files?.[0]
  if(!file)return
  e.target.value=''
@@ -441,10 +445,10 @@ function TherapistIntake(){
  }
  E('');A(prev=>({...prev,[k]:file}))
  }}/>
- <span className="mt-2 flex items-center gap-2 min-w-0">
- <span className="shrink-0 rounded-lg bg-teal-800 text-white px-3 py-1 text-sm">{selected?'تغییر فایل':'انتخاب فایل'}</span>
- {selected&&<span className="min-w-0 flex-1 text-xs" aria-live="polite">
- <bdi dir="ltr" title={selected.name} style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{selected.name}</bdi>
+ <span style={{display:"block",marginTop:8}}>
+ <span className="inline-block rounded-lg bg-teal-800 text-white px-3 py-1 text-sm">{selected?'تغییر فایل':'انتخاب فایل'}</span>
+ {selected&&<span style={{display:"block",width:"100%",marginTop:8,overflow:"hidden",textAlign:"right"}} className="text-xs" aria-live="polite">
+ <bdi dir="ltr" title={selected.name} style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{shortFileName(selected.name)}</bdi>
  <span className="block text-teal-800">انتخاب شد · {Math.ceil(selected.size/1024).toLocaleString('fa-IR')} کیلوبایت</span>
  </span>}
  </span></label>
@@ -483,7 +487,7 @@ function TherapistIntake(){
  <progress className="w-full accent-teal-700" value={abroad&&s>2?s-1:s} max={abroad?3:4}/>
  <h2 className="text-xl font-bold">مرحله {abroad&&s>2?s-1:s} از {abroad?3:4} · {['','مشخصات فردی','اطلاعات تسویه','مدارک حرفه‌ای','تکمیل درخواست'][s]}</h2>
  {summary&&<p role="status" className="text-teal-800">{summary}</p>}
- <form onSubmit={submit}><fieldset disabled={busy} className="space-y-4 w-full min-w-0" style={{minInlineSize:0}} key={s}>
+ <form onSubmit={submit}><fieldset disabled={busy} className="space-y-4 w-full min-w-0" style={{minInlineSize:0,margin:0,padding:0,maxWidth:"100%",boxSizing:"border-box"}} key={s}>
  {s===1&&<>{field('first','نام')}{field('last','نام خانوادگی')}
  <button type="button" className={box} onClick={()=>O(!open)}>{f.birth||'انتخاب تاریخ تولد شمسی'}</button>
  {open&&<Calendar choose={v=>{set('birth',v);O(false)}}/>}
