@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Check,
@@ -391,6 +392,7 @@ function Calendar({choose}:{choose:(s:string)=>void}){
 }
 const banks='012:610433:ملت|017:603799:ملی|015:589210:سپه|019:603769:صادرات|018:627353:تجارت|056:621986:سامان|057:502229:پاسارگاد|054:622106:پارسیان|016:603770:کشاورزی|014:628023:مسکن|055:627412:اقتصاد نوین|060:606373:مهر ایران|053:627488:کارآفرین|059:639346:سینا|013:589463:رفاه|022:627760:توسعه تعاون|021:627648:پست بانک|070:504172:رسالت|066:502938:دی|069:505785:ایران زمین|020:627961:توسعه صادرات|064:505416:گردشگری'.split('|').map(v=>v.split(':'))
 function TherapistIntake(){
+ const navigate=useNavigate()
  const [s,S]=React.useState(-1),[f,F]=React.useState<Record<string,string>>({}),[files,A]=React.useState<Record<string,File>>({})
  const [busy,B]=React.useState(false),[err,E]=React.useState(''),[ticket,T]=React.useState(''),[open,O]=React.useState(false),[status,H]=React.useState(''),[summary,R]=React.useState('')
  const uid=React.useRef('')
@@ -415,7 +417,7 @@ function TherapistIntake(){
  F({role});A({});T('');R('');B(true)
  try{
  const {data:{session}}=await intakeClient.auth.getSession()
- if(!session){location.assign('/auth-soon?redirect='+encodeURIComponent('/collaboration?apply=1&role='+role));return}
+ if(!session){navigate('/auth-soon?redirect='+encodeURIComponent('/collaboration?apply=1&role='+role));return}
  uid.current=session.user.id
  if(!receipt(await call({action:'status'})))move(1)
  }catch{E('ارتباط برقرار نشد. دوباره تلاش کنید.')}finally{B(false)}
