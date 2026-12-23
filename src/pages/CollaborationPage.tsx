@@ -396,7 +396,7 @@ function TherapistIntake(){
  const uid=React.useRef('')
  const abroad=f.role==='abroad',md=f.role==='md'
  const action='rounded-xl bg-teal-800 text-white px-5 py-3 inline-block disabled:opacity-50'
- const box='w-full p-3 border rounded-xl bg-transparent'
+ const box='min-w-0 max-w-full w-full p-3 border rounded-xl bg-transparent'
  const docs=abroad?docLabels:[...docLabels,'تصویر کارت ملی']
  function set(k:string,v:string){F({...f,[k]:v});E('')}
  function move(i:number){S(i);E('');O(false);window.scrollTo(0,0)}
@@ -426,7 +426,29 @@ function TherapistIntake(){
  return <label className="block space-y-1">{label}{opts?<select required className={box} value={f[k]||''} onChange={e=>set(k,e.target.value)}><option value="">انتخاب کنید</option>{opts.map(v=><option key={v}>{v}</option>)}</select>:<input required className={box} dir={pattern?'ltr':'auto'} maxLength={300} pattern={pattern} title={label} value={f[k]||''} onChange={e=>set(k,pattern?digits(e.target.value).replace(/\s/g,'').toUpperCase():e.target.value)}/>}
  {['card','iban'].includes(k)&&f[k]&&<small>{bank(k)?'بانک '+bank(k):'بانک از روی پیش‌شماره تشخیص داده نشد'}</small>}</label>
  }
- function upload(k:string){return <label key={k} className="block">{k} · JPG، PNG یا PDF تا ۲ مگابایت<input type="file" accept="image/png,image/jpeg,application/pdf" className={box} onChange={e=>{const file=e.target.files?.[0];if(file)A({...files,[k]:file})}}/>{files[k]?.name}</label>}
+ function upload(k:string){
+ const selected=files[k]
+ return <label key={k} className="block min-w-0 w-full max-w-full cursor-pointer rounded-2xl border p-3 focus-within:ring-2 focus-within:ring-teal-700">
+ <span className="block font-medium">{k}</span>
+ <span className="block text-xs leading-6">JPG، PNG یا PDF تا ۲ مگابایت</span>
+ <input type="file" accept="image/png,image/jpeg,application/pdf" className="sr-only" onChange={e=>{
+ const file=e.target.files?.[0]
+ if(!file)return
+ e.target.value=''
+ if(!file.size||file.size>2097152||!['application/pdf','image/jpeg','image/png'].includes(file.type)){
+ A(prev=>Object.fromEntries(Object.entries(prev).filter(([name])=>name!==k)))
+ E(k+' باید JPG، PNG یا PDF و حداکثر ۲ مگابایت باشد.');return
+ }
+ E('');A(prev=>({...prev,[k]:file}))
+ }}/>
+ <span className="mt-2 flex items-center gap-2 min-w-0">
+ <span className="shrink-0 rounded-lg bg-teal-800 text-white px-3 py-1 text-sm">{selected?'تغییر فایل':'انتخاب فایل'}</span>
+ {selected&&<span className="min-w-0 flex-1 text-xs" aria-live="polite">
+ <bdi dir="ltr" title={selected.name} style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{selected.name}</bdi>
+ <span className="block text-teal-800">انتخاب شد · {Math.ceil(selected.size/1024).toLocaleString('fa-IR')} کیلوبایت</span>
+ </span>}
+ </span></label>
+ }
  function group(k:string,title:string,list:string[]){
  const selected=f[k]?.split('، ').filter(Boolean)||[]
  return <fieldset><legend>{title} • چند انتخاب</legend>{list.map(v=><label key={v} className="inline-flex gap-2 p-2"><input type="checkbox" checked={selected.includes(v)} onChange={()=>set(k,(selected.includes(v)?selected.filter(x=>x!==v):[...selected,v]).join('، '))}/>{v}</label>)}</fieldset>
@@ -454,14 +476,14 @@ function TherapistIntake(){
  T(d.ticket);R(report);move(abroad&&s===1?3:s+1)
  }catch{E('پاسخ سامانه دریافت نشد. دوباره تلاش کنید.')}finally{B(false)}
  }
- return <main dir="rtl" className="min-h-screen pt-36 pb-20 px-4"><section className="mx-auto max-w-xl rounded-3xl border p-6 space-y-5 leading-8">
+ return <main dir="rtl" className="min-h-screen pt-36 pb-20 px-4"><section className="mx-auto w-full min-w-0 max-w-xl rounded-3xl border p-4 sm:p-6 space-y-5 leading-8">
  <h1 className="text-2xl font-bold">درخواست همکاری با پناه</h1>
  {s===-1?<><p>برای شروع یا پیگیری، مسیر خود را انتخاب کنید. ورود با حساب ایمیلی پناه انجام می‌شود.</p>{Object.entries(roles).map(([k,v])=><button key={k} disabled={busy} className={box+' hover:border-teal-600'} onClick={()=>start(k)}>{v}</button>)}</>:s===5?<p>{status}</p>:<>
  <p>{roles[f.role as keyof typeof roles]}</p>
  <progress className="w-full accent-teal-700" value={abroad&&s>2?s-1:s} max={abroad?3:4}/>
  <h2 className="text-xl font-bold">مرحله {abroad&&s>2?s-1:s} از {abroad?3:4} · {['','مشخصات فردی','اطلاعات تسویه','مدارک حرفه‌ای','تکمیل درخواست'][s]}</h2>
  {summary&&<p role="status" className="text-teal-800">{summary}</p>}
- <form onSubmit={submit}><fieldset disabled={busy} className="space-y-4" key={s}>
+ <form onSubmit={submit}><fieldset disabled={busy} className="space-y-4 w-full min-w-0" style={{minInlineSize:0}} key={s}>
  {s===1&&<>{field('first','نام')}{field('last','نام خانوادگی')}
  <button type="button" className={box} onClick={()=>O(!open)}>{f.birth||'انتخاب تاریخ تولد شمسی'}</button>
  {open&&<Calendar choose={v=>{set('birth',v);O(false)}}/>}
@@ -472,7 +494,7 @@ function TherapistIntake(){
  {s===4&&<>{field('region',abroad?'کشور':'استان')}{field('city','شهر')}{group('specialty','زمینه فعالیت',['کودک','نوجوان','بزرگسال','زوج‌درمانی','خانواده','اضطراب','افسردگی','اعتیاد','روان‌پزشکی','سایر'])}{group('mode','نوع جلسه',['آنلاین','حضوری','تلفنی'])}
  <textarea className={box} required maxLength={300} placeholder="تعرفه، واحد پول و مدت هر جلسه" value={f.fee||''} onChange={e=>set('fee',e.target.value)}/>
  <label><input type="checkbox" required/> صحت اطلاعات و ارسال مدارک برای بررسی پناه را تأیید می‌کنم. هزینه احتمالی خدمات بر عهده متقاضی است.</label></>}
- <div className="flex justify-between"><button type="button" onClick={()=>{R('');move(s===1?-1:1)}}>{s===1?"تغییر مسیر":"بازگشت به مشخصات"}</button>
+ <div className="flex flex-wrap gap-3 justify-between"><button type="button" onClick={()=>{R('');move(s===1?-1:1)}}>{s===1?"تغییر مسیر":"بازگشت به مشخصات"}</button>
  <button className={action}>{busy?'در حال بررسی…':s===4?'ثبت درخواست':abroad||s===3&&md?'ادامه':'استعلام و ادامه'}</button></div>
  </fieldset></form></>}
  {err&&<p role="alert" className="text-red-700">{err}</p>}</section></main>
