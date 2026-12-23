@@ -368,7 +368,7 @@ export function CollaborationPage() {
 import {supabase as intakeClient} from '../lib/supabase'
 import {useSearchParams as useIntakeParams} from 'react-router-dom'
 
-const docLabels=['آپلود رزومه','آپلود پروانه فعالیت']
+const docLabels=['آپلود رزومه']
 const readDoc=(file:File)=>new Promise<string>((resolve,reject)=>{
  const reader=new FileReader()
  reader.onload=()=>resolve(String(reader.result))
@@ -495,9 +495,9 @@ function TherapistIntake(){
  <button type="button" className={box} onClick={()=>O(!open)}>{f.birth||'انتخاب تاریخ تولد شمسی'}</button>
  {open&&<Calendar choose={v=>{set('birth',v);O(false)}}/>}
  {abroad?<>{field('whatsapp','واتساپ با کد کشور مانند ‎+491234567890','[+][1-9][0-9]{6,14}')}<p>مدارک شما را مدیریت به‌صورت دستی بررسی می‌کند.</p></>:<>{field('mobile','موبایل به نام خودتان، ۱۱ رقم','09[0-9]{9}')}{field('national','کد ملی ۱۰ رقمی','[0-9]{10}')}{upload('تصویر کارت ملی')}
- <label><input required type="checkbox"/> با استعلام هویت، مالکیت موبایل و اطلاعات بانکی{!md&&' و عضویت نظام'} موافقم.</label></>}</>}
+ <p className="text-sm">هویت، مالکیت موبایل و اطلاعات بانکی{!md&&'، عضویت و اعتبار پروانه'} استعلام می‌شود.</p></>}</>}
  {s===2&&<><p>هر دو باید به نام شما باشند. می‌توانید دو بانک مختلف انتخاب کنید.</p>{field('card','شماره کارت ۱۶ رقمی','[0-9]{16}')}{field('iban','شبا با IR و ۲۴ رقم','IR[0-9]{24}')}</>}
- {s===3&&<>{docLabels.map(upload)}{!md&&!abroad&&field('member','شماره عضویت نظام روان‌شناسی','[0-9]{1,10}')}{field('degree','مدرک',undefined,md?['تخصص روان‌پزشکی']:['کارشناسی ارشد','دکتری','پسادکتری'])}{field('subject','رشته و گرایش')}{field('university','دانشگاه آخرین مدرک')}{field('years','سابقه کار به سال','[0-9]{1,2}')}</>}
+ {s===3&&<>{docLabels.map(upload)}{!md&&!abroad&&field('member','شماره عضویت نظام روان‌شناسی','[0-9]{1,10}')}{!md&&!abroad&&field('license','شماره پروانه اشتغال','[0-9]{1,16}')}{field('degree','مدرک',undefined,md?['تخصص روان‌پزشکی']:['کارشناسی ارشد','دکتری','پسادکتری'])}{field('subject','رشته و گرایش')}{field('university','دانشگاه آخرین مدرک')}{field('years','سابقه کار به سال','[0-9]{1,2}')}</>}
  {s===4&&<>{field('region',abroad?'کشور':'استان')}{field('city','شهر')}{group('specialty','زمینه فعالیت',['کودک','نوجوان','بزرگسال','زوج‌درمانی','خانواده','اضطراب','افسردگی','اعتیاد','روان‌پزشکی','سایر'])}{group('mode','نوع جلسه',['آنلاین','حضوری','تلفنی'])}
  <textarea className={box} required maxLength={300} placeholder="تعرفه، واحد پول و مدت هر جلسه" value={f.fee||''} onChange={e=>set('fee',e.target.value)}/>
  <label><input type="checkbox" required/> صحت اطلاعات و ارسال مدارک برای بررسی پناه را تأیید می‌کنم. هزینه احتمالی خدمات بر عهده متقاضی است.</label></>}
