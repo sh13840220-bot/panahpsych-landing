@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Check,
@@ -392,7 +391,6 @@ function Calendar({choose}:{choose:(s:string)=>void}){
 }
 const banks='012:610433:ملت|017:603799:ملی|015:589210:سپه|019:603769:صادرات|018:627353:تجارت|056:621986:سامان|057:502229:پاسارگاد|054:622106:پارسیان|016:603770:کشاورزی|014:628023:مسکن|055:627412:اقتصاد نوین|060:606373:مهر ایران|053:627488:کارآفرین|059:639346:سینا|013:589463:رفاه|022:627760:توسعه تعاون|021:627648:پست بانک|070:504172:رسالت|066:502938:دی|069:505785:ایران زمین|020:627961:توسعه صادرات|064:505416:گردشگری'.split('|').map(v=>v.split(':'))
 function TherapistIntake(){
- const navigate=useNavigate()
  const [s,S]=React.useState(-1),[f,F]=React.useState<Record<string,string>>({}),[files,A]=React.useState<Record<string,File>>({})
  const [busy,B]=React.useState(false),[err,E]=React.useState(''),[ticket,T]=React.useState(''),[open,O]=React.useState(false),[status,H]=React.useState(''),[summary,R]=React.useState('')
  const uid=React.useRef('')
@@ -403,8 +401,6 @@ function TherapistIntake(){
  function set(k:string,v:string){F({...f,[k]:v});E('')}
  function move(i:number){S(i);E('');O(false);window.scrollTo(0,0)}
  async function call(body:Record<string,unknown>){
- const {data:{session}}=await intakeClient.auth.getSession()
- if(!session||session.user.id!==uid.current)throw Error()
  const {data,error}=await intakeClient.functions.invoke('panah-intake-v3',{body})
  if(error||!data)throw Error()
  return data
@@ -417,9 +413,13 @@ function TherapistIntake(){
  F({role});A({});T('');R('');B(true)
  try{
  const {data:{session}}=await intakeClient.auth.getSession()
- if(!session){navigate('/auth-soon?redirect='+encodeURIComponent('/collaboration?apply=1&role='+role));return}
+ if(session){
  uid.current=session.user.id
  if(!receipt(await call({action:'status'})))move(1)
+ }else{
+ uid.current=''
+ move(1)
+ }
  }catch{E('ارتباط برقرار نشد. دوباره تلاش کنید.')}finally{B(false)}
  }
  React.useEffect(()=>{const role=new URLSearchParams(location.search).get('role');if(role&&Object.hasOwn(roles,role))void start(role)},[])
@@ -484,13 +484,14 @@ function TherapistIntake(){
  }
  return <main dir="rtl" className="min-h-screen pt-36 pb-20 px-4"><section className="mx-auto w-full min-w-0 max-w-xl rounded-3xl border p-4 sm:p-6 space-y-5 leading-8">
  <h1 className="text-2xl font-bold">درخواست همکاری با پناه</h1>
- {s===-1?<><p>برای شروع یا پیگیری، مسیر خود را انتخاب کنید. ورود با حساب ایمیلی پناه انجام می‌شود.</p>{Object.entries(roles).map(([k,v])=><button key={k} disabled={busy} className={box+' hover:border-teal-600'} onClick={()=>start(k)}>{v}</button>)}</>:s===5?<p>{status}</p>:<>
+ {s===-1?<><p>برای شروع درخواست همکاری، مسیر خود را انتخاب کنید.</p>{Object.entries(roles).map(([k,v])=><button key={k} disabled={busy} className={box+' hover:border-teal-600'} onClick={()=>start(k)}>{v}</button>)}</>:s===5?<p>{status}</p>:<>
  <p>{roles[f.role as keyof typeof roles]}</p>
  <progress className="w-full accent-teal-700" value={abroad&&s>2?s-1:s} max={abroad?3:4}/>
  <h2 className="text-xl font-bold">مرحله {abroad&&s>2?s-1:s} از {abroad?3:4} · {['','مشخصات فردی','اطلاعات تسویه','مدارک حرفه‌ای','تکمیل درخواست'][s]}</h2>
  {summary&&<p role="status" className="text-teal-800">{summary}</p>}
  <form onSubmit={submit}><fieldset disabled={busy} className="space-y-4 w-full min-w-0" style={{minInlineSize:0,margin:0,padding:0,maxWidth:"100%",boxSizing:"border-box"}} key={s}>
  {s===1&&<>{field('first','نام')}{field('last','نام خانوادگی')}
+ {!uid.current&&<label className="block space-y-1">ایمیل<input required type="email" dir="ltr" className={box} maxLength={254} value={f.email||''} onChange={e=>set('email',e.target.value.trim())}/></label>}
  <button type="button" className={box} onClick={()=>O(!open)}>{f.birth||'انتخاب تاریخ تولد شمسی'}</button>
  {open&&<Calendar choose={v=>{set('birth',v);O(false)}}/>}
  {abroad?<>{field('whatsapp','واتساپ با کد کشور مانند ‎+491234567890','[+][1-9][0-9]{6,14}')}<p>مدارک شما را مدیریت به‌صورت دستی بررسی می‌کند.</p></>:<>{field('mobile','موبایل به نام خودتان، ۱۱ رقم','09[0-9]{9}')}{field('national','کد ملی ۱۰ رقمی','[0-9]{10}')}{upload('تصویر کارت ملی')}
