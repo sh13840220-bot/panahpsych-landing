@@ -41,19 +41,30 @@ async function verify(f:Record<string,string>,stage:number){
  }
  const labels=stage===1?['هویت','موبایل']:['کارت','شبا']
  for(const k of labels)result[k]=pending
+ if(stage===1)result['هویت']='پس از تأیید موبایل بررسی می‌شود'
+ function failure(code:string,msg:string){
+ console.warn('intake-provider',code)
+ for(const k of labels)if(result[k]===pending)result[k]=msg
+ return result
+ }
  try{
  const apiKey=env('JIBIT_API_KEY'),secretKey=env('JIBIT_SECRET_KEY')
- if(!apiKey||!secretKey)return result
+ if(!apiKey||!secretKey)return failure('config','تنظیمات استعلام پناه تکمیل نشده است')
  const token=await fetch(base+'tokens/generate',{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({apiKey,secretKey}),signal:AbortSignal.timeout(9000)})
- if(!token.ok)return result
+ if(!token.ok)return failure('token_'+token.status,'دریافت مجوز استعلام از جیبیت انجام نشد')
  const {accessToken}=await token.json()
- if(!accessToken)return result
+ if(!accessToken)return failure('token_format','پاسخ مجوز جیبیت قابل بررسی نبود')
  const nationalCode=f.national,birthDate=f.birth.replaceAll('/','')
  async function call(label:string,params:Record<string,string>,identity=false){
  result[label]=pending
  const r=await fetch(base+'services/'+(identity?'identity/similarity':'matching')+'?'+new URLSearchParams(params),{headers:{authorization:'Bearer '+accessToken},redirect:'error',signal:AbortSignal.timeout(12000)})
- if(!r.ok)return
+ if(!r.ok){
+ console.warn('intake-provider',label,r.status)
+ result[label]=r.status===429?'سقف درخواست سرویس پر شده است':r.status===401||r.status===403?'سرویس اجازه استعلام نداد':r.status===422?'سرویس ورودی استعلام را نپذیرفت، شماره و کد ملی را بررسی کنید':'سرویس استعلام با خطا پاسخ داد'
+ return
+ }
  const x=await r.json()
+ result[label]='پاسخ سرویس قابل تشخیص نبود'
  if(identity){if(typeof x.fullNameSimilarityPercentage==='number')result[label]=x.fullNameSimilarityPercentage===100?ok:bad}
  else if(typeof x.matched==='boolean')result[label]=x.matched?ok:bad
  }
@@ -61,7 +72,7 @@ async function verify(f:Record<string,string>,stage:number){
  await call('موبایل',{nationalCode,mobileNumber:f.mobile})
  if(result['موبایل']===ok)await call('هویت',{nationalCode,birthDate,fullName:f.name},true)
  }else await Promise.allSettled([call('کارت',{nationalCode,birthDate,cardNumber:f.card}),call('شبا',{nationalCode,birthDate,iban:f.iban})])
- }catch{}
+ }catch{return failure('connection','ارتباط با جیبیت یا خواندن پاسخ ناموفق بود')}
  return result
 }
 function pick(x:Record<string,string>,stage:number){
