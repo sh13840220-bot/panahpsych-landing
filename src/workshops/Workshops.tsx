@@ -292,6 +292,8 @@ export default function Workshops() {
       <main className="wk" dir="rtl">
         {loading && !demo ? (
           <p role="status">در حال بارگذاری…</p>
+        ) : !uid && ['new', 'finance', 'admin', 'operations'].includes(section) ? (
+          <Login path={base + '/' + section} />
         ) : (
           <Page key={section + ':' + uid} section={section} uid={uid} />
         )}

@@ -47,7 +47,7 @@ const mock = async (url, options) => {
       url.endsWith('/request')
         ? { result: 100, trackId: 56789 }
         : {
-            ticket: 'example',
+            result: { status: 0 },
             redirectUrl: invalidDestination ? 'https://example.net' : 'https://app.mydigipay.com/test',
           },
     );
@@ -66,6 +66,14 @@ const post = (body, authenticated = true) =>
   );
 init(runtime, () => client, mock);
 assert.deepEqual(await (await post({ check: true })).json(), { digipay: false, zibal: false });
+settings.SUPABASE_URL = 'https://acacyggmexbcbuggzwba.supabase.co';
+settings.ZIBAL_ENABLED = settings.ZIBAL_IP_READY = 'true';
+init(runtime, () => client, mock);
+assert.deepEqual(await (await post({ check: true })).json(), { zibal: true, digipay: true });
+settings.WORKSHOP_ZIBAL_ENABLED = settings.WORKSHOP_DIGIPAY_ENABLED = 'false';
+init(runtime, () => client, mock);
+assert.deepEqual(await (await post({ check: true })).json(), { zibal: false, digipay: false });
+settings.SUPABASE_URL = 'https://test.invalid';
 for (const k of keys) settings[k] = 'true';
 init(runtime, () => client, mock);
 assert.deepEqual(await (await post({ check: true })).json(), { digipay: true, zibal: true });

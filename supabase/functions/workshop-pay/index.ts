@@ -4,6 +4,19 @@ const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
 const site = env('WORKSHOP_SITE_ORIGIN') || 'https://panahpsych.ir';
 const callback = env('SUPABASE_URL') + '/functions/v1/workshop-pay/';
 const merchant = env('ZIBAL_MERCHANT');
+// Only the approved production deployment inherits the merchant configuration.
+// Explicit overrides (including a disabled gateway) always take precedence.
+const production =
+  site === 'https://panahpsych.ir' && env('SUPABASE_URL') === 'https://acacyggmexbcbuggzwba.supabase.co';
+function enabled(key: string) {
+  const flag = Deno.env.get(key);
+  return flag === undefined ? production : flag.trim() === 'true';
+}
+const digi = (key: string) =>
+  env(key)
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+    .trim()
+    .replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) % 16));
 const digiKeys = ['DIGIPAY_CLIENT_ID', 'DIGIPAY_CLIENT_SECRET', 'DIGIPAY_USERNAME', 'DIGIPAY_PASSWORD'];
 const ready = {
   zibal:
@@ -11,8 +24,8 @@ const ready = {
     merchant !== 'zibal' &&
     env('ZIBAL_ENABLED') === 'true' &&
     env('ZIBAL_IP_READY') === 'true' &&
-    env('WORKSHOP_ZIBAL_ENABLED') === 'true',
-  digipay: digiKeys.every((k) => !!env(k)) && env('WORKSHOP_DIGIPAY_ENABLED') === 'true',
+    enabled('WORKSHOP_ZIBAL_ENABLED'),
+  digipay: digiKeys.every((k) => !!digi(k)) && enabled('WORKSHOP_DIGIPAY_ENABLED'),
 };
 const headers = {
   'Access-Control-Allow-Origin': site,
@@ -50,11 +63,11 @@ async function zibal(path: string, data: object) {
 async function digipay(path: string, body: object) {
   const api = 'https://api.mydigipay.com/digipay/api/';
   const form = new FormData();
-  form.set('username', env('DIGIPAY_USERNAME'));
-  form.set('password', env('DIGIPAY_PASSWORD'));
+  form.set('username', digi('DIGIPAY_USERNAME'));
+  form.set('password', digi('DIGIPAY_PASSWORD'));
   form.set('grant_type', 'password');
   const token = await post(api + 'oauth/token', form, {
-    Authorization: 'Basic ' + btoa(env('DIGIPAY_CLIENT_ID') + ':' + env('DIGIPAY_CLIENT_SECRET')),
+    Authorization: 'Basic ' + btoa(digi('DIGIPAY_CLIENT_ID') + ':' + digi('DIGIPAY_CLIENT_SECRET')),
   });
   if (!token.access_token) throw Error('auth');
   return post(api + path, JSON.stringify(body), {
@@ -66,7 +79,8 @@ async function digipay(path: string, body: object) {
   });
 }
 async function requestTicket(provider: Provider, oid: string, amount: number, phone: string) {
-  const callbackUrl = callback + provider;
+  const callbackUrl =
+    production && provider === 'zibal' ? site + '/workshop-zibal-return' : callback + provider;
   if (provider === 'zibal') {
     const r = await zibal('request', { orderId: oid, amount, callbackUrl });
     if (r.result !== 100 || !Number.isSafeInteger(Number(r.trackId)) || !/^[1-9]\d*$/.test(String(r.trackId)))
@@ -77,18 +91,23 @@ async function requestTicket(provider: Provider, oid: string, amount: number, ph
     providerId: oid,
     amount,
     cellNumber: phone,
+    basketDetailsDto: {
+      basketId: oid.replaceAll('-', '').slice(0, 30),
+      items: [{ productCode: 'workshop', brand: 'Panah', productType: 3, count: 1 }],
+    },
     callbackUrl,
   });
   const dest = new URL(r.redirectUrl);
   if (
-    !r.ticket ||
+    r.result?.status !== 0 ||
     dest.protocol !== 'https:' ||
     !/^([\w-]+\.)*mydigipay\.com$/.test(dest.hostname) ||
     dest.username ||
     dest.password
   )
     throw Error('ticket');
-  return { ref: String(r.ticket), destination: dest.href };
+  // DigiPay returns providerId on callbacks, including responses without a ticket field.
+  return { ref: String(r.ticket || oid), destination: dest.href };
 }
 async function returned(req: Request, provider: Provider) {
   let wid = 'mine';
@@ -121,7 +140,8 @@ async function returned(req: Request, provider: Provider) {
       const type = params.get('type') || '';
       tracking = params.get('trackingCode') || '';
       if (
-        !/^\d{1,3}$/.test(type) ||
+        !['11', '5', '13', '24'].includes(type) ||
+        (params.has('result') && params.get('result') !== 'SUCCESS') ||
         !/^[a-zA-Z0-9_-]{1,100}$/.test(tracking) ||
         (params.has('amount') && Number(params.get('amount')) !== o.amount)
       )
