@@ -15,6 +15,11 @@ function useInViewOnce(ref: React.RefObject<HTMLDivElement | null>) {
       setVisible(true);
       return;
     }
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 60 && rect.bottom > -40) {
+      setVisible(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -22,7 +27,7 @@ function useInViewOnce(ref: React.RefObject<HTMLDivElement | null>) {
           observer.disconnect();
         }
       },
-      { rootMargin: '0px 0px -30px 0px', threshold: 0.01 },
+      { rootMargin: '80px 0px 80px 0px', threshold: 0.01 },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -43,6 +48,7 @@ interface RevealProps {
 export function Reveal({ children, className = '', style = {}, delay = 0, hoverEffect = true }: RevealProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const visible = useInViewOnce(ref);
+  const clampedDelay = Math.min(delay, 0.12);
   const isCard =
     hoverEffect &&
     (className.includes('glass') || className.includes('card') || className.includes('soon-card'));
@@ -50,12 +56,12 @@ export function Reveal({ children, className = '', style = {}, delay = 0, hoverE
   return (
     <div
       ref={ref}
-      className={`${className}${isCard ? ' transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.015]' : ''}`}
+      className={`${className}${isCard ? ' transition-transform duration-200 hover:-translate-y-1 hover:scale-[1.015]' : ''}`}
       style={{
         ...style,
         opacity: visible ? 1 : 0,
-        transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 16px, 0)',
-        transition: `opacity 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
+        transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
+        transition: `opacity 240ms cubic-bezier(0.16, 1, 0.3, 1) ${clampedDelay}s, transform 240ms cubic-bezier(0.16, 1, 0.3, 1) ${clampedDelay}s`,
         willChange: visible ? 'auto' : 'opacity, transform',
       }}
     >
@@ -71,12 +77,13 @@ interface StaggerGridProps {
   staggerDelay?: number;
 }
 
-export function StaggerGrid({ children, className = '', style = {}, staggerDelay = 0.12 }: StaggerGridProps) {
+export function StaggerGrid({ children, className = '', style = {}, staggerDelay = 0.06 }: StaggerGridProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const visible = useInViewOnce(ref);
+  const clampedStagger = Math.min(staggerDelay, 0.06);
 
   return (
-    <StaggerContext.Provider value={{ visible, staggerDelay }}>
+    <StaggerContext.Provider value={{ visible, staggerDelay: clampedStagger }}>
       <div ref={ref} className={className} style={style}>
         {React.Children.map(children, (child, index) => {
           if (!React.isValidElement<{ _staggerIndex?: number }>(child)) return child;
@@ -105,7 +112,7 @@ export function StaggerItem({
 }: StaggerItemProps) {
   const ctx = useContext(StaggerContext);
   const visible = ctx ? ctx.visible : true;
-  const delay = ctx ? _staggerIndex * ctx.staggerDelay : 0;
+  const delay = ctx ? Math.min(_staggerIndex * ctx.staggerDelay, 0.18) : 0;
   const isCard =
     hoverEffect &&
     (className.includes('glass') ||
@@ -116,12 +123,12 @@ export function StaggerItem({
 
   return (
     <div
-      className={`${className}${isCard ? ' transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.015]' : ''}`}
+      className={`${className}${isCard ? ' transition-transform duration-200 hover:-translate-y-1 hover:scale-[1.015]' : ''}`}
       style={{
         ...style,
         opacity: visible ? 1 : 0,
-        transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 18px, 0)',
-        transition: `opacity 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 450ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
+        transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
+        transition: `opacity 240ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 240ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
         willChange: visible ? 'auto' : 'opacity, transform',
       }}
     >

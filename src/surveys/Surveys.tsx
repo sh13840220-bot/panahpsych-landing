@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowDownWideNarrow,
@@ -26,13 +26,29 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { Footer } from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
-import { base, demo, duration, fa, Home, login, Rates, role, rpc, Survey, topics } from './model';
-import { Builder } from './Builder';
+import {
+  base,
+  demo,
+  duration,
+  fa,
+  fetchSurveyHome,
+  getCachedSurveyHome,
+  Home,
+  invalidateSurveyHomeCache,
+  login,
+  Rates,
+  role,
+  Survey,
+  topics,
+} from './model';
 import { SurveyDetails } from './SurveyDetails';
 import art from './study.svg';
 import './surveys.css';
+
+const loadBuilder = () => import('./Builder').then((m) => ({ default: m.Builder }));
+const Builder = lazy(loadBuilder);
+const prefetchBuilder = () => { void loadBuilder(); };
 
 const icons = {
   sleep: MoonStar,
@@ -297,66 +313,105 @@ export default function Surveys() {
   const { user, loading } = useAuth();
   const { section = '' } = useParams();
   const { pathname, search } = useLocation();
-  const key = [section, user?.id, loading].join(':');
+  const userId = demo ? 'demo' : (user?.id ?? null);
   return (
-    <>
-      <main className="sv" dir="rtl">
-        <SurveyPage
-          key={key}
-          section={section}
-          path={pathname + search}
-          member={demo || !!user}
-          loading={!demo && loading}
-        />
-        {demo && (
-          <div className="sv-demo">
-            <span>پیش‌نمایش محلی با داده و پرداخت آزمایشی</span>
-            <button
-              onClick={() => {
-                sessionStorage.setItem('survey-role', role === 'participant' ? 'researcher' : 'participant');
-                window.location.reload();
-              }}
-            >
-              تغییر به حساب {role === 'participant' ? 'پژوهشگر' : 'شرکت‌کننده'}
-            </button>
-          </div>
-        )}
-      </main>
-      <Footer showPushPrompt={false} />
-    </>
+    <main className="sv" dir="rtl">
+      <SurveyPage
+        key={userId ?? 'guest'}
+        userId={userId}
+        section={section}
+        path={pathname + search}
+        member={demo || !!user}
+        loading={!demo && loading}
+      />
+      {demo && (
+        <div className="sv-demo">
+          <span>پیش‌نمایش محلی با داده و پرداخت آزمایشی</span>
+          <button
+            onClick={() => {
+              sessionStorage.setItem('survey-role', role === 'participant' ? 'researcher' : 'participant');
+              window.location.reload();
+            }}
+          >
+            تغییر به حساب {role === 'participant' ? 'پژوهشگر' : 'شرکت‌کننده'}
+          </button>
+        </div>
+      )}
+    </main>
   );
 }
 
 function SurveyPage({
+  userId,
   section,
   path,
   member,
   loading,
 }: {
   key?: string;
+  userId: string | null;
   section: string;
   path: string;
   member: boolean;
   loading: boolean;
 }) {
-  const [home, setHome] = useState<Home>();
-  const [failed, setFailed] = useState(false);
   const mine = section === 'mine';
   const sid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(section) ? section : null;
+  const [home, setHome] = useState<Home | undefined>(
+    () => getCachedSurveyHome(sid, userId) ?? getCachedSurveyHome(null, userId),
+  );
+  const [failed, setFailed] = useState(false);
+  const [sidPending, setSidPending] = useState(() => Boolean(sid && !home?.surveys.some((s) => s.id === sid)));
+
+  const refreshHome = useCallback(
+    async (targetSid: string | null, force = false) => {
+      try {
+        const data = await fetchSurveyHome(targetSid, userId, force);
+        setHome(data);
+        setFailed(false);
+        setSidPending(false);
+      } catch {
+        setSidPending(false);
+        setHome((prev) => {
+          if (!prev) setFailed(true);
+          return prev;
+        });
+      }
+    },
+    [userId],
+  );
+
   useEffect(() => {
     if (loading) return;
     let active = true;
-    rpc<Home>('survey_home', { sid })
+    const needsSpecificSid = Boolean(sid && !home?.surveys.some((item) => item.id === sid));
+    if (needsSpecificSid) setSidPending(true);
+    fetchSurveyHome(sid, userId, false)
       .then((data) => {
-        if (active) setHome(data);
+        if (!active) return;
+        setHome(data);
+        setFailed(false);
+        setSidPending(false);
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (!active) return;
+        setSidPending(false);
+        setHome((prev) => {
+          if (!prev) setFailed(true);
+          return prev;
+        });
       });
     return () => {
       active = false;
     };
-  }, [loading, sid]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, sid, userId]);
+
+  const handleMutated = useCallback(() => {
+    invalidateSurveyHomeCache();
+    void refreshHome(sid, true);
+  }, [refreshHome, sid]);
+
   const back = (
     <Link to={base} className="sv-link sv-back">
       <ArrowRight />
@@ -379,17 +434,20 @@ function SurveyPage({
     return (
       <div className="sv-panel sv-empty" role="alert">
         دریافت پرسشنامه‌ها ممکن نشد.
-        <button className="sv-btn" onClick={() => window.location.reload()}>
+        <button className="sv-btn" onClick={() => void refreshHome(sid, true)}>
           تلاش دوباره
         </button>
       </div>
     );
-  if (!home) return <p role="status">در حال دریافت پرسشنامه‌ها…</p>;
+  if (!home || (sid && sidPending && !home.surveys.some((item) => item.id === sid)))
+    return <p role="status">در حال دریافت پرسشنامه‌ها…</p>;
   if (section === 'new')
     return (
       <>
         {back}
-        <Builder rates={home.rates} />
+        <Suspense fallback={<p role="status">در حال بارگذاری فرم ساخت پرسشنامه…</p>}>
+          <Builder rates={home.rates} />
+        </Suspense>
       </>
     );
   if (section === 'club')
@@ -405,7 +463,7 @@ function SurveyPage({
       <>
         {back}
         {s ? (
-          <SurveyDetails s={s} member={member} />
+          <SurveyDetails key={s.id} s={s} member={member} onSubmitted={handleMutated} />
         ) : (
           <div className="sv-panel sv-empty">
             این پرسشنامه در دسترس نیست.
@@ -429,7 +487,12 @@ function SurveyPage({
             برای پژوهش خود از کاربران پناه پاسخ بگیرید یا رایگان در پرسشنامه‌ها شرکت کنید و پناه‌کوین بگیرید.
           </p>
           <div className="sv-actions">
-            <Link className="sv-btn solid" to={base + '/new'}>
+            <Link
+              className="sv-btn solid"
+              to={base + '/new'}
+              onMouseEnter={prefetchBuilder}
+              onFocus={prefetchBuilder}
+            >
               <Plus />
               ساخت پرسشنامه
             </Link>

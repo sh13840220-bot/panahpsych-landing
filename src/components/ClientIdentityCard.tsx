@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -26,9 +26,10 @@ import {
   type ClientProfile,
   type ClientProfileUpdateInput,
 } from '../lib/clientProfile';
-import { getCitiesForProvince, IRAN_PROVINCES } from '../data/iranLocations';
 import { SearchableSelect } from './SearchableSelect';
 import { Alert, Button, Field, Input, Select, Skeleton } from '../ui';
+
+type IranLocationsModule = typeof import('../data/iranLocations');
 
 export interface ClientIdentityCardProps {
   profile: ClientProfile;
@@ -60,6 +61,16 @@ export function ClientIdentityCard({
   const [birthYear, setBirthYear] = useState('');
   const [birthMonth, setBirthMonth] = useState('');
   const [birthDay, setBirthDay] = useState('');
+  const [iranLoc, setIranLoc] = useState<IranLocationsModule | null>(null);
+
+  useEffect(() => {
+    if (!isEditing || iranLoc) return;
+    let active = true;
+    void import('../data/iranLocations').then((mod) => {
+      if (active) setIranLoc(mod);
+    });
+    return () => { active = false; };
+  }, [isEditing, iranLoc]);
 
   const currentJalaliYear = useMemo(() => {
     const now = new Date(nowMs);
@@ -85,12 +96,12 @@ export function ClientIdentityCard({
   }, [maxDayForSelectedMonth]);
 
   const availableCities = useMemo(() => {
-    const base = getCitiesForProvince(province);
+    const base = iranLoc ? iranLoc.getCitiesForProvince(province) : [];
     if (city && !base.includes(city)) {
       return [city, ...base];
     }
     return base;
-  }, [province, city]);
+  }, [iranLoc, province, city]);
 
   const compactControlClass = '!min-h-[40px] !py-2 !px-3 !text-sm !rounded-[var(--pnh-radius-sm)]';
 
@@ -439,8 +450,8 @@ export function ClientIdentityCard({
                   setProvince(nextProvince);
                   setCity('');
                 }}
-                options={IRAN_PROVINCES}
-                placeholder="انتخاب استان"
+                options={iranLoc?.IRAN_PROVINCES ?? []}
+                placeholder={iranLoc ? 'انتخاب استان' : 'در حال بارگذاری استان‌ها…'}
                 searchPlaceholder="جستجوی استان..."
                 ariaLabel="انتخاب استان"
               />

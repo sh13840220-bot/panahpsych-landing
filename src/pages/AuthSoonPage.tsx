@@ -4,7 +4,6 @@ import { ArrowRight } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { Alert, Button, Card, Container, Field, Input } from '../ui';
 
 type AuthMode = 'select' | 'login' | 'signup' | 'verify' | 'forgot' | 'colleague';
@@ -743,7 +742,6 @@ export function AuthSoonPage({ therapist = false }: { therapist?: boolean }) {
         </Container>
       </main>
 
-      <Footer />
     </>
   );
 }

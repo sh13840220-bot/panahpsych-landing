@@ -3,7 +3,6 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowRight, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
 import { Alert } from '../ui';
@@ -283,7 +282,6 @@ export function Gad7QuizPage() {
 
         </div>
       </main>
-      <Footer showCollabNote={false} isShort={true} />
     </>
   );
 }

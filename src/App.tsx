@@ -2,79 +2,40 @@ import { SiteDisplay } from './SiteDisplay';
 import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
+import { Footer } from './components/Footer';
 import { RouteSeo } from './components/RouteSeo';
 import { ScrollProgress } from './components/ScrollProgress';
 import { ScrollToTop } from './components/ScrollToTop';
 import { HomePage } from './pages/HomePage';
+import { ClientsSoonPage } from './pages/ClientsSoonPage';
+import { useAuth } from './context/AuthContext';
+import { routeLoaders, scheduleIdleSectionWarmup } from './lib/routePrefetch';
 
-const Surveys = lazy(() => import('./surveys/Surveys'));
-const DashboardPage = lazy(() =>
-  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
-);
-const CollaborationPage = lazy(() =>
-  import('./pages/CollaborationPage').then((m) => ({ default: m.CollaborationPage })),
-);
-const PsychologyTestsPage = lazy(() =>
-  import('./pages/PsychologyTestsPage').then((m) => ({ default: m.PsychologyTestsPage })),
-);
-const Dass21QuizPage = lazy(() =>
-  import('./pages/Dass21QuizPage').then((m) => ({ default: m.Dass21QuizPage })),
-);
-const Gad7QuizPage = lazy(() =>
-  import('./pages/Gad7QuizPage').then((m) => ({ default: m.Gad7QuizPage })),
-);
-const RosenbergQuizPage = lazy(() =>
-  import('./pages/RosenbergQuizPage').then((m) => ({ default: m.RosenbergQuizPage })),
-);
-const Bdi2QuizPage = lazy(() =>
-  import('./pages/Bdi2QuizPage').then((m) => ({ default: m.Bdi2QuizPage })),
-);
-const MbtiQuizPage = lazy(() =>
-  import('./pages/MbtiQuizPage').then((m) => ({ default: m.MbtiQuizPage })),
-);
-const NeoFfiQuizPage = lazy(() =>
-  import('./pages/NeoFfiQuizPage').then((m) => ({ default: m.NeoFfiQuizPage })),
-);
-const CfiQuizPage = lazy(() =>
-  import('./pages/CfiQuizPage').then((m) => ({ default: m.CfiQuizPage })),
-);
-const BarOnQuizPage = lazy(() =>
-  import('./pages/BarOnQuizPage').then((m) => ({ default: m.BarOnQuizPage })),
-);
-const BaiQuizPage = lazy(() =>
-  import('./pages/BaiQuizPage').then((m) => ({ default: m.BaiQuizPage })),
-);
-const Scl90QuizPage = lazy(() =>
-  import('./pages/Scl90QuizPage').then((m) => ({ default: m.Scl90QuizPage })),
-);
-const NeoQuizPage = lazy(() =>
-  import('./pages/NeoQuizPage').then((m) => ({ default: m.NeoQuizPage })),
-);
-const ArticlesPage = lazy(() =>
-  import('./pages/ArticlesPage').then((m) => ({ default: m.ArticlesPage })),
-);
-const ArticlePage = lazy(() =>
-  import('./pages/ArticlePage').then((m) => ({ default: m.ArticlePage })),
-);
-const ArticleEditorPage = lazy(() =>
-  import('./pages/ArticleEditorPage').then((m) => ({ default: m.ArticleEditorPage })),
-);
-const MyArticlesPage = lazy(() =>
-  import('./pages/MyArticlesPage').then((m) => ({ default: m.MyArticlesPage })),
-);
-const AuthSoonPage = lazy(() =>
-  import('./pages/AuthSoonPage').then((m) => ({ default: m.AuthSoonPage })),
-);
-const AssessmentResultsPage = lazy(() =>
-  import('./pages/AssessmentResultsPage').then((m) => ({ default: m.AssessmentResultsPage })),
-);
-const ClientsSoonPage = lazy(() =>
-  import('./pages/ClientsSoonPage').then((m) => ({ default: m.ClientsSoonPage })),
-);
-const PsychologistLogin = lazy(() => import('./pages/PsychologistLogin'));
-const PsychologistChangePassword = lazy(() => import('./pages/PsychologistChangePassword'));
-const PsychologistDashboard = lazy(() => import('./pages/PsychologistDashboard'));
-const PsychologistProtectedRoute = lazy(() => import('./pages/PsychologistProtectedRoute'));
+const Surveys = lazy(routeLoaders.Surveys);
+const DashboardPage = lazy(routeLoaders.DashboardPage);
+const CollaborationPage = lazy(routeLoaders.CollaborationPage);
+const PsychologyTestsPage = lazy(routeLoaders.PsychologyTestsPage);
+const Dass21QuizPage = lazy(routeLoaders.Dass21QuizPage);
+const Gad7QuizPage = lazy(routeLoaders.Gad7QuizPage);
+const RosenbergQuizPage = lazy(routeLoaders.RosenbergQuizPage);
+const Bdi2QuizPage = lazy(routeLoaders.Bdi2QuizPage);
+const MbtiQuizPage = lazy(routeLoaders.MbtiQuizPage);
+const NeoFfiQuizPage = lazy(routeLoaders.NeoFfiQuizPage);
+const CfiQuizPage = lazy(routeLoaders.CfiQuizPage);
+const BarOnQuizPage = lazy(routeLoaders.BarOnQuizPage);
+const BaiQuizPage = lazy(routeLoaders.BaiQuizPage);
+const Scl90QuizPage = lazy(routeLoaders.Scl90QuizPage);
+const NeoQuizPage = lazy(routeLoaders.NeoQuizPage);
+const ArticlesPage = lazy(routeLoaders.ArticlesPage);
+const ArticlePage = lazy(routeLoaders.ArticlePage);
+const ArticleEditorPage = lazy(routeLoaders.ArticleEditorPage);
+const MyArticlesPage = lazy(routeLoaders.MyArticlesPage);
+const AuthSoonPage = lazy(routeLoaders.AuthSoonPage);
+const AssessmentResultsPage = lazy(routeLoaders.AssessmentResultsPage);
+const PsychologistLogin = lazy(routeLoaders.PsychologistLogin);
+const PsychologistChangePassword = lazy(routeLoaders.PsychologistChangePassword);
+const PsychologistDashboard = lazy(routeLoaders.PsychologistDashboard);
+const PsychologistProtectedRoute = lazy(routeLoaders.PsychologistProtectedRoute);
 
 function RouteFallback() {
   return (
@@ -92,11 +53,40 @@ function RouteFallback() {
   );
 }
 
+function getFooterConfig(pathname: string, search: string, hasUser: boolean): {
+  show: boolean;
+  isShort: boolean;
+  showPushPrompt: boolean;
+} {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
+  if (
+    (path === '/booking' && hasUser) ||
+    path === '/darmangar' ||
+    path.startsWith('/ravanshenas/') ||
+    (path === '/collaboration' && new URLSearchParams(search).get('apply') === '1')
+  ) {
+    return { show: false, isShort: false, showPushPrompt: false };
+  }
+  const isSurvey = path === '/surveys' || path.startsWith('/surveys/');
+  const isNeoFull =
+    path === '/assessments/neo' ||
+    path === '/assessments/neo-240' ||
+    path === '/assessments/neo-pir';
+  const isShort =
+    path === '/tests-soon' ||
+    path === '/assessments' ||
+    (path.startsWith('/assessments/') && !isNeoFull);
+  return { show: true, isShort, showPushPrompt: !isSurvey };
+}
+
 export default function App() {
   const { pathname, search } = useLocation();
+  const { user } = useAuth();
   const params = new URLSearchParams(search);
   const paymentReturn = params.has('zibal') || params.has('digipay');
   const forgot = params.get('mode') === 'forgot';
+  const footer = getFooterConfig(pathname, search, Boolean(user));
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [pathname]);
@@ -106,6 +96,7 @@ export default function App() {
     } catch {
       // ignore
     }
+    scheduleIdleSectionWarmup();
   }, []);
 
   return (
@@ -168,6 +159,7 @@ export default function App() {
         />
       </Routes>
       </Suspense>
+      {footer.show && <Footer isShort={footer.isShort} showPushPrompt={footer.showPushPrompt} />}
       </SiteDisplay>
       <ScrollToTop />
     </>

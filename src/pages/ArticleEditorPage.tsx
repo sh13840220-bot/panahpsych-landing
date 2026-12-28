@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Bold, CheckCircle2, Circle, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Plus, Quote, Sparkles, Trash2, X } from 'lucide-react';
-import { Footer } from '../components/Footer';
 import { applySeo } from '../components/RouteSeo';
 import { useAuth } from '../context/AuthContext';
 import { Alert, Badge, Button, Card, Container, Field, Input, Select, Skeleton, StatusPill, Textarea } from '../ui';
-import { aiReview, type Category, errorText, rpc, type Ref, STATUS_LABEL, uploadArticleImage } from '../lib/articles';
+import { aiReview, type Category, errorText, fetchArticleCategories, invalidateArticlesCache, rpc, type Ref, STATUS_LABEL, uploadArticleImage } from '../lib/articles';
 import { renderMarkdown } from '../lib/markdown';
 import '../styles/article.css';
 
@@ -36,7 +35,7 @@ export function ArticleEditorPage() {
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { applySeo({ title: 'نوشتن مقاله | پناه', description: 'انتشار رایگان مقاله در پناه', canonicalPath: '/articles/write', noindex: true }); }, []);
-  useEffect(() => { rpc<Category[]>('article_categories_list').then(setCats).catch(() => {}); }, []);
+  useEffect(() => { fetchArticleCategories().then(setCats).catch(() => {}); }, []);
   useEffect(() => {
     if (!id || !user) return;
     rpc<Draft>('article_draft', { p_id: id }).then((x) => setD({ ...EMPTY, ...x, category: x.category || '' })).catch((e) => setMsg({ tone: 'error', text: errorText(e) }));
@@ -94,6 +93,7 @@ export function ArticleEditorPage() {
       const r = await aiReview('article', savedId).catch(() => null);
       const fresh = await rpc<Draft>('article_draft', { p_id: savedId });
       setD({ ...EMPTY, ...fresh, category: fresh.category || '' });
+      if (r?.outcome === 'published' || fresh.status === 'published') invalidateArticlesCache();
       setMsg(r?.outcome === 'published' ? { tone: 'success', text: 'مقاله شما تأیید و منتشر شد.' }
         : fresh.status === 'changes_requested' ? { tone: 'warning', text: 'بررسی هوشمند چند مورد برای اصلاح پیدا کرد؛ جزئیات را پایین صفحه ببینید.' }
         : { tone: 'success', text: 'مقاله برای تأیید نهایی تحریریه ارسال شد. نتیجه را در «مقالات من» دنبال کنید.' });
@@ -302,7 +302,6 @@ export function ArticleEditorPage() {
           </div>
         </Container>
       </main>
-      <Footer />
     </>
   );
 }

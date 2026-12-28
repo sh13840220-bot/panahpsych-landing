@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
 
@@ -478,7 +477,6 @@ export function Bdi2QuizPage() {
 
         </div>
       </main>
-      <Footer isShort={true} />
     </>
   );
 }
