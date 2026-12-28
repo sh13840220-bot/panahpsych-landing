@@ -1,18 +1,41 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, BookOpen, Eye, Heart, PenLine, Search } from 'lucide-react';
-import { Footer } from '../components/Footer';
 import { applySeo } from '../components/RouteSeo';
 import { Badge, Button, Card, Container, EmptyState, Input, Skeleton } from '../ui';
-import { type ArticleCard, type AuthorInfo, type Category, faDate, faNum, rpc } from '../lib/articles';
+import {
+  type ArticleCard,
+  type AuthorInfo,
+  type Category,
+  faDate,
+  faNum,
+  fetchArticleAuthor,
+  fetchArticleCategories,
+  fetchArticlesList,
+  getCachedArticleAuthor,
+  getCachedArticleCategories,
+  getCachedArticlesList,
+  prefetchArticleData,
+} from '../lib/articles';
+import { prefetchRoute } from '../lib/routePrefetch';
 
 const SITE = 'https://panahpsych.ir';
 const PAGE_SIZE = 12;
 
 export function ArticleCardView({ a }: { a: ArticleCard; key?: React.Key }) {
+  const warmArticle = () => {
+    prefetchRoute('/articles/_detail');
+    prefetchArticleData(a.slug);
+  };
   return (
     <Card as="article" padding="none" interactive className="overflow-hidden flex flex-col">
-      <Link to={`/articles/${encodeURIComponent(a.slug)}`} className="flex flex-col flex-1">
+      <Link
+        to={`/articles/${encodeURIComponent(a.slug)}`}
+        onMouseEnter={warmArticle}
+        onFocus={warmArticle}
+        onTouchStart={warmArticle}
+        className="flex flex-col flex-1"
+      >
         {a.cover_url ? (
           <img src={a.cover_url} alt={a.cover_alt || a.title} loading="lazy" decoding="async" className="w-full aspect-[16/9] object-cover" />
         ) : (
@@ -48,29 +71,46 @@ export function ArticlesPage() {
   const q = params.get('q') || '';
   const tag = params.get('tag') || '';
   const page = Math.max(0, Number(params.get('page') || 1) - 1);
-  const [cats, setCats] = useState<Category[]>([]);
-  const [data, setData] = useState<{ count: number; rows: ArticleCard[] } | null>(null);
-  const [profile, setProfile] = useState<(AuthorInfo & { articles_count: number; total_views: number }) | null>(null);
+  const queryObj = { category, tag, q, author, page, size: PAGE_SIZE } as const;
+  const [cats, setCats] = useState<Category[]>(() => getCachedArticleCategories() ?? []);
+  const [data, setData] = useState<{ count: number; rows: ArticleCard[] } | null>(
+    () => getCachedArticlesList(queryObj) ?? null,
+  );
+  const [profile, setProfile] = useState<(AuthorInfo & { articles_count: number; total_views: number }) | null>(
+    () => (author ? (getCachedArticleAuthor(author) ?? null) : null),
+  );
   const [error, setError] = useState(false);
   const [term, setTerm] = useState(q);
 
-  useEffect(() => { rpc<Category[]>('article_categories_list').then(setCats).catch(() => {}); }, []);
+  useEffect(() => {
+    let active = true;
+    fetchArticleCategories().then((list) => { if (active) setCats(list); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     if (!author) { setProfile(null); return; }
-    rpc<typeof profile>('article_author_public', { p_slug: author }).then(setProfile).catch(() => setProfile(null));
+    let active = true;
+    const cached = getCachedArticleAuthor(author);
+    if (cached) setProfile(cached);
+    fetchArticleAuthor(author).then((p) => { if (active) setProfile(p); }).catch(() => { if (active) setProfile(null); });
+    return () => { active = false; };
   }, [author]);
   useEffect(() => {
-    setData(null); setError(false);
-    rpc<{ count: number; rows: ArticleCard[] }>('articles_list', {
-      p_category: category || null, p_tag: tag || null, p_q: q || null, p_author: author || null,
-      p_sort: q ? 'relevance' : 'new', p_page: page, p_size: PAGE_SIZE,
-    }).then(setData).catch((err) => {
-      if (String(err?.message || '').includes('schema cache') || String(err?.message || '').includes('Could not find the function')) {
-        setData({ count: 0, rows: [] });
-      } else {
-        setError(true);
-      }
-    });
+    let active = true;
+    const cached = getCachedArticlesList({ category, tag, q, author, page, size: PAGE_SIZE });
+    setData(cached ?? null);
+    setError(false);
+    fetchArticlesList({ category, tag, q, author, page, size: PAGE_SIZE })
+      .then((res) => { if (active) setData(res); })
+      .catch((err) => {
+        if (!active) return;
+        if (String(err?.message || '').includes('schema cache') || String(err?.message || '').includes('Could not find the function')) {
+          setData({ count: 0, rows: [] });
+        } else if (!cached) {
+          setError(true);
+        }
+      });
+    return () => { active = false; };
   }, [category, tag, q, author, page]);
 
   const cat = cats.find((c) => c.slug === category);
@@ -164,7 +204,6 @@ export function ArticlesPage() {
           )}
         </Container>
       </main>
-      <Footer />
     </>
   );
 }

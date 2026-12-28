@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { fetchPublicCached, getCachedSync, invalidatePublicCache, setCacheValue } from '../lib/publicCache';
 
 export const topics = {
   sleep: 'خواب و استراحت',
@@ -73,9 +73,71 @@ export async function rpc<T>(name: string, params: Record<string, unknown>): Pro
     if (result.error) throw Error(result.error);
     return result.data;
   }
+  const { supabase } = await import('../lib/supabase');
   const { data, error } = await supabase.rpc(name, params);
   if (error) throw Error(error.message);
   return data;
+}
+
+const authedSurveyInFlight = new Map<string, Promise<Home>>();
+
+function surveyCacheKey(sid: string | null, userId?: string | null): string {
+  return `survey_home:${userId ? `u:${userId}` : 'anon'}:${sid || ''}`;
+}
+
+export function getCachedSurveyHome(sid: string | null, userId?: string | null): Home | undefined {
+  if (demo) return undefined;
+  return getCachedSync<Home>(surveyCacheKey(sid, userId));
+}
+
+export function invalidateSurveyHomeCache(): void {
+  invalidatePublicCache('survey_home:');
+}
+
+export function prefetchPublicSurveys(): void {
+  if (demo) return;
+  void fetchSurveyHome(null, null).catch(() => {});
+}
+
+export async function fetchSurveyHome(
+  sid: string | null,
+  userId?: string | null,
+  forceRefresh = false,
+): Promise<Home> {
+  if (demo) {
+    return rpc<Home>('survey_home', { sid });
+  }
+  const key = surveyCacheKey(sid, userId);
+
+  if (!userId) {
+    return fetchPublicCached<Home>({
+      key,
+      apiPath: `/api/public/surveys${sid ? `?sid=${encodeURIComponent(sid)}` : ''}`,
+      rpcName: 'survey_home',
+      rpcArgs: { sid },
+      ttlMs: 60_000,
+      forceRefresh,
+    });
+  }
+
+  if (!forceRefresh) {
+    const cached = getCachedSync<Home>(key, 30_000);
+    if (cached) return cached;
+  }
+
+  const active = authedSurveyInFlight.get(key);
+  if (active) return active;
+
+  const task = rpc<Home>('survey_home', { sid }).then((data) => {
+    setCacheValue(key, data);
+    return data;
+  });
+  authedSurveyInFlight.set(key, task);
+  try {
+    return await task;
+  } finally {
+    authedSurveyInFlight.delete(key);
+  }
 }
 
 export async function pay(sid: string) {
@@ -84,6 +146,7 @@ export async function pay(sid: string) {
     window.location.assign(base + '/' + sid + '?payment=confirmed');
     return;
   }
+  const { supabase } = await import('../lib/supabase');
   const { data, error } = await supabase.functions.invoke('zibal', { body: { surveyId: sid } });
   if (error || !/^https:\/\/gateway\.zibal\.ir\/start\/\d+$/.test(data?.redirectUrl))
     throw Error('payment_failed');

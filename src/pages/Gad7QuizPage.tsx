@@ -1,12 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowRight, Lock } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
-import { Alert } from '../ui';
+import {
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
 
 export interface Question {
   id: number;
@@ -30,7 +36,7 @@ export const GAD7_OPTIONS = [
   { value: 3, label: 'تقریباً هر روز' },
 ];
 
-const SEVERITY = [
+const SEVERITY: Array<[number, number, string, string]> = [
   [0, 4, 'حداقلی / طبیعی', 'level-normal'],
   [5, 9, 'خفیف', 'level-mild'],
   [10, 14, 'متوسط', 'level-moderate'],
@@ -39,8 +45,8 @@ const SEVERITY = [
 
 function getSeverity(score: number) {
   for (const [min, max, label, cls] of SEVERITY) {
-    if (score >= (min as number) && score <= (max as number)) {
-      return { label: label as string, cls: cls as string };
+    if (score >= min && score <= max) {
+      return { label, cls };
     }
   }
   return { label: '', cls: '' };
@@ -54,7 +60,9 @@ export function Gad7QuizPage() {
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(new Array(GAD7_QUESTIONS.length).fill(null));
+  const [answers, setAnswers] = useState<(number | null)[]>(
+    new Array(GAD7_QUESTIONS.length).fill(null),
+  );
 
   const handleStart = () => {
     if (!user) {
@@ -65,6 +73,7 @@ export function Gad7QuizPage() {
     }
     if (!consent) return;
     setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectOption = (value: number) => {
@@ -74,17 +83,17 @@ export function Gad7QuizPage() {
   };
 
   const handleNext = () => {
+    if (answers[currentIndex] === null) return;
     if (currentIndex < GAD7_QUESTIONS.length - 1) {
       setCurrentIndex((prev) => prev + 1);
     } else {
       setScreen('result');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
@@ -93,99 +102,83 @@ export function Gad7QuizPage() {
     setAnswers(new Array(GAD7_QUESTIONS.length).fill(null));
     setConsent(false);
     setScreen('intro');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const totalScore = answers.reduce((sum, v) => sum + (v || 0), 0);
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz',
+    optionCount: GAD7_OPTIONS.length,
+    onSelectIndex: (idx) => handleSelectOption(GAD7_OPTIONS[idx].value),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
+
+  const totalScore = answers.reduce<number>((sum, v) => sum + (v ?? 0), 0);
   const severity = getSeverity(totalScore);
+  const answeredCount = answers.filter((a) => a !== null).length;
 
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
-
-    saveAssessmentResult({
-      testType: 'GAD-7',
-      result: `${totalScore} - ${severity.label}`,
-    });
-  }, [screen, totalScore, severity.label]);
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'GAD-7',
+        result: `${totalScore} - ${severity.label}`,
+        details: buildStoredAssessmentDetails('GAD7', { score: totalScore, answers }),
+      }),
+    );
+  }, [screen, totalScore, severity.label, answers]);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '720px', margin: '0 auto' }}>
+    <main className="container dass21-page">
+      <div className="max-w-[780px] mx-auto">
+        <QuizBackLink />
 
-          <div className="mb-5">
-            <Link to="/assessments" className="back-link">
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              <span>بازگشت به لیست آزمون‌های روانشناسی</span>
-            </Link>
-          </div>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero testKey="GAD7" isLoggedIn={Boolean(user)} />
 
-          {screen === 'intro' && (
-            <Reveal className="dass-card">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان تقریبی: ۲ دقیقه</span>
-                <span className="pill">۷ سؤال</span>
-                <span className="pill">رایگان</span>
-              </div>
-              <h1 className="dass-title">آزمون GAD-7 (غربالگری اضطراب فراگیر)</h1>
-              <p className="dass-subtitle">
-                این آزمون میزان نشانه‌های اضطراب فراگیر شما را در دو هفته‌ی اخیر می‌سنجد و یک تصویر کلی از سطح اضطراب فعلی‌تان به شما می‌دهد.
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                می‌پذیرم که این آزمون جنبه‌ی غربالگری دارد و نتیجه‌ی آن را به‌عنوان تشخیص قطعی تلقی نمی‌کنم.
+              </span>
+            </label>
+
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون GAD-7' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
+
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="GAD7"
+              currentIndex={currentIndex}
+              totalQuestions={GAD7_QUESTIONS.length}
+              answeredCount={answeredCount}
+            />
+
+            <div key={currentIndex} className="pnh-question-fade">
+              <p className="text-xs font-semibold text-[var(--pnh-text-muted)] mb-2">
+                در طول دو هفته گذشته، هر چند وقت یک‌بار مورد زیر شما را آزار داده است؟
               </p>
-              <Alert tone="warning" className="mb-4">
-                این آزمون یک ابزار <strong>غربالگری</strong> است، نه تشخیصی. نتیجه‌ی آن جایگزین ارزیابی روان‌شناس یا روان‌پزشک نیست.
-              </Alert>
-              {!user && (
-                <Alert tone="info" className="mb-4">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>
-                      برای شرکت در آزمون و ذخیره نتیجه در پنل کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
-                    </span>
-                  </span>
-                </Alert>
-              )}
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  می‌پذیرم که این آزمون جنبه‌ی غربالگری دارد و نتیجه‌ی آن را به‌عنوان تشخیص قطعی تلقی نمی‌کنم.
-                </span>
-              </label>
-              <button
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{ marginTop: '20px', width: '100%', justifyContent: 'center' }}
-              >
-                {user ? 'شروع آزمون' : 'ورود / ثبت‌نام برای شروع آزمون'}
-              </button>
-            </Reveal>
-          )}
-
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              <div className="progress-header">
-                <span>سؤال {currentIndex + 1} از {GAD7_QUESTIONS.length}</span>
-                <span>{Math.round(((currentIndex + 1) / GAD7_QUESTIONS.length) * 100)}٪</span>
-              </div>
-              <div className="progress-bar-bg">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${((currentIndex + 1) / GAD7_QUESTIONS.length) * 100}%` }}
-                />
-              </div>
-
-              <div className="question-text">
-                {GAD7_QUESTIONS[currentIndex].text}
-              </div>
+              <h2 className="question-text">{GAD7_QUESTIONS[currentIndex].text}</h2>
 
               <div className="options-group">
-                {GAD7_OPTIONS.map((opt) => {
+                {GAD7_OPTIONS.map((opt, idx) => {
                   const isSelected = answers[currentIndex] === opt.value;
                   return (
                     <button
@@ -194,96 +187,77 @@ export function Gad7QuizPage() {
                       className={`option-btn ${isSelected ? 'selected' : ''}`}
                       onClick={() => handleSelectOption(opt.value)}
                     >
-                      <span className="option-radio">{isSelected ? '✓' : ''}</span>
+                      <span className="option-radio">
+                        {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                      </span>
                       <span className="option-label">{opt.label}</span>
+                      <span className="option-scale-dots" aria-hidden="true">
+                        {GAD7_OPTIONS.map((_, dotIdx) => (
+                          <span
+                            key={dotIdx}
+                            className={`option-scale-dot ${dotIdx <= idx ? 'filled' : ''}`}
+                          />
+                        ))}
+                      </span>
                     </button>
                   );
                 })}
               </div>
+            </div>
 
-              <div className="quiz-nav-row">
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  style={{ opacity: currentIndex === 0 ? 0.3 : 1 }}
-                >
-                  سؤال قبل
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={handleNext}
-                  disabled={answers[currentIndex] === null}
-                >
-                  {currentIndex === GAD7_QUESTIONS.length - 1 ? 'مشاهده‌ی نتیجه' : 'سؤال بعد'}
-                </button>
-              </div>
-            </Reveal>
-          )}
+            <div className="quiz-nav-row">
+              <button
+                type="button"
+                className="btn-outline-pill"
+                onClick={handlePrev}
+                disabled={currentIndex === 0}
+              >
+                سؤال قبل
+              </button>
+              <button
+                type="button"
+                className="btn-primary-pill"
+                onClick={handleNext}
+                disabled={answers[currentIndex] === null}
+              >
+                {currentIndex === GAD7_QUESTIONS.length - 1 ? 'مشاهده کارنامه علمی' : 'سؤال بعد'}
+              </button>
+            </div>
 
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              {/* Visible only in print mode */}
-              <div className="print-header-brand">
-                <div>
-                  <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>پناه | گزارش ارزیابی روان‌شناختی</h2>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>آزمون غربالگری اضطراب فراگیر (GAD-7)</p>
+            <div className="quiz-keyboard-hint">
+              <span>کلیدهای ۱ تا ۴ برای انتخاب سریع گزینه · کلید Enter برای ادامه</span>
+            </div>
+          </Reveal>
+        )}
+
+        {screen === 'result' && (
+          <Reveal className="dass-card">
+            <QuizPrintHeader testKey="GAD7" />
+
+            <h1 className="dass-title">کارنامه و تحلیل علمی اضطراب فراگیر (GAD-7)</h1>
+            <p className="dass-subtitle">
+              برآورد شدت نگرانی فراگیر و تنش عصبی بر اساس پاسخ‌های دو هفته اخیر شما.
+            </p>
+
+            <div className="result-grid">
+              <div className="result-item">
+                <div className="result-scale-label">نمره کل GAD-7</div>
+                <div className="result-score-text">
+                  {totalScore.toLocaleString('fa-IR')} از ۲۱
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'left' }}>
-                  تاریخ: {new Date().toLocaleDateString('fa-IR')}
-                </div>
+                <div className={`level-badge ${severity.cls}`}>{severity.label}</div>
               </div>
+            </div>
 
-              <h1 className="dass-title">نتیجه‌ی آزمون شما</h1>
-              <p className="dass-subtitle">
-                این نتیجه بر اساس پاسخ‌های شما محاسبه شده است.
-              </p>
+            <SmartAnalysisCard testType="GAD7" data={{ score: totalScore, answers }} />
 
-              <div className="result-grid">
-                <div className="result-item">
-                  <div>
-                    <div className="result-scale-label">سطح اضطراب</div>
-                    <div className="result-score-text">نمره: {totalScore} از ۲۱</div>
-                  </div>
-                  <div className={`level-badge ${severity.cls}`}>{severity.label}</div>
-                </div>
-              </div>
-
-              {severity.cls === 'level-severe' && (
-                <div className="dass-warn-box">
-                  نمره‌ی شما در محدوده‌ی نسبتاً بالایی قرار دارد. توصیه می‌شود در اسرع وقت با یک روان‌شناس یا روان‌پزشک متخصص صحبت کنید.
-                </div>
-              )}
-
-              <SmartAnalysisCard testType="GAD7" data={{ score: totalScore }} />
-
-              <div className="dass-cta-box">
-                <h3>می‌خواهید در این مسیر تنها نباشید؟</h3>
-                <p>می‌توانید نتیجه‌ی این آزمون را با یکی از روان‌شناسان پناه در میان بگذارید.</p>
-                <button
-                  className="btn-primary-pill light-btn"
-                  onClick={() => navigate('/assessments')}
-                >
-                  رزرو مشاوره
-                </button>
-              </div>
-
-              <div style={{ marginTop: '24px', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }} className="no-print">
-                <button type="button" className="btn-outline-pill" onClick={() => window.print()}>
-                  🖨️ چاپ / ذخیره فایل PDF
-                </button>
-                <button type="button" className="btn-outline-pill" onClick={handleRestart}>
-                  شروع دوباره‌ی آزمون
-                </button>
-              </div>
-            </Reveal>
-          )}
-
-        </div>
-      </main>
-      <Footer showCollabNote={false} isShort={true} />
-    </>
+            <QuizResultFooter
+              ctaTitle="می‌خواهید ریشه‌های نگرانی را با آرامش در جلسه درمان بررسی کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

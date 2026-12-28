@@ -1,10 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Check, Layers } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import {
+  NEO_240_FACETS,
+  scoreNeo240,
+  type NeoDomainCode,
+} from '../assessments/neo240Scoring';
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
+import { Alert } from '../ui';
 
 /* =========================================================================
    ۱. بانک ۲۴۰ گویه آزمون شخصیت NEO (فرم جامع NEO PI-R)
@@ -253,64 +269,14 @@ export const NEO_240_QUESTIONS: string[] = [
   'من قبل از پاسخ دادن به هر سؤال به دقت درباره آن فکر می‌کنم.',
 ];
 
-export interface NeoFacet {
-  code: string;
-  name: string;
-  domain: 'N' | 'E' | 'O' | 'A' | 'C';
-  items: number[];
-  reverse: boolean;
-  description: string;
-}
-
-export const NEO_FACETS: NeoFacet[] = [
-  // روان‌نژندی (N)
-  { code: 'N1', name: 'اضطراب', domain: 'N', items: [1, 31, 61, 91, 121, 151, 181, 211], reverse: false, description: 'گرایش به نگرانی، تنش و تجربه اضطراب و دلشوره.' },
-  { code: 'N2', name: 'پرخاشگری و خشم', domain: 'N', items: [2, 32, 62, 92, 122, 152, 182, 212], reverse: true, description: 'نحوه تجربه و ابراز خشم، ناکامی و کینه.' },
-  { code: 'N3', name: 'افسردگی', domain: 'N', items: [3, 33, 63, 93, 123, 153, 183, 213], reverse: false, description: 'گرایش به غم، ناامیدی، تنهایی و احساس گناه.' },
-  { code: 'N4', name: 'هشیاری نسبت به خود (شرم)', domain: 'N', items: [4, 34, 64, 94, 124, 154, 184, 214], reverse: true, description: 'میزان راحتی فرد در موقعیت‌های بین‌فردی و حساسیت به قضاوت.' },
-  { code: 'N5', name: 'تکانشگری و وسوسه', domain: 'N', items: [5, 35, 65, 95, 125, 155, 185, 215], reverse: false, description: 'میزان دشواری در مهار تکانه‌ها، هوس‌ها و خواست‌های آنی.' },
-  { code: 'N6', name: 'آسیب‌پذیری به استرس', domain: 'N', items: [6, 36, 66, 96, 126, 156, 186, 216], reverse: true, description: 'توان سازگاری و مقابله مؤثر با فشار روانی و استرس روزمره.' },
-
-  // برون‌گرایی (E)
-  { code: 'E1', name: 'صمیمیت و گرمی', domain: 'E', items: [7, 37, 67, 97, 127, 157, 187, 217], reverse: false, description: 'گرمی، صمیمیت و سهولت در برقراری پیوند عاطفی با دیگران.' },
-  { code: 'E2', name: 'جمع‌گرایی', domain: 'E', items: [8, 38, 68, 98, 128, 158, 188, 218], reverse: true, description: 'علاقه به جمع، میهمانی، معاشرت و حضور فعال اجتماعی.' },
-  { code: 'E3', name: 'قاطعیت و ابراز وجود', domain: 'E', items: [9, 39, 69, 99, 129, 159, 189, 219], reverse: false, description: 'جرأت‌مندی، پیش‌قدمی در صحبت و پذیرش نقش رهبری.' },
-  { code: 'E4', name: 'فعالیت و پویایی', domain: 'E', items: [10, 40, 70, 100, 130, 160, 190, 220], reverse: true, description: 'سطح انرژی، سرعت در عمل و تمایل به فعالیت مداوم.' },
-  { code: 'E5', name: 'هیجان‌خواهی', domain: 'E', items: [11, 41, 71, 101, 131, 161, 191, 221], reverse: false, description: 'نیاز به تحریک، هیجان و حضور در محیط‌های پرتحرک.' },
-  { code: 'E6', name: 'هیجان‌های مثبت', domain: 'E', items: [12, 42, 72, 102, 132, 162, 192, 222], reverse: true, description: 'تمایل به تجربه شادی، لذت، شور زندگی و خوش‌بینی.' },
-
-  // گشودگی و انعطاف‌پذیری (O)
-  { code: 'O1', name: 'تخیل و رؤیاپردازی', domain: 'O', items: [13, 43, 73, 103, 133, 163, 193, 223], reverse: false, description: 'زندگی تخیلی زنده و قدرت تصویرسازی ذهنی خلاق.' },
-  { code: 'O2', name: 'زیباپسندی و هنر', domain: 'O', items: [14, 44, 74, 104, 134, 164, 194, 224], reverse: true, description: 'توجه و کشش عمیق نسبت به هنر، موسیقی، شعر و زیبایی طبیعت.' },
-  { code: 'O3', name: 'احساسات و عواطف', domain: 'O', items: [15, 45, 75, 105, 135, 165, 195, 225], reverse: false, description: 'عمق و آگاهی دقیق از حالات هیجانی و عواطف خود و دیگران.' },
-  { code: 'O4', name: 'کنش‌ها و تنوع‌طلبی', domain: 'O', items: [16, 46, 76, 106, 136, 166, 196, 226], reverse: true, description: 'علاقه به تنوع، امتحان غذاها، سفرها و تجربه‌های تازه.' },
-  { code: 'O5', name: 'عقاید و ایده‌ها', domain: 'O', items: [17, 47, 77, 107, 137, 167, 197, 227], reverse: false, description: 'کنجکاوی فکری و علاقه به حل معماها و مباحث انتزاعی و فلسفی.' },
-  { code: 'O6', name: 'ارزش‌ها و بازنگری', domain: 'O', items: [18, 48, 78, 108, 138, 168, 198, 228], reverse: true, description: 'آمادگی برای بازبینی سنت‌ها و پذیرش دیدگاه‌ها و تنوع‌های اجتماعی.' },
-
-  // دلپذیر بودن / توافق‌پذیری (A)
-  { code: 'A1', name: 'اعتماد به دیگران', domain: 'A', items: [19, 49, 79, 109, 139, 169, 199, 229], reverse: false, description: 'باور به حسن نیت و صداقت مردم در برابر بدگمانی.' },
-  { code: 'A2', name: 'سادگی و بی‌غل‌وغشی', domain: 'A', items: [20, 50, 80, 110, 140, 170, 200, 230], reverse: true, description: 'رک‌گویی، صراحت و عدم تمایل به فریب یا چرب‌زبانی.' },
-  { code: 'A3', name: 'نوع‌دوستی و ایثار', domain: 'A', items: [21, 51, 81, 111, 141, 171, 201, 231], reverse: false, description: 'اهمیت دادن فعال به رفاه دیگران و تمایل به کمک و نیکوکاری.' },
-  { code: 'A4', name: 'تبعیت و همسازی', domain: 'A', items: [22, 52, 82, 112, 142, 172, 202, 232], reverse: true, description: 'مهار تعارض و پرخاشگری و ترجیح بخشش و سازش بر درگیری.' },
-  { code: 'A5', name: 'تواضع و فروتنی', domain: 'A', items: [23, 53, 83, 113, 143, 173, 203, 233], reverse: false, description: 'فروتنی، دوری از تکبر و عدم برترپنداری خود نسبت به مردم.' },
-  { code: 'A6', name: 'درک دیگران و نرم‌دلی', domain: 'A', items: [24, 54, 84, 114, 144, 174, 204, 234], reverse: true, description: 'همدلی، عطوفت قلبی و توجه به نیازهای انسانی و آسیب‌دیدگان.' },
-
-  // باوجدان بودن / مسئولیت‌پذیری (C)
-  { code: 'C1', name: 'کفایت و شایستگی', domain: 'C', items: [25, 55, 85, 115, 145, 175, 205, 235], reverse: false, description: 'احساس توانمندی، عقل سلیم و اتکای به خود در مواجهه با امور.' },
-  { code: 'C2', name: 'نظم و ترتیب', domain: 'C', items: [26, 56, 86, 116, 146, 176, 206, 236], reverse: true, description: 'پاکیزگی، سامان‌دهی محیط و زمان‌بندی منظم کارهای شخصی.' },
-  { code: 'C3', name: 'وظیفه‌شناسی و پایبندی', domain: 'C', items: [27, 57, 87, 117, 147, 177, 207, 237], reverse: false, description: 'پایبندی جدی به اصول اخلاقی، تعهدات، قول‌ها و وظایف شغلی.' },
-  { code: 'C4', name: 'تلاش برای موفقیت', domain: 'C', items: [28, 58, 88, 118, 148, 178, 208, 238], reverse: true, description: 'سطح انگیزه و پشتکار برای رسیدن به اهداف بلندمدت و پیشرفت.' },
-  { code: 'C5', name: 'خویشتن‌داری و استمرار', domain: 'C', items: [29, 59, 89, 119, 149, 179, 209, 239], reverse: false, description: 'توانایی آغاز به موقع کارها و به پایان رساندن آن‌ها با وجود خستگی.' },
-  { code: 'C6', name: 'تأمل و احتیاط در تصمیم', domain: 'C', items: [30, 60, 90, 120, 150, 180, 210, 240], reverse: true, description: 'فکر کردن همه‌جانبه پیش از عمل و پرهیز از تصمیم‌های شتاب‌زده.' },
-];
+export const NEO_FACETS = NEO_240_FACETS;
 
 export const NEO_DOMAINS_INFO: Record<
-  'N' | 'E' | 'O' | 'A' | 'C',
+  NeoDomainCode,
   {
-    code: 'N' | 'E' | 'O' | 'A' | 'C';
+    code: NeoDomainCode;
     name: string;
     persianName: string;
-    color: string;
     high: string;
     mid: string;
     low: string;
@@ -320,17 +286,15 @@ export const NEO_DOMAINS_INFO: Record<
     code: 'N',
     name: 'Neuroticism',
     persianName: 'روان‌نژندی / حساسیت هیجانی',
-    color: '#9e6277',
-    high: 'گرایش به تجربه هیجان‌های منفی مانند اضطراب، غم، خشم، احساس گناه و آسیب‌پذیری بیشتر در برابر فشارهای روانی روزمره.',
-    mid: 'ثبات هیجانی در حد متعادل جامعه؛ شدت واکنش‌ها متناسب با موقعیت و رویدادهای زندگی تغییر می‌کند.',
-    low: 'ثبات عاطفی و آرامش بالا، انعطاف در برابر فشارها و گرایش کمتر به احساس اضطراب و آشفتگی.',
+    high: 'حساسیت بالاتر نسبت به استرس و تجربه عمیق‌تر هیجان‌هایی مانند اضطراب، ناکامی و خودانتقادی.',
+    mid: 'ثبات هیجانی متعادل؛ شدت واکنش‌ها متناسب با شرایط واقعی زندگی تغییر می‌کند.',
+    low: 'ثبات عاطفی و آرامش بالا، انعطاف در برابر فشارها و گرایش کمتر به آشفتگی.',
   },
   E: {
     code: 'E',
     name: 'Extraversion',
     persianName: 'برون‌گرایی / جامعه‌پذیری',
-    color: '#4f7d96',
-    high: 'گرایش فراوان به معاشرت، تحرک، حضور در جمع، ابراز وجود، ارتباطات گسترده و تجربه شور و هیجان مثبت.',
+    high: 'گرایش بالا به معاشرت، پویایی، ابراز وجود، ارتباطات گسترده و تجربه شور و هیجان مثبت.',
     mid: 'تعادل مناسب میان حضور اجتماعی و نیاز به خلوت فردی متناسب با شرایط.',
     low: 'گرایش به آرامش، خلوت، استقلال و فعالیت‌های فردی عمیق؛ تمرکز بیشتر بر دنیای درونی.',
   },
@@ -338,37 +302,34 @@ export const NEO_DOMAINS_INFO: Record<
     code: 'O',
     name: 'Openness to Experience',
     persianName: 'گشودگی به تجربه / انعطاف‌پذیری',
-    color: '#4d8a6b',
-    high: 'کنجکاوی ذهنی فراوان، تخیل پویا، علاقه عمیق به هنر و تنوع، و استقبال از دیدگاه‌ها و ایده‌های نوآورانه.',
-    mid: 'ترکیب متوازنی از علاقه به تجربه‌های جدید همراه با احترام به روش‌های تثبیت‌شده و ساختاریافته.',
-    low: 'ترجیح روش‌های عملی، سنتی، مانوس و قابل پیش‌بینی؛ پرهیز از پیچیدگی‌های انتزاعی.',
+    high: 'کنجکاوی ذهنی فراوان، تخیل پویا، علاقه عمیق به هنر و استقبال از ایده‌های نوآورانه.',
+    mid: 'ترکیب متوازنی از علاقه به تجربه‌های تازه همراه با احترام به روش‌های تثبیت‌شده.',
+    low: 'ترجیح روش‌های عملی، مأنوس و قابل پیش‌بینی؛ تمرکز بر کاربرد عینی امور.',
   },
   A: {
     code: 'A',
     name: 'Agreeableness',
     persianName: 'دلپذیر بودن / توافق‌پذیری',
-    color: '#b57c39',
-    high: 'همدلی بالا، نوع‌دوستی، اعتماد به دیگران، همکاری صمیمانه، صداقت و توجه عمیق به احساسات دیگران.',
-    mid: 'توافق‌پذیری متعادل؛ فرد بسته به مصلحت و زمینه بین منافع فردی و جمعی توازن برقرار می‌کند.',
-    low: 'استقلال فکری و رفتاری، روحیه رقابتی و عمل‌گرایی منتقدانه در روابط بین‌فردی.',
+    high: 'همدلی بالا، نوع‌دوستی، اعتماد به دیگران، همکاری صمیمانه و توجه عمیق به احساسات دیگران.',
+    mid: 'توافق‌پذیری متعادل؛ ایجاد توازن میان منافع فردی و جمعی متناسب با موقعیت.',
+    low: 'استقلال فکری و رفتاری، صراحت و نگاه تحلیلی-رقابتی در روابط بین‌فردی.',
   },
   C: {
     code: 'C',
     name: 'Conscientiousness',
     persianName: 'باوجدان بودن / مسئولیت‌پذیری',
-    color: '#a04848',
-    high: 'هدف‌مندی، پشتکار و انضباط قوی، برنامه‌ریزی دقیق، وقت‌شناسی و وفاداری کامل به وظایف و تعهدات.',
-    mid: 'سطح مطلوبی از مسئولیت‌پذیری و سازمان‌دهی بدون وسواس‌زدگی یا کمال‌گرایی افراطی.',
-    low: 'انعطاف‌پذیری و راحتی در کارها، استقبال از کارهای بدون برنامه قبلی و گاهی تعلل در امور روزمره.',
+    high: 'هدف‌مندی، پشتکار، برنامه‌ریزی دقیق، وقت‌شناسی و پایبندی بالا به تعهدات.',
+    mid: 'سطح مطلوبی از مسئولیت‌پذیری و سازمان‌دهی بدون کمال‌گرایی افراطی.',
+    low: 'انعطاف‌پذیری بالا، خودجوشی در عمل و نیاز بیشتر به ساختارهای بیرونی سبک.',
   },
 };
 
 export const NEO_OPTIONS = [
-  { val: 4, label: 'کاملاً موافقم', sub: 'کاملاً با این عبارت موافقم' },
-  { val: 3, label: 'موافقم', sub: 'تا حد زیادی موافقم' },
+  { val: 4, label: 'کاملاً موافقم', sub: 'کاملاً با ویژگی من هم‌خوان است' },
+  { val: 3, label: 'موافقم', sub: 'تا حد زیادی صادق است' },
   { val: 2, label: 'نظری ندارم', sub: 'خنثی یا بینابین' },
-  { val: 1, label: 'مخالفم', sub: 'تا حد زیادی مخالفم' },
-  { val: 0, label: 'کاملاً مخالفم', sub: 'به هیچ وجه قبول ندارم' },
+  { val: 1, label: 'مخالفم', sub: 'تا حد زیادی صادق نیست' },
+  { val: 0, label: 'کاملاً مخالفم', sub: 'اصلاً با ویژگی من هم‌خوان نیست' },
 ];
 
 export function NeoQuizPage() {
@@ -378,10 +339,20 @@ export function NeoQuizPage() {
   const resultSavedRef = useRef(false);
 
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
+  const [shownMilestones, setShownMilestones] = useState<number[]>([]);
+  const [notice, setNotice] = useState('');
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<(number | null)[]>(
-    new Array(NEO_240_QUESTIONS.length).fill(null)
+    new Array(NEO_240_QUESTIONS.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<number | null>(
+    'NEO240',
+    user?.id,
+    NEO_240_QUESTIONS.length,
+    Boolean(user),
   );
 
   const handleStart = () => {
@@ -396,45 +367,71 @@ export function NeoQuizPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const advanceTo = (nextIdx: number, latestAnswers: (number | null)[]) => {
+    setCurrentIndex(nextIdx);
+    persistDraft(latestAnswers, nextIdx);
+    if (nextIdx > 0 && nextIdx % 30 === 0 && !shownMilestones.includes(nextIdx)) {
+      setShownMilestones((prev) => [...prev, nextIdx]);
+      setShowBreak(true);
+    }
+  };
+
   const handleSelectOption = (val: number) => {
+    setNotice('');
     const updated = [...answers];
     updated[currentIndex] = val;
     setAnswers(updated);
+    persistDraft(updated, currentIndex);
 
     if (currentIndex < NEO_240_QUESTIONS.length - 1) {
-      setTimeout(() => {
-        setCurrentIndex((prev) => prev + 1);
-      }, 200);
+      const targetNext = currentIndex + 1;
+      window.setTimeout(() => {
+        advanceTo(targetNext, updated);
+      }, 220);
     }
   };
 
   const handleNext = () => {
     if (answers[currentIndex] === null) {
-      alert('لطفاً پیش از رفتن به مرحله بعد، یکی از گزینه‌ها را برای این سؤال انتخاب فرمایید.');
+      setNotice('لطفاً یکی از گزینه‌ها را برای این عبارت انتخاب فرمایید.');
       return;
     }
+    setNotice('');
     if (currentIndex < NEO_240_QUESTIONS.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      advanceTo(currentIndex + 1, answers);
     } else {
       const unanswered = answers.findIndex((a) => a === null);
       if (unanswered !== -1) {
-        alert(`سؤال شماره ${unanswered + 1} هنوز بدون پاسخ مانده است.`);
+        setNotice(`سؤال شماره ${(unanswered + 1).toLocaleString('fa-IR')} هنوز بی‌پاسخ مانده است.`);
         setCurrentIndex(unanswered);
         return;
       }
+      clearDraft();
       setScreen('result');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    setNotice('');
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
     resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setShownMilestones([]);
+    setNotice('');
     setCurrentIndex(0);
     setAnswers(new Array(NEO_240_QUESTIONS.length).fill(null));
     setConsent(false);
@@ -442,833 +439,343 @@ export function NeoQuizPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // بررسی اعتبار پاسخنامه (Validity Analysis)
-  const missingCount = answers.filter((v) => v === null).length;
-  const agreeCount = answers.filter((v) => v === 3 || v === 4).length;
-  const limits: Record<number, number> = { 0: 6, 1: 9, 2: 10, 3: 14, 4: 9 };
-  const randomFlags: number[] = [];
-  let maxRun = 0;
-  let runVal: number | null = null;
-  let runCount = 0;
-
-  answers.forEach((v) => {
-    if (v === runVal) {
-      runCount++;
-    } else {
-      runVal = v;
-      runCount = 1;
-    }
-    maxRun = Math.max(maxRun, runCount);
-    if (v !== null && runCount > limits[v] && !randomFlags.includes(v)) {
-      randomFlags.push(v);
-    }
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: NEO_OPTIONS.length,
+    onSelectIndex: (idx) => handleSelectOption(NEO_OPTIONS[idx].val),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
   });
 
-  const isInvalid = missingCount > 41 || randomFlags.length > 0;
-  const hasAgreementWarning = agreeCount > 150 || agreeCount <= 50;
-
-  // محاسبه نمرات ۳۰ خرده‌مقیاس (Facets)
-  const facetScores: Record<string, number> = {};
-  NEO_FACETS.forEach((f) => {
-    facetScores[f.code] = f.items.reduce((sum, itemNum) => {
-      const ansVal = answers[itemNum - 1] ?? 0;
-      return sum + (f.reverse ? 4 - ansVal : ansVal);
-    }, 0);
-  });
-
-  // محاسبه نمرات ۵ بُعد اصلی (Domains: N, E, O, A, C)
-  const domainOrder: Array<'N' | 'E' | 'O' | 'A' | 'C'> = ['N', 'E', 'O', 'A', 'C'];
-  const domainScores: Record<'N' | 'E' | 'O' | 'A' | 'C', number> = {
-    N: 0,
-    E: 0,
-    O: 0,
-    A: 0,
-    C: 0,
-  };
-
-  domainOrder.forEach((d) => {
-    domainScores[d] = NEO_FACETS.filter((f) => f.domain === d).reduce(
-      (sum, f) => sum + facetScores[f.code],
-      0
-    );
-  });
+  // Verified Costa & McCrae Form S scoring (exact per-item facet & reverse keying)
+  const { facetScores, domainScores, validity } = scoreNeo240(answers);
+  const domainOrder: NeoDomainCode[] = ['N', 'E', 'O', 'A', 'C'];
 
   const getDomainCategory = (sc: number) => {
-    if (sc < 65) return 'پایین';
-    if (sc < 130) return 'متوسط';
+    if (sc < 73) return 'پایین';
+    if (sc <= 119) return 'متوسط';
     return 'بالا';
   };
 
   const getFacetCategory = (sc: number) => {
-    if (sc < 10) return 'پایین';
-    if (sc < 20) return 'متوسط';
+    if (sc <= 10) return 'پایین';
+    if (sc < 22) return 'متوسط';
     return 'بالا';
   };
 
   const answeredCount = answers.filter((a) => a !== null).length;
   const currentQuestionText = NEO_240_QUESTIONS[currentIndex];
 
-  // یافتن فاست و حوزه متناظر با سؤال جاری
-  const currentFacetIndex = currentIndex % 30;
-  const currentFacet = NEO_FACETS[currentFacetIndex];
-  const currentDomain = NEO_DOMAINS_INFO[currentFacet.domain];
-
-  // ذخیره خودکار در Supabase
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
 
     const resultSummary = `عوامل پنج‌گانه: روان‌نژندی (N: ${domainScores.N}/۱۹۲ - ${getDomainCategory(
-      domainScores.N
+      domainScores.N,
     )}) | برون‌گرایی (E: ${domainScores.E}/۱۹۲ - ${getDomainCategory(
-      domainScores.E
+      domainScores.E,
     )}) | گشودگی (O: ${domainScores.O}/۱۹۲ - ${getDomainCategory(
-      domainScores.O
+      domainScores.O,
     )}) | توافق‌پذیری (A: ${domainScores.A}/۱۹۲ - ${getDomainCategory(
-      domainScores.A
+      domainScores.A,
     )}) | مسئولیت‌پذیری (C: ${domainScores.C}/۱۹۲ - ${getDomainCategory(
-      domainScores.C
-    )}) | وضعیت اعتبار: ${isInvalid ? 'نامعتبر' : 'معتبر'}`;
+      domainScores.C,
+    )}) | وضعیت اعتبار: ${validity.isInvalid ? 'نامعتبر' : 'معتبر'}`;
 
-    saveAssessmentResult({
-      testType: 'NEO (پرسشنامه جامع ۲۴۰ سؤالی شخصیت)',
-      result: resultSummary,
-    });
-  }, [screen, domainScores, isInvalid]);
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'NEO (پرسشنامه جامع ۲۴۰ سؤالی شخصیت)',
+        result: resultSummary,
+        details: buildStoredAssessmentDetails('NEO240', {
+          domainScores,
+          facetScores,
+          validity,
+        }),
+      }),
+    );
+  }, [screen, domainScores.N, domainScores.E, domainScores.O, domainScores.A, domainScores.C, validity.isInvalid]);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '880px', margin: '0 auto' }}>
-          <div style={{ marginBottom: '20px' }}>
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
+    <main className="container dass21-page">
+      <div className="max-w-[880px] mx-auto">
+        <QuizBackLink />
 
-          {/* =========================================================
-              ۱. صفحه معرفی و دستورالعمل
-             ========================================================= */}
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان: ۳۰ الی ۴۵ دقیقه</span>
-                <span className="pill">۲۴۰ سؤال جامع</span>
-                <span className="pill">مدل پنج عاملی (Big Five / NEO PI-R)</span>
-                <span className="pill">۵ عامل اصلی + ۳۰ خرده‌مقیاس</span>
-              </div>
-
-              <h1 className="dass-title">آزمون جامع شخصیت NEO (فرم ۲۴۰ سؤالی)</h1>
-              <p className="dass-subtitle">
-                معتبرترین و دقیق‌ترین پرسشنامه روان‌سنجی شخصیت در جهان برای ارزیابی جامع ۵ بُعد بنیادین شخصیت و ۳۰ ویژگی رفتاری تخصصی
-              </p>
-
-              <div className="dass-disclaimer">
-                💡 در این پرسشنامه پاسخ «درست» یا «غلط» وجود ندارد؛ صادقانه‌ترین گزینه‌ای که بازتاب‌دهنده رفتار و احساسات واقعی شماست را انتخاب فرمایید.
-              </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-                  gap: '14px',
-                  margin: '22px 0',
-                }}
-              >
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '16px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>تعداد گویه‌ها</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۲۴۰ سؤال استاندارد
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '16px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>ابعاد بنیادین</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۵ عامل بزرگ (Big Five)
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '16px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>خرده‌مقیاس‌ها</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۳۰ ویژگی تخصصی
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '16px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>پایش اعتبار</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    سنجش یکنواختی و تصادفی
-                  </div>
-                </div>
-              </div>
-
-              {/* ابعاد پنج‌گانه */}
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  padding: '18px 20px',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '20px',
-                }}
-              >
-                <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '12px' }}>
-                  حوزه‌های پنج‌گانه سنجش در پرسشنامه NEO PI-R:
-                </h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)' }}>
-                  <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>۱. روان‌نژندی / ثبات هیجانی (N):</strong> سنجش میزان آسیب‌پذیری در برابر استرس، اضطراب، خشم، افسردگی، شرم و تکانشگری.
-                  </div>
-                  <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>۲. برون‌گرایی (E):</strong> سنجش میزان جامعه‌پذیری، صمیمیت، قاطعیت، پویایی و تجربه هیجانات شاداب و مثبت.
-                  </div>
-                  <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>۳. گشودگی به تجربه (O):</strong> سنجش وسعت تخیل، زیباشناسی، آگاهی از عواطف، کنجکاوی ذهنی و انعطاف در ارزش‌ها.
-                  </div>
-                  <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>۴. توافق‌پذیری و دلپذیر بودن (A):</strong> سنجش اعتماد به دیگران، صداقت و سادگی، نوع‌دوستی، فروتنی و نرم‌دلی.
-                  </div>
-                  <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>۵. باوجدان بودن / مسئولیت‌پذیری (C):</strong> سنجش حس کفایت، نظم و ترتیب، وظیفه‌شناسی، تلاش برای موفقیت و دوراندیشی.
-                  </div>
-                </div>
-              </div>
-
-              {!user && (
-                <div
-                  style={{
-                    marginBottom: '16px',
-                    padding: '12px 16px',
-                    borderRadius: '14px',
-                    background: 'var(--icon-bg)',
-                    border: '1px solid var(--border-glass)',
-                    fontSize: '14px',
-                    color: 'var(--text-primary)',
-                    textAlign: 'center',
-                  }}
-                >
-                  🔒 برای ذخیره کارنامه تخصصی در پرونده کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
-                </div>
-              )}
-
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  دستورالعمل آزمون را مطالعه نمودم و با تمرکز و صداقت آماده پاسخ‌گویی به ۲۴۰ سؤال هستم.
-                </span>
-              </label>
-
-              <button
-                type="button"
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{
-                  width: '100%',
-                  marginTop: '16px',
-                  opacity: !consent ? 0.6 : 1,
-                  cursor: !consent ? 'not-allowed' : 'pointer',
-                  fontSize: '16px',
-                  padding: '14px 28px',
-                }}
-              >
-                شروع آزمون جامع ۲۴۰ سؤالی NEO
-              </button>
-            </Reveal>
-          )}
-
-          {/* =========================================================
-              ۲. صفحه اجرای آزمون
-             ========================================================= */}
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              
-              {/* نوار پیشرفت */}
-              <div style={{ marginBottom: '22px' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '8px',
-                  }}
-                >
-                  <span>
-                    سؤال <strong style={{ color: 'var(--text-primary)' }}>{currentIndex + 1}</strong> از ۲۴۰
-                  </span>
-                  <span>{Math.round(((currentIndex + 1) / NEO_240_QUESTIONS.length) * 100)}٪</span>
-                </div>
-                <div className="progress-bar-track" style={{ height: '8px', background: 'var(--header-bg)' }}>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="NEO240"
+              disclaimerText="در این پرسشنامه پاسخ «درست» یا «غلط» وجود ندارد. چون این آزمون ۲۴۰ گویه دارد، در هر ۳۰ سؤال یک مکث کوتاه تنفسی برای آرامش ذهن پیش‌بینی شده و پاسخ‌های شما به‌صورت خودکار ذخیره می‌شوند."
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {domainOrder.map((dKey) => (
                   <div
-                    className="progress-bar-fill"
-                    style={{
-                      width: `${((currentIndex + 1) / NEO_240_QUESTIONS.length) * 100}%`,
-                      background: 'var(--color-primary)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* متن سؤال */}
-              <div style={{ minHeight: '270px' }}>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-                  <span
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      background: 'var(--icon-bg)',
-                      color: 'var(--color-primary-dark)',
-                      border: '1px solid var(--border-glass)',
-                    }}
+                    key={dKey}
+                    className="p-3 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-1"
                   >
-                    عامل: {currentDomain.persianName} ({currentDomain.code})
-                  </span>
-                  <span
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      background: 'var(--header-bg)',
-                      color: 'var(--text-secondary)',
-                      border: '1px solid var(--border-glass)',
-                    }}
+                    <span className="inline-block text-[11px] font-extrabold text-[var(--pnh-primary-text)]">
+                      عامل {dKey}
+                    </span>
+                    <div className="text-xs font-bold text-[var(--pnh-text)]">
+                      {NEO_DOMAINS_INFO[dKey].persianName}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </QuizIntroHero>
+
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                دستورالعمل آزمون را مطالعه کردم و با آرامش و صداقت آماده پاسخ‌گویی به ۲۴۰ سؤال هستم.
+              </span>
+            </label>
+
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون جامع ۲۴۰ سؤالی NEO PI-R' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
+
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="NEO240"
+              currentIndex={currentIndex}
+              totalQuestions={NEO_240_QUESTIONS.length}
+              answeredCount={answeredCount}
+              sectionLabel={`بخش ${Math.min(8, Math.floor(currentIndex / 30) + 1).toLocaleString('fa-IR')} از ۸`}
+              onOpenBreak={() => setShowBreak(true)}
+            />
+
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={NEO_240_QUESTIONS.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                {notice && (
+                  <Alert tone="warning" className="mb-4">
+                    {notice}
+                  </Alert>
+                )}
+
+                <div key={currentIndex} className="pnh-question-fade">
+                  <p className="text-xs font-semibold text-[var(--pnh-text-muted)] mb-2">
+                    تا چه اندازه این عبارت با ویژگی‌های معمول شخصیتی شما هم‌خوانی دارد؟
+                  </p>
+                  <h2 className="question-text">{currentQuestionText}</h2>
+
+                  <div className="options-group">
+                    {NEO_OPTIONS.map((opt, idx) => {
+                      const isSelected = answers[currentIndex] === opt.val;
+                      return (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelectOption(opt.val)}
+                        >
+                          <span className="option-radio">
+                            {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                          </span>
+                          <span className="option-label">
+                            <span className="block">{opt.label}</span>
+                            <span className="block text-xs font-normal text-[var(--pnh-text-muted)]">
+                              {opt.sub}
+                            </span>
+                          </span>
+                          <span className="option-scale-dots" aria-hidden="true">
+                            {NEO_OPTIONS.map((_, dotIdx) => (
+                              <span
+                                key={dotIdx}
+                                className={`option-scale-dot ${dotIdx <= 4 - idx ? 'filled' : ''}`}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
                   >
-                    خرده‌مقیاس {currentFacet.code}: {currentFacet.name}
-                  </span>
+                    سؤال قبلی
+                  </button>
+                  <button type="button" className="btn-primary-pill" onClick={handleNext}>
+                    {currentIndex === NEO_240_QUESTIONS.length - 1 ? 'مشاهده کارنامه و تفسیر علمی' : 'سؤال بعدی'}
+                  </button>
                 </div>
 
-                <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-                  تا چه اندازه این عبارت با ویژگی‌های شخصیتی شما همخوانی دارد؟
+                <div className="quiz-keyboard-hint">
+                  <span>کلیدهای ۱ تا ۵ برای انتخاب سریع گزینه · کلیدهای جهت‌دار برای جابه‌جایی</span>
                 </div>
 
-                <h2
-                  style={{
-                    fontSize: '19px',
-                    fontWeight: 800,
-                    color: 'var(--text-primary)',
-                    marginBottom: '22px',
-                    lineHeight: '1.7',
-                  }}
-                >
-                  {currentQuestionText}
-                </h2>
-
-                {/* گزینه‌های ۵ درجه‌ای */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {NEO_OPTIONS.map((opt) => {
-                    const isSelected = answers[currentIndex] === opt.val;
-                    return (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => handleSelectOption(opt.val)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '13px 18px',
-                          borderRadius: '14px',
-                          border: isSelected
-                            ? '2px solid var(--color-primary-dark)'
-                            : '1px solid var(--border-glass)',
-                          background: isSelected ? 'var(--badge-inperson-bg)' : 'var(--header-bg)',
-                          color: 'var(--text-primary)',
-                          cursor: 'pointer',
-                          textAlign: 'right',
-                          transition: 'all 0.2s ease',
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontSize: '14.5px', fontWeight: isSelected ? 700 : 500 }}>
-                            {opt.label}
-                          </div>
-                          <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                            {opt.sub}
-                          </div>
-                        </div>
-                        <span
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            padding: '3px 10px',
-                            borderRadius: '6px',
-                            background: isSelected ? 'var(--color-primary)' : 'var(--border-glass)',
-                            color: isSelected ? 'var(--bg-main)' : 'var(--text-secondary)',
-                          }}
+                <div className="mt-6 p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)]">
+                  <div className="flex justify-between text-xs font-bold text-[var(--pnh-text-muted)] mb-2.5">
+                    <span>دسترسی سریع به سؤالات (۲۴۰ گویه):</span>
+                    <span>
+                      {answeredCount.toLocaleString('fa-IR')} از ۲۴۰ پاسخ داده شده
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(30px,1fr))] gap-1 max-h-[150px] overflow-y-auto p-1">
+                    {NEO_240_QUESTIONS.map((_, idx) => {
+                      const isAnswered = answers[idx] !== null;
+                      const isCurrent = idx === currentIndex;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setCurrentIndex(idx)}
+                          className={`h-7 rounded-[5px] text-[10.5px] font-bold cursor-pointer border transition-colors ${
+                            isCurrent
+                              ? 'bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] border-transparent'
+                              : isAnswered
+                                ? 'bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border-[var(--pnh-success-border)]'
+                                : 'bg-[var(--pnh-surface)] text-[var(--pnh-text-muted)] border-[var(--pnh-border)]'
+                          }`}
                         >
-                          {opt.val} نمره
-                        </span>
-                      </button>
-                    );
-                  })}
+                          {(idx + 1).toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              </>
+            )}
+          </Reveal>
+        )}
 
-              {/* ناوبری */}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginTop: '28px',
-                  paddingTop: '20px',
-                  borderTop: '1px solid var(--border-glass)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  className="btn-outline-pill"
-                  style={{
-                    opacity: currentIndex === 0 ? 0.4 : 1,
-                    cursor: currentIndex === 0 ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  ← سؤال قبلی
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="btn-primary-pill"
-                >
-                  {currentIndex === NEO_240_QUESTIONS.length - 1 ? 'مشاهده کارنامه و تفسیر' : 'سؤال بعدی →'}
-                </button>
-              </div>
+        {screen === 'result' && (
+          <Reveal className="dass-card space-y-6">
+            <QuizPrintHeader testKey="NEO240" />
 
-              {/* دسترسی سریع به ۲۴۰ سؤال */}
-              <div
-                style={{
-                  marginTop: '26px',
-                  padding: '16px',
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '10px',
-                  }}
-                >
-                  <span>دسترسی سریع به سؤالات (۲۴۰ گویه):</span>
-                  <span>{answeredCount} از ۲۴۰ پاسخ داده شده</span>
-                </div>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(32px, 1fr))',
-                    gap: '4px',
-                    maxHeight: '160px',
-                    overflowY: 'auto',
-                    padding: '4px',
-                  }}
-                >
-                  {NEO_240_QUESTIONS.map((_, idx) => {
-                    const isAnswered = answers[idx] !== null;
-                    const isCurrent = idx === currentIndex;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setCurrentIndex(idx)}
-                        style={{
-                          height: '26px',
-                          borderRadius: '5px',
-                          border: isCurrent
-                            ? '2px solid var(--color-primary-dark)'
-                            : '1px solid var(--border-glass)',
-                          background: isCurrent
-                            ? 'var(--color-primary-dark)'
-                            : isAnswered
-                            ? 'var(--badge-inperson-bg)'
-                            : 'var(--bg-main)',
-                          color: isCurrent
-                            ? '#ffffff'
-                            : isAnswered
-                            ? 'var(--color-primary-dark)'
-                            : 'var(--text-secondary)',
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        {idx + 1}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </Reveal>
-          )}
+            <h1 className="dass-title">کارنامه جامع شخصیت NEO PI-R</h1>
+            <p className="dass-subtitle">
+              بر اساس کلید استاندارد کوستا و مک‌کری (فرم S)، نمرات ۵ عامل اصلی، ۳۰ خرده‌مقیاس و شاخص‌های اعتبارسنجی پاسخنامه محاسبه شده‌اند.
+            </p>
 
-          {/* =========================================================
-              ۳. صفحه کارنامه و گزارش جامع بالینی
-             ========================================================= */}
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              
-              {/* هدر کارنامه */}
-              <div
-                style={{
-                  borderRadius: '20px',
-                  padding: '30px 24px',
-                  textAlign: 'center',
-                  background: 'var(--header-bg)',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '26px',
-                }}
-              >
-                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  کارنامه جامع ارزیابی پنج عاملی شخصیت
-                </div>
-                <h2 style={{ fontSize: '26px', fontWeight: 900, color: 'var(--color-primary-dark)', marginBottom: '10px' }}>
-                  پروفایل شخصیتی NEO PI-R
-                </h2>
-                <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto' }}>
-                  بر اساس پاسخ‌های شما به ۲۴۰ گویه، نمرات حوزه‌های پنج‌گانه و ۳۰ ویژگی تخصصی شخصیت به صورت تفکیک‌شده محاسبه شده‌اند.
-                </p>
-              </div>
-
-              {/* جعبه اعتبارسنجی پاسخنامه */}
-              <div
-                style={{
-                  padding: '16px 20px',
-                  borderRadius: '16px',
-                  marginBottom: '26px',
-                  border: '1px solid var(--border-glass)',
-                  background: isInvalid ? 'var(--status-cancelled-bg)' : 'var(--badge-inperson-bg)',
-                  color: isInvalid ? 'var(--status-cancelled-text)' : 'var(--color-primary-dark)',
-                }}
-              >
-                <div style={{ fontWeight: 800, fontSize: '14.5px', marginBottom: '6px' }}>
-                  {isInvalid ? '⚠️ هشدار عدم کفایت اعتبار پاسخنامه' : '✓ پاسخنامه از نظر شاخص‌های روان‌سنجی معتبر و قابل تفسیر است'}
-                </div>
-                <div style={{ fontSize: '13px', lineHeight: '1.8' }}>
-                  {isInvalid ? (
-                    <div>
-                      {missingCount > 41 && `تعداد سؤالات بی‌پاسخ (${missingCount}) بیش از حد مجاز استاندارد (۴۱ سؤال) است. `}
-                      {randomFlags.length > 0 && 'الگوی پاسخ‌های متوالی یکسان از حدود تعیین‌شده عبور کرده که ممکن است نشان‌دهنده پاسخ‌دهی غیردقیق باشد.'}
+            {/* 5 Domains Summary Grid */}
+            <div className="result-grid">
+              {domainOrder.map((dKey) => {
+                const domain = NEO_DOMAINS_INFO[dKey];
+                const score = domainScores[dKey];
+                const cat = getDomainCategory(score);
+                return (
+                  <div key={dKey} className="result-item">
+                    <div className="result-scale-label">
+                      عامل {dKey}: {domain.persianName}
                     </div>
-                  ) : (
-                    <div>
-                      توزیع پاسخ‌ها دارای تنوع لازم بوده و آزمون فاقد الگوی تکراری غیرمجاز یا نقص اطلاعات است.
+                    <div className="result-score-text">
+                      {score.toLocaleString('fa-IR')} از ۱۹۲
                     </div>
-                  )}
-                  {hasAgreementWarning && (
-                    <div style={{ marginTop: '4px', opacity: 0.9 }}>
-                      توجه: تعداد گزینه‌های موافقم / کاملاً موافقم ({agreeCount} مورد) در محدوده هشدار سوگیری موافقت‌گرایی است و پیشنهاد می‌شود تفسیر با احتیاط بررسی شود.
-                    </div>
-                  )}
-                </div>
-              </div>
+                    <div className="level-badge level-normal">سطح {cat}</div>
+                  </div>
+                );
+              })}
+            </div>
 
-              {/* بخش ۱: ابعاد پنج‌گانه اصلی */}
-              <div style={{ marginBottom: '34px' }}>
-                <h3 style={{ fontSize: '17px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px' }}>
-                  🌟 نمایه ۵ بعد اصلی شخصیت (Big Five Domains)
-                </h3>
+            {/* Scientific Analysis Card (Validity + Radar + Circumplex + Facet Peaks + Therapist Brief) */}
+            <SmartAnalysisCard
+              testType="NEO240"
+              data={{
+                domainScores,
+                facetScores,
+                validity,
+              }}
+            />
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  {domainOrder.map((dKey) => {
-                    const domain = NEO_DOMAINS_INFO[dKey];
-                    const score = domainScores[dKey];
-                    const category = getDomainCategory(score);
-                    const pct = Math.min(100, Math.round((score / 192) * 100));
+            {/* Complete 30 Facets Breakdown */}
+            <div className="space-y-4 pt-2">
+              <h3 className="text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+                <Layers className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                <span>جدول تفصیلی ۳۰ خرده‌مقیاس تخصصی (Facets)</span>
+              </h3>
 
-                    const desc =
-                      category === 'بالا'
-                        ? domain.high
-                        : category === 'متوسط'
-                        ? domain.mid
-                        : domain.low;
-
-                    return (
-                      <div
-                        key={dKey}
-                        style={{
-                          background: 'var(--header-bg)',
-                          padding: '20px',
-                          borderRadius: '16px',
-                          border: '1px solid var(--border-glass)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                          <div>
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                fontWeight: 800,
-                                padding: '2px 8px',
-                                borderRadius: '6px',
-                                background: 'var(--icon-bg)',
-                                color: 'var(--color-primary-dark)',
-                                marginLeft: '8px',
-                              }}
-                            >
-                              عامل {dKey}
-                            </span>
-                            <strong style={{ fontSize: '16px', color: 'var(--text-primary)' }}>
-                              {domain.persianName}
-                            </strong>
-                          </div>
-
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span
-                              style={{
-                                fontSize: '12px',
-                                fontWeight: 700,
-                                padding: '4px 12px',
-                                borderRadius: '999px',
-                                background:
-                                  category === 'بالا'
-                                    ? 'var(--badge-inperson-bg)'
-                                    : category === 'متوسط'
-                                    ? 'var(--badge-online-bg)'
-                                    : 'var(--icon-bg)',
-                                color: 'var(--color-primary-dark)',
-                              }}
-                            >
-                              سطح {category}
-                            </span>
-                            <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)' }}>
-                              {score} <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>از ۱۹۲</span>
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* نوار پیشرفت */}
-                        <div style={{ height: '8px', borderRadius: '999px', background: 'var(--border-glass)', margin: '10px 0', overflow: 'hidden' }}>
-                          <div
-                            style={{
-                              height: '100%',
-                              width: `${pct}%`,
-                              background: domain.color,
-                              borderRadius: '999px',
-                              transition: 'width 0.4s ease',
-                            }}
-                          />
-                        </div>
-
-                        <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: '8px 0 0', lineHeight: '1.8' }}>
-                          {desc}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* بخش ۲: بررسی ۳۰ ویژگی و خرده‌مقیاس به تفکیک ۵ حوزه */}
-              <div style={{ marginBottom: '34px' }}>
-                <h3 style={{ fontSize: '17px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px' }}>
-                  🔍 تحلیل ۳۰ خرده‌مقیاس تخصصی شخصیت (Facets)
-                </h3>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                  {domainOrder.map((dKey) => {
-                    const domain = NEO_DOMAINS_INFO[dKey];
-                    const facetsInDomain = NEO_FACETS.filter((f) => f.domain === dKey);
-
-                    return (
-                      <div
-                        key={dKey}
-                        style={{
-                          background: 'var(--header-bg)',
-                          padding: '20px',
-                          borderRadius: '18px',
-                          border: '1px solid var(--border-glass)',
-                        }}
-                      >
-                        <h4
-                          style={{
-                            fontSize: '15.5px',
-                            fontWeight: 800,
-                            color: 'var(--color-primary-dark)',
-                            marginBottom: '14px',
-                            borderBottom: '1px solid var(--border-glass)',
-                            paddingBottom: '8px',
-                          }}
-                        >
+              <div className="space-y-4">
+                {domainOrder.map((dKey) => {
+                  const domain = NEO_DOMAINS_INFO[dKey];
+                  const facetsInDomain = NEO_240_FACETS.filter((f) => f.domain === dKey);
+                  return (
+                    <div
+                      key={dKey}
+                      className="p-5 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--pnh-divider)]">
+                        <h4 className="text-sm sm:text-base font-extrabold text-[var(--pnh-text)] m-0">
                           خرده‌مقیاس‌های {domain.persianName} ({dKey})
                         </h4>
-
-                        <div
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                            gap: '12px',
-                          }}
-                        >
-                          {facetsInDomain.map((f) => {
-                            const fScore = facetScores[f.code];
-                            const fCat = getFacetCategory(fScore);
-
-                            return (
-                              <div
-                                key={f.code}
-                                style={{
-                                  background: 'var(--bg-main)',
-                                  padding: '14px',
-                                  borderRadius: '12px',
-                                  border: '1px solid var(--border-glass)',
-                                }}
-                              >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                  <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>
-                                    {f.code}: {f.name}
-                                  </strong>
-                                  <span
-                                    style={{
-                                      fontSize: '11px',
-                                      fontWeight: 700,
-                                      padding: '2px 8px',
-                                      borderRadius: '6px',
-                                      background: 'var(--badge-inperson-bg)',
-                                      color: 'var(--color-primary-dark)',
-                                    }}
-                                  >
-                                    {fCat} ({fScore}/۳۲)
-                                  </span>
-                                </div>
-                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0, lineHeight: '1.6' }}>
-                                  {f.description}
-                                </p>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        <span className="text-xs font-bold text-[var(--pnh-primary-text)]">
+                          مجموع عامل: {domainScores[dKey].toLocaleString('fa-IR')} از ۱۹۲
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
 
-              {/* بخش ۳: تحلیل هوشمند هوش مصنوعی */}
-              <div style={{ marginBottom: '30px' }}>
-                <SmartAnalysisCard
-                  assessmentType="NEO (پرسشنامه جامع ۲۴۰ سؤالی شخصیت)"
-                  assessmentData={{
-                    domains: {
-                      neuroticism: { score: domainScores.N, max: 192, category: getDomainCategory(domainScores.N) },
-                      extraversion: { score: domainScores.E, max: 192, category: getDomainCategory(domainScores.E) },
-                      openness: { score: domainScores.O, max: 192, category: getDomainCategory(domainScores.O) },
-                      agreeableness: { score: domainScores.A, max: 192, category: getDomainCategory(domainScores.A) },
-                      conscientiousness: { score: domainScores.C, max: 192, category: getDomainCategory(domainScores.C) },
-                    },
-                    facetScores,
-                    validity: {
-                      isValid: !isInvalid,
-                      missing: missingCount,
-                      agreementCount: agreeCount,
-                    },
-                  }}
-                  score={domainScores.N}
-                  severity={getDomainCategory(domainScores.N)}
-                />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {facetsInDomain.map((f) => {
+                          const fScore = facetScores[f.code];
+                          const fCat = getFacetCategory(fScore);
+                          const fPct = Math.round((fScore / 32) * 100);
+                          return (
+                            <div
+                              key={f.code}
+                              className="p-3.5 rounded-[var(--pnh-radius-sm)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className="text-xs sm:text-sm text-[var(--pnh-text)]">
+                                  {f.code}: {f.name}
+                                </strong>
+                                <span className="px-2 py-0.5 rounded-full bg-[var(--pnh-surface-muted)] text-[11px] font-bold text-[var(--pnh-primary-text)] shrink-0">
+                                  {fCat} ({fScore.toLocaleString('fa-IR')}/۳۲)
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-[var(--pnh-surface-muted)] overflow-hidden" dir="ltr">
+                                <div
+                                  className="h-full rounded-full bg-[var(--pnh-primary-strong)]"
+                                  style={{ width: `${fPct}%` }}
+                                />
+                              </div>
+                              <p className="text-[11.5px] text-[var(--pnh-text-muted)] leading-relaxed m-0">
+                                {f.description}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* راهنمای بالینی و دکمه‌های پایانی */}
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  padding: '18px 20px',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '26px',
-                  fontSize: '13px',
-                  color: 'var(--text-secondary)',
-                  lineHeight: '1.8',
-                }}
-              >
-                ℹ️ <strong>نکته کاربردی درباره تفسیر آزمون:</strong> نمره بالا یا پایین در هیچ عاملی به تنهایی نشانگر اختلال نیست؛ بلکه توصیف‌کننده سبک‌های شخصیتی، ترجیحات رفتاری، شیوه تصمیم‌گیری و تمایلات ارتباطی منحصر‌به‌فرد شماست. روان‌شناسان و مشاوران پناه می‌توانند بر اساس تعامل این عوامل پنج‌گانه، نقشه رشد فردی و شغلی مناسب شما را طراحی نمایند.
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '12px',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button type="button" className="btn-outline-pill" onClick={handleRestart}>
-                    آزمون مجدد ↺
-                  </button>
-                  <button type="button" className="btn-outline-pill" onClick={() => window.print()}>
-                    🖨️ چاپ و ذخیره کارنامه
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <Link to="/assessment-results" className="btn-outline-pill">
-                    مشاهده سوابق در پرونده
-                  </Link>
-                  <Link to="/assessments" className="btn-primary-pill">
-                    لیست سایر آزمون‌ها →
-                  </Link>
-                </div>
-              </div>
-            </Reveal>
-          )}
-        </div>
-      </main>
-      <Footer />
-    </>
+            <QuizResultFooter
+              ctaTitle="می‌خواهید نقشه ۳۰ خرده‌مقیاس خود را در جلسه تخصصی بررسی کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

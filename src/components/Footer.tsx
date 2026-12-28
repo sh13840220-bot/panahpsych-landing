@@ -28,8 +28,14 @@ interface FooterProps {
   isShort?: boolean;
 }
 
-export function Footer({ showCollabNote = false, isShort = false, showPushPrompt = true }: FooterProps) {
-  const [sealLoaded, setSealLoaded] = React.useState(false);
+let cachedSealLoaded = false;
+
+export const Footer = React.memo(function Footer({
+  showCollabNote = false,
+  isShort = false,
+  showPushPrompt = true,
+}: FooterProps) {
+  const [sealLoaded, setSealLoaded] = React.useState(cachedSealLoaded);
   const [bugOpen, setBugOpen] = React.useState(false);
   const [pushState, setPushState] = React.useState<'idle' | 'granted' | 'denied'>(() =>
     isPushSupported() && Notification.permission === 'granted' ? 'granted' : 'idle',
@@ -321,8 +327,15 @@ export function Footer({ showCollabNote = false, isShort = false, showPushPrompt
                   height={84}
                   loading="lazy"
                   decoding="async"
-                  onLoad={(event) => setSealLoaded(event.currentTarget.naturalWidth > 1)}
-                  onError={() => setSealLoaded(false)}
+                  onLoad={(event) => {
+                    const ok = event.currentTarget.naturalWidth > 1;
+                    cachedSealLoaded = ok;
+                    setSealLoaded(ok);
+                  }}
+                  onError={() => {
+                    cachedSealLoaded = false;
+                    setSealLoaded(false);
+                  }}
                   style={{ cursor: 'pointer', display: sealLoaded ? 'block' : 'none' }}
                 />
                 {!sealLoaded && (
@@ -350,4 +363,4 @@ export function Footer({ showCollabNote = false, isShort = false, showPushPrompt
       </Suspense>
     </>
   );
-}
+});

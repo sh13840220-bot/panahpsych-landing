@@ -18,6 +18,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { NavSearch } from './NavSearch';
+import { bindPrefetch } from '../lib/routePrefetch';
 import { cn } from '../ui/cn';
 
 import panahLogoLight from '../assets/images/panah_logo_light.webp';
@@ -104,27 +105,26 @@ export const MobileMenu = React.memo(function MobileMenu({
   return (
     <div className="lg:hidden border-t border-[var(--pnh-divider)] px-3 pb-3 pt-2">
       <div className="flex flex-col gap-1">
-        <NavLink to="/booking" className={linkClass} onClick={onClose}>
+        <NavLink to="/booking" className={linkClass} onClick={onClose} {...bindPrefetch('/booking')}>
           رزرو نوبت مشاوره
         </NavLink>
-        <NavLink to="/collaboration" className={linkClass} onClick={onClose}>
+        <NavLink to="/collaboration" className={linkClass} onClick={onClose} {...bindPrefetch('/collaboration')}>
           همکاری
         </NavLink>
-        <NavLink to="/assessments" className={linkClass} onClick={onClose}>
+        <NavLink to="/assessments" className={linkClass} onClick={onClose} {...bindPrefetch('/assessments')}>
           آزمون‌های روانشناسی
         </NavLink>
-        <NavLink to="/workshops" className={linkClass} onClick={onClose}>
-          کارگاه‌ها
-        </NavLink>
-        <NavLink to="/surveys" className={linkClass} onClick={onClose}>
+        <NavLink to="/workshops" className={linkClass} onClick={onClose} {...bindPrefetch('/workshops')}>کارگاه‌ها</NavLink>
+        <NavLink to="/surveys" className={linkClass} onClick={onClose} {...bindPrefetch('/surveys')}>
           پرسشنامه‌های دانشجویی
         </NavLink>
-        <NavLink to="/articles" className={linkClass} onClick={onClose}>
+        <NavLink to="/articles" className={linkClass} onClick={onClose} {...bindPrefetch('/articles')}>
           مقالات
         </NavLink>
         <NavLink
           to={targetPath}
           onClick={onClose}
+          {...bindPrefetch(targetPath)}
           className="mt-1 flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-[var(--pnh-radius-pill)] bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] text-sm font-bold pnh-focus-ring"
         >
           <UserRound className="w-4 h-4" aria-hidden="true" />
@@ -212,10 +212,10 @@ export const Header = React.memo(function Header() {
             </Link>
 
             <div className="hidden lg:flex items-center gap-1 lg:gap-1.5">
-              <NavLink to="/booking" className={desktopNavClass}>
+              <NavLink to="/booking" className={desktopNavClass} {...bindPrefetch('/booking')}>
                 رزرو نوبت مشاوره
               </NavLink>
-              <NavLink to="/collaboration" className={desktopNavClass}>
+              <NavLink to="/collaboration" className={desktopNavClass} {...bindPrefetch('/collaboration')}>
                 همکاری با ما
               </NavLink>
 
@@ -226,6 +226,7 @@ export const Header = React.memo(function Header() {
               >
                 <NavLink
                   to="/assessments"
+                  {...bindPrefetch('/assessments')}
                   className={({ isActive }) =>
                     cn(desktopNavClass({ isActive }), 'gap-1.5')
                   }
@@ -249,6 +250,7 @@ export const Header = React.memo(function Header() {
                         </span>
                         <Link
                           to="/assessments"
+                          {...bindPrefetch('/assessments')}
                           className="text-xs font-bold text-[var(--pnh-primary-text)] hover:underline pnh-focus-ring rounded"
                           onClick={() => setIsTestsDropdownOpen(false)}
                         >
@@ -263,6 +265,7 @@ export const Header = React.memo(function Header() {
                             <Link
                               key={test.slug}
                               to={test.path}
+                              {...bindPrefetch(test.path)}
                               onClick={() => setIsTestsDropdownOpen(false)}
                               className="flex items-start gap-3 p-2.5 rounded-[var(--pnh-radius-sm)] hover:bg-[var(--pnh-surface-muted)] transition-colors pnh-focus-ring"
                             >
@@ -286,13 +289,12 @@ export const Header = React.memo(function Header() {
                 )}
               </div>
 
-              <NavLink to="/workshops" className={desktopNavClass}>
-                کارگاه‌ها
-              </NavLink>
-              <NavLink to="/surveys" className={desktopNavClass}>
+              <NavLink to="/workshops" className={desktopNavClass} {...bindPrefetch('/workshops')}>کارگاه‌ها</NavLink>
+
+              <NavLink to="/surveys" className={desktopNavClass} {...bindPrefetch('/surveys')}>
                 پرسشنامه‌ها
               </NavLink>
-              <NavLink to="/articles" className={desktopNavClass}>
+              <NavLink to="/articles" className={desktopNavClass} {...bindPrefetch('/articles')}>
                 مقالات
               </NavLink>
             </div>
@@ -317,6 +319,7 @@ export const Header = React.memo(function Header() {
               <NavLink
                 to={targetPath}
                 onClick={closeMenu}
+                {...bindPrefetch(targetPath)}
                 title={labelText}
                 aria-label={labelText}
                 className="hidden sm:inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-[var(--pnh-radius-pill)] bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] text-xs sm:text-[13.5px] font-bold hover:opacity-92 transition-opacity whitespace-nowrap pnh-focus-ring"

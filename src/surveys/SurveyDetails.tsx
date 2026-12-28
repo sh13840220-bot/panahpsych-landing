@@ -100,7 +100,16 @@ function Results({ s }: { s: Survey }) {
   );
 }
 
-export function SurveyDetails({ s, member }: { s: Survey; member: boolean }) {
+export function SurveyDetails({
+  s,
+  member,
+  onSubmitted,
+}: {
+  key?: string;
+  s: Survey;
+  member: boolean;
+  onSubmitted?: () => void;
+}) {
   const [answers, setAnswers] = useState<string[]>(Array(s.count).fill(''));
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
@@ -115,6 +124,7 @@ export function SurveyDetails({ s, member }: { s: Survey; member: boolean }) {
     setError('');
     try {
       setEarned(await rpc<number>('survey_submit', { sid: s.id, responses: answers.map((a) => a.trim()) }));
+      onSubmitted?.();
       window.scrollTo(0, 0);
     } catch (e) {
       setError(formatError(e));

@@ -391,6 +391,93 @@
   }
 }
 
+/* Calming Question Fade & Optional Breathing Micro-Break Motion (Zero Bounce) */
+@keyframes pnhQuestionFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pnh-question-fade {
+  animation: pnhQuestionFade 220ms var(--pnh-ease) both;
+}
+
+@keyframes pnhBreathScale {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+.pnh-breath-ring-mid,
+.pnh-breath-ring-core,
+.pnh-breath-ring-outer {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.pnh-breath-ring-mid {
+  animation: pnhBreathScale 8s ease-in-out infinite;
+}
+
+.pnh-breath-ring-core {
+  animation: pnhBreathScale 8s ease-in-out infinite 0.35s;
+}
+
+.pnh-breath-ring-outer {
+  animation: pnhBreathScale 8s ease-in-out infinite 0.7s;
+}
+
+/* Likert Intensity Indicator Dots inside Option Buttons */
+.option-scale-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.option-scale-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--pnh-border);
+  transition: background-color var(--pnh-duration-fast) var(--pnh-ease);
+}
+
+.option-scale-dot.filled {
+  background: var(--pnh-primary);
+}
+
+.option-btn.selected .option-scale-dot.filled {
+  background: var(--pnh-primary-strong);
+}
+
+/* Keyboard Hint Bar */
+.quiz-keyboard-hint {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 11.5px;
+  color: var(--pnh-text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quiz-keyboard-hint {
+    display: flex;
+  }
+}
+
 @media print {
   @page {
     size: A4;
@@ -399,12 +486,13 @@
 
   .no-print,
   header,
-  footer,
+  footer:not(.smart-analysis-container footer),
   .back-link,
   .dass-cta-box,
   .progress-header,
   .progress-bar-bg,
-  .smart-tab-nav {
+  .smart-tab-nav,
+  .quiz-keyboard-hint {
     display: none !important;
   }
 
@@ -448,5 +536,6 @@
 
   .smart-analysis-container {
     padding: 16px !important;
+    box-shadow: none !important;
   }
 }

@@ -1,14 +1,18 @@
-import { supabase, isSupabaseConfigured } from './supabase';
+import type { StoredAssessmentDetails } from '../assessments/analysisEngine';
 
 interface SaveAssessmentResultParams {
   testType: string;
   result: string;
+  details?: StoredAssessmentDetails | null;
 }
 
 export async function saveAssessmentResult({
   testType,
   result,
+  details,
 }: SaveAssessmentResultParams) {
+  const { supabase, isSupabaseConfigured } = await import('./supabase');
+
   if (!isSupabaseConfigured) {
     console.log('Supabase is not configured. Result not saved remotely.');
     return {
@@ -30,14 +34,25 @@ export async function saveAssessmentResult({
       };
     }
 
-    const { error } = await supabase
-      .from('assessment_results')
-      .insert({
-        user_id: user.id,
-        test_type: testType,
-        result,
-        completed_at: new Date().toISOString(),
-      });
+    const basePayload = {
+      user_id: user.id,
+      test_type: testType,
+      result,
+      completed_at: new Date().toISOString(),
+    };
+
+    const insertPayload = details ? { ...basePayload, details } : basePayload;
+    const { error } = await supabase.from('assessment_results').insert(insertPayload);
+
+    if (error && details) {
+      // Graceful fallback if the optional `details` column is unavailable
+      const retry = await supabase.from('assessment_results').insert(basePayload);
+      if (!retry.error) {
+        return { success: true };
+      }
+      console.error('Error saving assessment result:', retry.error);
+      return { success: false, error: retry.error };
+    }
 
     if (error) {
       console.error('Error saving assessment result:', error);

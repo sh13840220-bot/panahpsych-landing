@@ -1,10 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
 
 export interface BdiQuestion {
   id: number;
@@ -225,8 +235,8 @@ export const BDI2_QUESTIONS: BdiQuestion[] = [
   },
 ];
 
-const SEVERITY = [
-  [0, 13, 'حداقل', 'level-normal'],
+const SEVERITY: Array<[number, number, string, string]> = [
+  [0, 13, 'حداقل / طبیعی', 'level-normal'],
   [14, 19, 'خفیف', 'level-mild'],
   [20, 28, 'متوسط', 'level-moderate'],
   [29, 63, 'شدید', 'level-extreme'],
@@ -234,8 +244,8 @@ const SEVERITY = [
 
 function getSeverity(score: number) {
   for (const [min, max, label, cls] of SEVERITY) {
-    if (score >= (min as number) && score <= (max as number)) {
-      return { label: label as string, cls: cls as string };
+    if (score >= min && score <= max) {
+      return { label, cls };
     }
   }
   return { label: '', cls: '' };
@@ -246,11 +256,21 @@ export function Bdi2QuizPage() {
   const location = useLocation();
   const { user } = useAuth();
   const resultSavedRef = useRef(false);
-  
+
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(new Array(BDI2_QUESTIONS.length).fill(null));
+  const [answers, setAnswers] = useState<(number | null)[]>(
+    new Array(BDI2_QUESTIONS.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<number | null>(
+    'BDI2',
+    user?.id,
+    BDI2_QUESTIONS.length,
+    Boolean(user),
+  );
 
   const handleStart = () => {
     if (!user) {
@@ -261,224 +281,221 @@ export function Bdi2QuizPage() {
     }
     if (!consent) return;
     setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectOption = (value: number) => {
     const updated = [...answers];
     updated[currentIndex] = value;
     setAnswers(updated);
+    persistDraft(updated, currentIndex);
   };
 
   const handleNext = () => {
+    if (answers[currentIndex] === null) return;
     if (currentIndex < BDI2_QUESTIONS.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      const nextIdx = currentIndex + 1;
+      setCurrentIndex(nextIdx);
+      persistDraft(answers, nextIdx);
     } else {
+      clearDraft();
       setScreen('result');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
-  resultSavedRef.current = false;
+    resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setCurrentIndex(0);
+    setAnswers(new Array(BDI2_QUESTIONS.length).fill(null));
+    setConsent(false);
+    setScreen('intro');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  setCurrentIndex(0);
-  setAnswers(new Array(BDI2_QUESTIONS.length).fill(null));
-  setConsent(false);
-  setScreen('intro');
-};
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: 4,
+    onSelectIndex: (idx) => handleSelectOption(idx),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
 
-  const totalScore = answers.reduce((sum, v) => sum + (v || 0), 0);
+  const totalScore = answers.reduce<number>((sum, v) => sum + (v ?? 0), 0);
   const severity = getSeverity(totalScore);
-  const hasSuicidalIdeation = answers[8] !== null && (answers[8] as number) >= 1;
-    
+  const answeredCount = answers.filter((a) => a !== null).length;
+
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
-
-    saveAssessmentResult({
-      testType: 'BDI-II',
-      result: `${totalScore} - ${severity.label}`,
-    });
-
-  }, [screen, totalScore, severity.label]);
-
-
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'BDI-II',
+        result: `${totalScore} - ${severity.label}`,
+        details: buildStoredAssessmentDetails('BDI2', { score: totalScore, answers }),
+      }),
+    );
+  }, [screen, totalScore, severity.label, answers]);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '720px', margin: '0 auto' }}>
+    <main className="container dass21-page">
+      <div className="max-w-[780px] mx-auto">
+        <QuizBackLink />
 
-          <div style={{ marginBottom: '20px' }}>
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="BDI2"
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            />
 
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان تقریبی: ۵–۱۰ دقیقه</span>
-                <span className="pill">۲۱ سؤال</span>
-                <span className="pill">رایگان</span>
-              </div>
-              <h1 className="dass-title">آزمون افسردگی بک-II (BDI-II)</h1>
-              <p className="dass-subtitle">
-                این پرسشنامه شدت نشانه‌های افسردگی را در دو هفته‌ی اخیر بررسی می‌کند و در پایان یک نمره‌ی کلی به شما می‌دهد.
-              </p>
-              <div className="dass-disclaimer">
-                ⚠️ این آزمون یک ابزار <strong>غربالگری</strong> است، نه روش تشخیص. نتیجه‌ی آن جایگزین ارزیابی و تشخیص روان‌شناس یا روان‌پزشک نیست.
-              </div>
-              {!user && (
-                <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '14px', background: 'var(--icon-bg)', border: '1px solid var(--border-glass)', fontSize: '14px', color: 'var(--text-primary)', textAlign: 'center' }}>
-                  🔒 برای شرکت در آزمون و ذخیره نتیجه در پنل کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
-                </div>
-              )}
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  می‌پذیرم که این آزمون جنبه‌ی غربالگری دارد و نتیجه‌ی آن را به‌عنوان تشخیص قطعی تلقی نمی‌کنم.
-                </span>
-              </label>
-              <button
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{ marginTop: '20px', width: '100%', justifyContent: 'center' }}
-              >
-                {user ? 'شروع آزمون' : 'ورود / ثبت‌نام برای شروع آزمون'}
-              </button>
-            </Reveal>
-          )}
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                می‌پذیرم که این آزمون جنبه‌ی غربالگری دارد و نتیجه‌ی آن را به‌عنوان تشخیص قطعی تلقی نمی‌کنم.
+              </span>
+            </label>
 
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              <div className="progress-header">
-                <span>سؤال {currentIndex + 1} از {BDI2_QUESTIONS.length}</span>
-                <span>{Math.round(((currentIndex + 1) / BDI2_QUESTIONS.length) * 100)}٪</span>
-              </div>
-              <div className="progress-bar-bg">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${((currentIndex + 1) / BDI2_QUESTIONS.length) * 100}%` }}
-                />
-              </div>
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون افسردگی بک (BDI-II)' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
 
-              <div className="question-text">
-                {BDI2_QUESTIONS[currentIndex].text}
-              </div>
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="BDI2"
+              currentIndex={currentIndex}
+              totalQuestions={BDI2_QUESTIONS.length}
+              answeredCount={answeredCount}
+              sectionLabel={`بخش ${Math.min(3, Math.floor(currentIndex / 7) + 1).toLocaleString('fa-IR')} از ۳`}
+              onOpenBreak={() => setShowBreak(true)}
+            />
 
-              <div className="options-group">
-                {BDI2_QUESTIONS[currentIndex].options.map((optText, valIndex) => {
-                  const isSelected = answers[currentIndex] === valIndex;
-                  return (
-                    <button
-                      key={valIndex}
-                      type="button"
-                      className={`option-btn ${isSelected ? 'selected' : ''}`}
-                      onClick={() => handleSelectOption(valIndex)}
-                    >
-                      <span className="option-radio">{isSelected ? '✓' : ''}</span>
-                      <span className="option-label">{optText}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={BDI2_QUESTIONS.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                <div key={currentIndex} className="pnh-question-fade">
+                  <h2 className="question-text">{BDI2_QUESTIONS[currentIndex].text}</h2>
 
-              <div className="quiz-nav-row">
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  style={{ opacity: currentIndex === 0 ? 0.3 : 1 }}
-                >
-                  سؤال قبل
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={handleNext}
-                  disabled={answers[currentIndex] === null}
-                >
-                  {currentIndex === BDI2_QUESTIONS.length - 1 ? 'مشاهده‌ی نتیجه' : 'سؤال بعد'}
-                </button>
-              </div>
-            </Reveal>
-          )}
-
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              {/* Visible only in print mode */}
-              <div className="print-header-brand">
-                <div>
-                  <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>پناه | گزارش ارزیابی روان‌شناختی</h2>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>آزمون افسردگی بک (BDI-II)</p>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'left' }}>
-                  تاریخ: {new Date().toLocaleDateString('fa-IR')}
-                </div>
-              </div>
-
-              <h1 className="dass-title">نتیجه‌ی آزمون شما</h1>
-              <p className="dass-subtitle">
-                این نمره بر اساس پاسخ‌های شما محاسبه شده است.
-              </p>
-
-              <div className="result-grid">
-                <div className="result-item">
-                  <div>
-                    <div className="result-scale-label">شدت نشانه‌های افسردگی (BDI-II)</div>
-                    <div className="result-score-text">نمره: {totalScore} از ۶۳</div>
+                  <div className="options-group">
+                    {BDI2_QUESTIONS[currentIndex].options.map((optText, valIndex) => {
+                      const isSelected = answers[currentIndex] === valIndex;
+                      return (
+                        <button
+                          key={valIndex}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelectOption(valIndex)}
+                        >
+                          <span className="option-radio">
+                            {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                          </span>
+                          <span className="option-label">{optText}</span>
+                          <span className="option-scale-dots" aria-hidden="true">
+                            {[0, 1, 2, 3].map((dotIdx) => (
+                              <span
+                                key={dotIdx}
+                                className={`option-scale-dot ${dotIdx <= valIndex ? 'filled' : ''}`}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div className={`level-badge ${severity.cls}`}>{severity.label}</div>
                 </div>
-              </div>
 
-              {hasSuicidalIdeation && (
-                <div className="dass-warn-box">
-                  یکی از پاسخ‌های شما نشان می‌دهد که ممکن است افکار مرتبط با مرگ یا خودکشی وجود داشته باشد. این نتیجه به‌تنهایی تشخیص یا ارزیابی خطر نیست، اما در صورت وجود خطر فوری یا احساس ناتوانی در حفظ امنیت خود، باید فوراً از خدمات اورژانسی یا یک متخصص کمک بگیرید.
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
+                  >
+                    سؤال قبل
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary-pill"
+                    onClick={handleNext}
+                    disabled={answers[currentIndex] === null}
+                  >
+                    {currentIndex === BDI2_QUESTIONS.length - 1 ? 'مشاهده کارنامه علمی' : 'سؤال بعد'}
+                  </button>
                 </div>
-              )}
 
-              <SmartAnalysisCard testType="BDI2" data={{ score: totalScore }} />
+                <div className="quiz-keyboard-hint">
+                  <span>کلیدهای ۱ تا ۴ برای انتخاب سریع گزینه · کلید Enter برای ادامه</span>
+                </div>
+              </>
+            )}
+          </Reveal>
+        )}
 
-              <div className="dass-cta-box">
-                <h3>می‌خواهید نتیجه را با متخصص بررسی کنید؟</h3>
-                <p>می‌توانید نتیجه‌ی این غربالگری را با یکی از روان‌شناسان پناه در میان بگذارید.</p>
-                <button
-                  className="btn-primary-pill light-btn"
-                  onClick={() => navigate('/assessments')}
-                >
-                  رزرو مشاوره
-                </button>
+        {screen === 'result' && (
+          <Reveal className="dass-card">
+            <QuizPrintHeader testKey="BDI2" />
+
+            <h1 className="dass-title">کارنامه و تحلیل علمی افسردگی بک (BDI-II)</h1>
+            <p className="dass-subtitle">
+              بررسی تفکیکی نشانه‌های شناختی-عاطفی و جسمانی-زیستی در دو هفته اخیر شما.
+            </p>
+
+            <div className="result-grid">
+              <div className="result-item">
+                <div className="result-scale-label">نمره کل BDI-II</div>
+                <div className="result-score-text">
+                  {totalScore.toLocaleString('fa-IR')} از ۶۳
+                </div>
+                <div className={`level-badge ${severity.cls}`}>{severity.label}</div>
               </div>
+            </div>
 
-              <div style={{ marginTop: '24px', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }} className="no-print">
-                <button type="button" className="btn-outline-pill" onClick={() => window.print()}>
-                  🖨️ چاپ / ذخیره فایل PDF
-                </button>
-                <button type="button" className="btn-outline-pill" onClick={handleRestart}>
-                  شروع دوباره‌ی آزمون
-                </button>
-              </div>
-            </Reveal>
-          )}
+            <SmartAnalysisCard testType="BDI2" data={{ score: totalScore, answers }} />
 
-        </div>
-      </main>
-      <Footer isShort={true} />
-    </>
+            <QuizResultFooter
+              ctaTitle="می‌خواهید این کارنامه را در فضای امن با درمانگر پناه بررسی کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

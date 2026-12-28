@@ -15,7 +15,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { ClientIdentityCard } from '../components/ClientIdentityCard';
 import { SupportTicketsSection } from '../components/SupportTicketsSection';
 import type { ClientProfile, ClientProfileUpdateInput } from '../lib/clientProfile';
@@ -401,25 +400,25 @@ export function DashboardPage() {
     setAppointmentsLoading(true);
     setAppointmentsError('');
     try {
-      const { data, error } = await supabase
-        .from('booking_payments')
-        .select('id, therapist, starts_at, kind, duration_minutes, office, fee_toman, expires_at, status')
-        .eq('client_id', userId)
-        .order('starts_at', { ascending: false });
+      const [paymentsRes, statusesRes] = await Promise.all([
+        supabase
+          .from('booking_payments')
+          .select('id, therapist, starts_at, kind, duration_minutes, office, fee_toman, expires_at, status')
+          .eq('client_id', userId)
+          .order('starts_at', { ascending: false }),
+        supabase.rpc('get_my_appointment_statuses').then(
+          (res) => res,
+          () => ({ data: null, error: new Error('status_failed') }),
+        ),
+      ]);
 
-      if (error) {
+      if (paymentsRes.error) {
         setAppointmentsError('دریافت فهرست نوبت‌ها ممکن نشد. لطفاً دوباره تلاش کنید.');
         return;
       }
 
-      setAppointments((data || []) as Payment[]);
-
-      try {
-        const { data: statusRows, error: statusError } = await supabase.rpc('get_my_appointment_statuses');
-        setAppointmentStatuses(mapAppointmentStatuses(statusRows, statusError));
-      } catch {
-        setAppointmentStatuses({});
-      }
+      setAppointments((paymentsRes.data || []) as Payment[]);
+      setAppointmentStatuses(mapAppointmentStatuses(statusesRes.data, statusesRes.error));
     } catch {
       setAppointmentsError('ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
     } finally {
@@ -435,15 +434,17 @@ export function DashboardPage() {
       return;
     }
 
-    const loadData = async () => {
+    let active = true;
+
+    const loadProfile = async () => {
       try {
-        // دریافت پروفایل
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('full_name, email, phone, birth_date, gender, province, city')
           .eq('id', user.id)
           .maybeSingle();
 
+        if (!active) return;
         if (!profileError && profileData) {
           setProfile(profileData as ClientProfile);
         } else if (profileError) {
@@ -453,7 +454,7 @@ export function DashboardPage() {
             .eq('id', user.id)
             .maybeSingle();
 
-          if (fallbackData) {
+          if (active && fallbackData) {
             setProfile({
               full_name: fallbackData.full_name ?? null,
               email: fallbackData.email ?? null,
@@ -468,28 +469,29 @@ export function DashboardPage() {
       } catch (err) {
         console.warn('Error fetching profile:', err);
       } finally {
-        setProfileLoading(false);
+        if (active) setProfileLoading(false);
       }
+    };
 
+    const loadResults = async () => {
       try {
-        // دریافت نتایج آزمون‌ها
         const { data: resultsData, error } = await supabase
           .from('assessment_results')
           .select('id, test_type, result, completed_at')
           .order('completed_at', { ascending: false });
 
-        if (!error && resultsData) {
+        if (active && !error && resultsData) {
           setResults(resultsData);
         }
       } catch (err) {
         console.warn('Error fetching assessment results:', err);
       } finally {
-        setResultsLoading(false);
+        if (active) setResultsLoading(false);
       }
     };
 
-    void loadData();
-    void loadAppointments(user.id);
+    void Promise.all([loadProfile(), loadResults(), loadAppointments(user.id)]);
+    return () => { active = false; };
   }, [user, loadAppointments]);
 
   const handleSaveProfile = useCallback(
@@ -550,24 +552,21 @@ export function DashboardPage() {
     'کاربر پناه';
 
   return (
-    <>
-      <DashboardPageView
-        displayName={displayName}
-        email={profile?.email || user.email || ''}
-        profile={profile}
-        profileLoading={profileLoading}
-        onSaveProfile={handleSaveProfile}
-        appointments={appointments}
-        appointmentStatuses={appointmentStatuses}
-        appointmentsLoading={appointmentsLoading}
-        appointmentsError={appointmentsError}
-        onRetryAppointments={() => void loadAppointments(user.id)}
-        resultsCount={results.length}
-        resultsLoading={resultsLoading}
-        onSignOut={() => void signOut()}
-        nowMs={nowMs}
-      />
-      <Footer />
-    </>
+    <DashboardPageView
+      displayName={displayName}
+      email={profile?.email || user.email || ''}
+      profile={profile}
+      profileLoading={profileLoading}
+      onSaveProfile={handleSaveProfile}
+      appointments={appointments}
+      appointmentStatuses={appointmentStatuses}
+      appointmentsLoading={appointmentsLoading}
+      appointmentsError={appointmentsError}
+      onRetryAppointments={() => void loadAppointments(user.id)}
+      resultsCount={results.length}
+      resultsLoading={resultsLoading}
+      onSignOut={() => void signOut()}
+      nowMs={nowMs}
+    />
   );
 }

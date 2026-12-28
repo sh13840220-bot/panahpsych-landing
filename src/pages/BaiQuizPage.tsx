@@ -1,17 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { BookOpen, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
-
-/* =========================================================================
-   ۱. بانک ۲۱ علامت شایع اضطراب بک (BAI) و تفکیک ابعاد
-   - علائم بدنی (somatic): 1, 2, 3, 6, 7, 11, 12, 13, 15, 18, 19, 20, 21 (۱۳ گویه - حداکثر ۳۹)
-   - علائم ذهنی (cognitive): 4, 8, 10 (۳ گویه - حداکثر ۹)
-   - علائم ترس و هراس (fear): 5, 9, 14, 16, 17 (۵ گویه - حداکثر ۱۵)
-   ========================================================================= */
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
+import { Alert } from '../ui';
 
 export type BaiSubscale = 'somatic' | 'cognitive' | 'fear';
 
@@ -46,75 +50,41 @@ export const BAI_QUESTIONS: BaiQuestion[] = [
 ];
 
 export const BAI_OPTIONS = [
-  { val: 0, label: '۰. اصلاً (اصلاً این علامت را نداشته‌ام)' },
-  { val: 1, label: '۱. خفیف (وجود داشته اما زیاد ناراحتم نکرده است)' },
-  { val: 2, label: '۲. متوسط (ناخوشایند بوده اما قابل تحمل است)' },
-  { val: 3, label: '۳. شدید (بسیار شدید بوده و نمی‌توانم تحمل کنم)' },
+  { val: 0, label: 'اصلاً (این علامت را نداشته‌ام)' },
+  { val: 1, label: 'خفیف (وجود داشته اما زیاد ناراحتم نکرده است)' },
+  { val: 2, label: 'متوسط (ناخوشایند بوده اما قابل تحمل است)' },
+  { val: 3, label: 'شدید (بسیار شدید و آزاردهنده بوده است)' },
 ];
 
-export const SUBSCALE_META: Record<BaiSubscale, { title: string; desc: string; max: number; count: number; color: string }> = {
+export const SUBSCALE_META: Record<
+  BaiSubscale,
+  { title: string; desc: string; max: number; count: number }
+> = {
   somatic: {
     title: 'علائم بدنی و فیزیولوژیک (Somatic)',
-    desc: '۱۳ گویه (تپش قلب، لرزش، تنفس، سرگیجه، عرق، سوءهاضمه و گرگرفتگی)',
+    desc: '۱۳ گویه: تپش قلب، لرزش، تنفس، سرگیجه، تعریق، سوءهاضمه و گرگرفتگی',
     max: 39,
     count: 13,
-    color: 'var(--color-primary)',
   },
   cognitive: {
     title: 'علائم ذهنی و شناختی (Cognitive)',
-    desc: '۳ گویه (ناتوانی در آرامش، بی‌ثباتی، عصبی بودن و کلافگی)',
+    desc: '۳ گویه: ناتوانی در آرامش، بی‌ثباتی، عصبی‌بودن و کلافگی',
     max: 9,
     count: 3,
-    color: 'var(--color-accent)',
   },
   fear: {
     title: 'علائم ترس و هراس (Panic / Fear)',
-    desc: '۵ گویه (ترس از مرگ، حوادث ناگوار، از دست دادن کنترل و وحشت‌زدگی)',
+    desc: '۵ گویه: ترس از مرگ، حوادث ناگوار، از دست دادن کنترل و وحشت‌زدگی',
     max: 15,
     count: 5,
-    color: 'var(--status-cancelled-text)',
   },
 };
 
 function getBaiSeverity(score: number) {
-  if (score <= 7) {
-    return {
-      level: 'هیچ یا کمترین حد اضطراب (Minimal Anxiety)',
-      cls: 'level-normal',
-      color: 'var(--color-primary)',
-      badgeBg: 'var(--badge-inperson-bg)',
-      analysis:
-        'نمره اضطراب شما در محدوده کاملاً طبیعی و حداقل قرار دارد. این سطح نشان می‌دهد که در طول یک هفته گذشته علائم بدنی یا روانی آزاردهنده‌ای از اضطراب را تجربه نکرده‌اید و عملکرد روزمره شما تحت‌الشعاع تنش‌های مخرب قرار ندارد. تجارب استرس‌زای مقطعی شما متناسب با موقعیت‌های روزمره است.',
-    };
-  }
-  if (score <= 15) {
-    return {
-      level: 'اضطراب خفیف (Mild Anxiety)',
-      cls: 'level-mild',
-      color: 'var(--color-accent)',
-      badgeBg: 'var(--status-pending-bg)',
-      analysis:
-        'نمره شما نشان‌دهنده سطح خفیفی از اضطراب است. ممکن است گهگاه علائمی نظیر تپش قلب گذرا، دلشوره، یا تنش ذهنی را تجربه کنید اما این علائم مانع از جریان عادی زندگی شما نشده‌اند. استفاده از تکنیک‌های مدیریت استرس و ریلکسیشن می‌تواند از تشدید این حالت جلوگیری کند.',
-    };
-  }
-  if (score <= 25) {
-    return {
-      level: 'اضطراب متوسط (Moderate Anxiety)',
-      cls: 'level-moderate',
-      color: 'var(--status-pending-text)',
-      badgeBg: 'var(--status-pending-bg)',
-      analysis:
-        'نمره شما نشان‌دهنده سطح اضطراب متوسط است. علائم اضطرابی (به‌ویژه واکنش‌های فیزیولوژیک یا تنش‌های شناختی) در این سطح به طور ملموس باعث افت کیفیت تمرکز، خستگی بدنی یا پریشانی روانی می‌شوند. توصیه می‌شود ضمن بازبینی عوامل تنش‌زا، تمرینات بازسازی شناختی و تکنیک‌های آرام‌سازی را پیگیری نمایید.',
-    };
-  }
-  return {
-    level: 'اضطراب شدید (Severe Anxiety)',
-    cls: 'level-extreme',
-    color: 'var(--status-cancelled-text)',
-    badgeBg: 'var(--status-cancelled-bg)',
-    analysis:
-      'نمره شما نشان‌دهنده اضطراب شدید و نیازمند توجه بالینی است. در این سطح، فرد معمولاً واکنش‌های شدید بدنی (مانند احساس خفگی، لرزش، گرگرفتگی، تپش قلب شدید) یا هراس‌های روانی مداوم (ترس از دست دادن کنترل، وحشت‌زدگی یا ترس از وقوع حادثه بد) را تجربه می‌کند. مراجعه به یک روان‌شناس یا مشاور بالینی جهت ارزیابی دقیق‌تر و دریافت مداخلات شناختی-رفتاری (CBT) اکیداً توصیه می‌شود.',
-  };
+  if (score <= 7) return { level: 'حداقل / طبیعی', cls: 'level-normal' };
+  if (score <= 15) return { level: 'اضطراب خفیف', cls: 'level-mild' };
+  if (score <= 25) return { level: 'اضطراب متوسط', cls: 'level-moderate' };
+  return { level: 'اضطراب شدید', cls: 'level-extreme' };
 }
 
 export function BaiQuizPage() {
@@ -124,9 +94,20 @@ export function BaiQuizPage() {
   const resultSavedRef = useRef(false);
 
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
+  const [notice, setNotice] = useState('');
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(new Array(BAI_QUESTIONS.length).fill(null));
+  const [answers, setAnswers] = useState<(number | null)[]>(
+    new Array(BAI_QUESTIONS.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<number | null>(
+    'BAI',
+    user?.id,
+    BAI_QUESTIONS.length,
+    Boolean(user),
+  );
 
   const handleStart = () => {
     if (!user) {
@@ -137,47 +118,65 @@ export function BaiQuizPage() {
     }
     if (!consent) return;
     setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectOption = (val: number) => {
+    setNotice('');
     const updated = [...answers];
     updated[currentIndex] = val;
     setAnswers(updated);
+    persistDraft(updated, currentIndex);
 
-    // انتقال خودکار پس از ۲۲۰ میلی‌ثانیه
     if (currentIndex < BAI_QUESTIONS.length - 1) {
-      setTimeout(() => {
-        setCurrentIndex((prev) => prev + 1);
-      }, 220);
+      window.setTimeout(() => {
+        setCurrentIndex((prev) => (prev < BAI_QUESTIONS.length - 1 ? prev + 1 : prev));
+      }, 240);
     }
   };
 
   const handleNext = () => {
     if (answers[currentIndex] === null) {
-      alert('لطفاً شدت علامت را از بین ۴ گزینه انتخاب کنید.');
+      setNotice('لطفاً شدت این علامت را از میان ۴ گزینه انتخاب کنید.');
       return;
     }
+    setNotice('');
     if (currentIndex < BAI_QUESTIONS.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      const nextIdx = currentIndex + 1;
+      setCurrentIndex(nextIdx);
+      persistDraft(answers, nextIdx);
     } else {
       const unanswered = answers.findIndex((a) => a === null);
       if (unanswered !== -1) {
-        alert(`علامت شماره ${unanswered + 1} هنوز بی‌پاسخ مانده است.`);
+        setNotice(`علامت شماره ${(unanswered + 1).toLocaleString('fa-IR')} هنوز بی‌پاسخ مانده است.`);
         setCurrentIndex(unanswered);
         return;
       }
+      clearDraft();
       setScreen('result');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    setNotice('');
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
     resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setNotice('');
     setCurrentIndex(0);
     setAnswers(new Array(BAI_QUESTIONS.length).fill(null));
     setConsent(false);
@@ -185,646 +184,302 @@ export function BaiQuizPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // محاسبه نمرات
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: BAI_OPTIONS.length,
+    onSelectIndex: (idx) => handleSelectOption(BAI_OPTIONS[idx].val),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
+
   const totalScore = answers.reduce<number>((sum, v) => sum + (v ?? 0), 0);
   const severity = getBaiSeverity(totalScore);
 
   let scoreSomatic = 0;
   let scoreCognitive = 0;
   let scoreFear = 0;
-
   BAI_QUESTIONS.forEach((q, idx) => {
     const val = answers[idx] ?? 0;
     if (q.subscale === 'somatic') scoreSomatic += val;
     else if (q.subscale === 'cognitive') scoreCognitive += val;
-    else if (q.subscale === 'fear') scoreFear += val;
+    else scoreFear += val;
   });
 
   const answeredCount = answers.filter((a) => a !== null).length;
   const currentQ = BAI_QUESTIONS[currentIndex];
 
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
-
-    saveAssessmentResult({
-      testType: 'BAI (اضطراب بک)',
-      result: `نمره کل: ${totalScore} از ۶۳ (${severity.level}) | بدنی: ${scoreSomatic}/۳۹، شناختی: ${scoreCognitive}/۹، هراس: ${scoreFear}/۱۵`,
-    });
-  }, [screen, totalScore, severity.level, scoreSomatic, scoreCognitive, scoreFear]);
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'BAI (اضطراب بک)',
+        result: `نمره کل: ${totalScore} از ۶۳ (${severity.level}) | بدنی: ${scoreSomatic}/۳۹، شناختی: ${scoreCognitive}/۹، هراس: ${scoreFear}/۱۵`,
+        details: buildStoredAssessmentDetails('BAI', {
+          score: totalScore,
+          somatic: scoreSomatic,
+          cognitive: scoreCognitive,
+          fear: scoreFear,
+          answers,
+        }),
+      }),
+    );
+  }, [screen, totalScore, severity.level, scoreSomatic, scoreCognitive, scoreFear, answers]);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '780px', margin: '0 auto' }}>
-          
-          <div style={{ marginBottom: '20px' }}>
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
+    <main className="container dass21-page">
+      <div className="max-w-[820px] mx-auto">
+        <QuizBackLink />
 
-          {/* =========================================================
-              ۱. صفحه شروع و راهنما
-             ========================================================= */}
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان: ۵ الی ۸ دقیقه</span>
-                <span className="pill">۲۱ علامت بالینی</span>
-                <span className="pill">مقیاس استاندارد آرون بک</span>
-              </div>
-
-              <h1 className="dass-title">پرسشنامه اضطراب بک (BAI)</h1>
-              <p className="dass-subtitle">
-                پرسشنامه استاندارد خودگزارشی سنجش شدت نشانه‌های اضطراب در ۳ بُعد علائم بدنی، ذهنی و هراس در طول یک هفته گذشته
-              </p>
-
-              <div className="dass-disclaimer">
-                ⚠️ این پرسشنامه یک ابزار معتبر <strong>غربالگری و سنجش شدت اضطراب</strong> است و نتیجه آن جایگزین معاینه و تشخیص تخصصی روان‌پزشک یا روان‌شناس بالینی نیست.
-              </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-                  gap: '14px',
-                  margin: '20px 0',
-                }}
-              >
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '14px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>تعداد گویه‌ها</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۲۱ علامت شایع
-                  </div>
-                </div>
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '14px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>طیف پاسخ‌دهی</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۰ تا ۳ (شدت ناراحتی)
-                  </div>
-                </div>
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '14px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>دامنه نمره کل</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۰ الی ۶۳ نمره
-                  </div>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  padding: '18px 20px',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '20px',
-                }}
-              >
-                <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '10px' }}>
-                  ۳ بُعد اختصاصی مورد سنجش در این مقیاس:
-                </h3>
-                <ul style={{ paddingRight: '20px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: '1.9' }}>
-                  <li>
-                    <strong style={{ color: 'var(--text-primary)' }}>۱. علائم بدنی و فیزیولوژیک (۱۳ گویه):</strong> تپش قلب، لرزش، گرگرفتگی، احساس خفگی، بی‌حسی، تعریق و...
-                  </li>
-                  <li>
-                    <strong style={{ color: 'var(--text-primary)' }}>۲. علائم ذهنی و شناختی (۳ گویه):</strong> ناتوانی در رسیدن به آرامش، بی‌ثباتی روانی/حرکتی و احساس عصبی بودن.
-                  </li>
-                  <li>
-                    <strong style={{ color: 'var(--text-primary)' }}>۳. علائم ترس و هراس (۵ گویه):</strong> ترس از وقوع رویدادهای ناگوار، ترس از مرگ، از دست دادن کنترل و وحشت‌زدگی.
-                  </li>
-                </ul>
-              </div>
-
-              {!user && (
-                <div
-                  style={{
-                    marginBottom: '16px',
-                    padding: '12px 16px',
-                    borderRadius: '14px',
-                    background: 'var(--icon-bg)',
-                    border: '1px solid var(--border-glass)',
-                    fontSize: '14px',
-                    color: 'var(--text-primary)',
-                    textAlign: 'center',
-                  }}
-                >
-                  🔒 برای شرکت در آزمون و ذخیره نتیجه در پنل کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
-                </div>
-              )}
-
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  توضیحات و دستورالعمل آزمون را مطالعه نمودم و مایل به پاسخ‌گویی به ۲۱ علامت اضطراب هستم.
-                </span>
-              </label>
-
-              <button
-                type="button"
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{
-                  width: '100%',
-                  marginTop: '16px',
-                  opacity: !consent ? 0.6 : 1,
-                  cursor: !consent ? 'not-allowed' : 'pointer',
-                  fontSize: '16px',
-                  padding: '14px 28px',
-                }}
-              >
-                شروع پرسشنامه اضطراب بک (۲۱ علامت)
-              </button>
-            </Reveal>
-          )}
-
-          {/* =========================================================
-              ۲. صفحه اجرای سؤالات
-             ========================================================= */}
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              
-              {/* نوار پیشرفت */}
-              <div style={{ marginBottom: '22px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '8px' }}>
-                  <span>
-                    علامت <strong style={{ color: 'var(--text-primary)' }}>{currentQ.id}</strong> از ۲۱
-                  </span>
-                  <span>{Math.round(((currentIndex + 1) / BAI_QUESTIONS.length) * 100)}٪</span>
-                </div>
-                <div className="progress-bar-track" style={{ height: '8px', background: 'var(--header-bg)' }}>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="BAI"
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(Object.keys(SUBSCALE_META) as BaiSubscale[]).map((k) => (
                   <div
-                    className="progress-bar-fill"
-                    style={{
-                      width: `${((currentIndex + 1) / BAI_QUESTIONS.length) * 100}%`,
-                      background: 'var(--color-primary)',
-                    }}
-                  />
-                </div>
+                    key={k}
+                    className="p-3.5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-1"
+                  >
+                    <div className="text-xs font-extrabold text-[var(--pnh-text)]">
+                      {SUBSCALE_META[k].title}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--pnh-text-muted)] leading-relaxed">
+                      {SUBSCALE_META[k].desc}
+                    </div>
+                  </div>
+                ))}
               </div>
+            </QuizIntroHero>
 
-              {/* بخش سؤال */}
-              <div style={{ minHeight: '260px' }}>
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '4px 12px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    marginBottom: '12px',
-                    background: 'var(--icon-bg)',
-                    color: 'var(--color-primary-dark)',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  {SUBSCALE_META[currentQ.subscale].title}
-                </div>
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                توضیحات آزمون را مطالعه کردم و می‌پذیرم که این پرسشنامه ابزار غربالگری است، نه تشخیص پزشکی یا بالینی.
+              </span>
+            </label>
 
-                <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px' }}>
-                  در طول یک هفته گذشته تا امروز، چقدر از علامت زیر احساس ناراحتی کرده‌اید؟
-                </div>
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع پرسشنامه اضطراب بک (۲۱ علامت)' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
 
-                <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '24px', lineHeight: '1.65' }}>
-                  {currentQ.text}
-                </h2>
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="BAI"
+              currentIndex={currentIndex}
+              totalQuestions={BAI_QUESTIONS.length}
+              answeredCount={answeredCount}
+              sectionLabel={`بخش ${Math.min(3, Math.floor(currentIndex / 7) + 1).toLocaleString('fa-IR')} از ۳`}
+              onOpenBreak={() => setShowBreak(true)}
+            />
 
-                {/* گزینه‌ها */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {BAI_OPTIONS.map((opt) => {
-                    const isSelected = answers[currentIndex] === opt.val;
-                    return (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => handleSelectOption(opt.val)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '14px 18px',
-                          borderRadius: '14px',
-                          border: isSelected ? '2px solid var(--color-primary-dark)' : '1px solid var(--border-glass)',
-                          background: isSelected ? 'var(--badge-inperson-bg)' : 'var(--header-bg)',
-                          color: 'var(--text-primary)',
-                          cursor: 'pointer',
-                          textAlign: 'right',
-                          transition: 'all 0.2s ease',
-                        }}
-                      >
-                        <span style={{ fontSize: '15px', fontWeight: isSelected ? 700 : 500 }}>
-                          {opt.label}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            padding: '3px 10px',
-                            borderRadius: '6px',
-                            background: isSelected ? 'var(--color-primary)' : 'var(--border-glass)',
-                            color: isSelected ? 'var(--bg-main)' : 'var(--text-secondary)',
-                          }}
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={BAI_QUESTIONS.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                {notice && (
+                  <Alert tone="warning" className="mb-4">
+                    {notice}
+                  </Alert>
+                )}
+
+                <div key={currentIndex} className="pnh-question-fade">
+                  <p className="text-xs font-semibold text-[var(--pnh-text-muted)] mb-2">
+                    در طول یک هفته گذشته تا امروز، چقدر از علامت زیر احساس ناراحتی کرده‌اید؟
+                  </p>
+                  <h2 className="question-text">{currentQ.text}</h2>
+
+                  <div className="options-group">
+                    {BAI_OPTIONS.map((opt, idx) => {
+                      const isSelected = answers[currentIndex] === opt.val;
+                      return (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelectOption(opt.val)}
                         >
-                          {opt.val} نمره
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* دکمه‌های ناوبری */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '30px', paddingTop: '20px', borderTop: '1px solid var(--border-glass)' }}>
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  className="btn-outline-pill"
-                  style={{ opacity: currentIndex === 0 ? 0.4 : 1, cursor: currentIndex === 0 ? 'not-allowed' : 'pointer' }}
-                >
-                  ← علامت قبلی
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="btn-primary-pill"
-                >
-                  {currentIndex === BAI_QUESTIONS.length - 1 ? 'مشاهده و تحلیل کارنامه' : 'علامت بعدی →'}
-                </button>
-              </div>
-
-              {/* نقشه سریع ۲۱ سؤال */}
-              <div
-                style={{
-                  marginTop: '28px',
-                  padding: '16px',
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '10px' }}>
-                  <span>وضعیت پاسخ‌گویی به علائم:</span>
-                  <span>{answeredCount} از ۲۱ پاسخ داده شده</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(32px, 1fr))', gap: '6px' }}>
-                  {BAI_QUESTIONS.map((q, idx) => {
-                    const isAnswered = answers[idx] !== null;
-                    const isCurrent = idx === currentIndex;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setCurrentIndex(idx)}
-                        style={{
-                          height: '32px',
-                          borderRadius: '8px',
-                          border: isCurrent ? '2px solid var(--color-primary-dark)' : '1px solid var(--border-glass)',
-                          background: isCurrent ? 'var(--color-primary-dark)' : isAnswered ? 'var(--badge-inperson-bg)' : 'var(--bg-main)',
-                          color: isCurrent ? '#ffffff' : isAnswered ? 'var(--color-primary-dark)' : 'var(--text-secondary)',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        {q.id}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-            </Reveal>
-          )}
-
-          {/* =========================================================
-              ۳. کارنامه جامع و تحلیل بالینی بک
-             ========================================================= */}
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              
-              {/* بنر امتیاز کل */}
-              <div
-                style={{
-                  borderRadius: '20px',
-                  padding: '36px 24px',
-                  textAlign: 'center',
-                  background: 'var(--header-bg)',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '28px',
-                }}
-              >
-                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  نمره کل مقیاس اضطراب بک (BAI)
-                </div>
-                <div style={{ fontSize: '52px', fontWeight: 900, color: 'var(--color-primary-dark)', lineHeight: '1.1', marginBottom: '8px' }}>
-                  {totalScore} <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-secondary)' }}>از ۶۳</span>
-                </div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: severity.color, marginBottom: '10px' }}>
-                  {severity.level}
-                </div>
-                <div
-                  style={{
-                    display: 'inline-block',
-                    padding: '6px 18px',
-                    borderRadius: '999px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    background: severity.badgeBg,
-                    color: severity.color,
-                  }}
-                >
-                  دامنه استاندارد نمره‌گذاری: ۰–۷ کمترین، ۸–۱۵ خفیف، ۱۶–۲۵ متوسط، ۲۶–۶۳ شدید
-                </div>
-              </div>
-
-              {/* تفکیک ۳ بُعد اضطراب */}
-              <div style={{ marginBottom: '28px' }}>
-                <h3 style={{ fontSize: '17px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px' }}>
-                  📊 تفکیک نمرات در ابعاد سه‌گانه اضطراب بک
-                </h3>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                  
-                  {/* بُعد بدنی */}
-                  <div
-                    style={{
-                      background: 'var(--header-bg)',
-                      border: '1px solid var(--border-glass)',
-                      borderRadius: '16px',
-                      padding: '18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-                        علائم بدنی و فیزیولوژیک
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px', lineHeight: '1.6' }}>
-                        ۱۳ گویه (تپش قلب، لرزش، تنفس، سرگیجه، عرق و گرگرفتگی)
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 800, marginBottom: '6px' }}>
-                        <span>نمره کسب‌شده:</span>
-                        <span style={{ color: 'var(--color-primary-dark)' }}>{scoreSomatic} از ۳۹</span>
-                      </div>
-                      <div className="progress-bar-track" style={{ height: '8px', background: 'var(--bg-main)' }}>
-                        <div
-                          className="progress-bar-fill"
-                          style={{
-                            width: `${Math.round((scoreSomatic / 39) * 100)}%`,
-                            background: 'var(--color-primary)',
-                          }}
-                        />
-                      </div>
-                    </div>
+                          <span className="option-radio">
+                            {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                          </span>
+                          <span className="option-label">{opt.label}</span>
+                          <span className="option-scale-dots" aria-hidden="true">
+                            {BAI_OPTIONS.map((_, dotIdx) => (
+                              <span
+                                key={dotIdx}
+                                className={`option-scale-dot ${dotIdx <= idx ? 'filled' : ''}`}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
+                </div>
 
-                  {/* بُعد ذهنی */}
-                  <div
-                    style={{
-                      background: 'var(--header-bg)',
-                      border: '1px solid var(--border-glass)',
-                      borderRadius: '16px',
-                      padding: '18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                    }}
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
                   >
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-                        علائم ذهنی و شناختی
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px', lineHeight: '1.6' }}>
-                        ۳ گویه (ناتوانی در آرامش، بی‌ثباتی، عصبی بودن و کلافگی)
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 800, marginBottom: '6px' }}>
-                        <span>نمره کسب‌شده:</span>
-                        <span style={{ color: 'var(--color-primary-dark)' }}>{scoreCognitive} از ۹</span>
-                      </div>
-                      <div className="progress-bar-track" style={{ height: '8px', background: 'var(--bg-main)' }}>
-                        <div
-                          className="progress-bar-fill"
-                          style={{
-                            width: `${Math.round((scoreCognitive / 9) * 100)}%`,
-                            background: 'var(--color-accent)',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                    علامت قبلی
+                  </button>
+                  <button type="button" className="btn-primary-pill" onClick={handleNext}>
+                    {currentIndex === BAI_QUESTIONS.length - 1 ? 'مشاهده کارنامه علمی' : 'علامت بعدی'}
+                  </button>
+                </div>
 
-                  {/* بُعد ترس و هراس */}
-                  <div
-                    style={{
-                      background: 'var(--header-bg)',
-                      border: '1px solid var(--border-glass)',
-                      borderRadius: '16px',
-                      padding: '18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-                        علائم ترس و هراس
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px', lineHeight: '1.6' }}>
-                        ۵ گویه (ترس از مرگ، حوادث بد، کنترل و وحشت‌زدگی)
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 800, marginBottom: '6px' }}>
-                        <span>نمره کسب‌شده:</span>
-                        <span style={{ color: 'var(--color-primary-dark)' }}>{scoreFear} از ۱۵</span>
-                      </div>
-                      <div className="progress-bar-track" style={{ height: '8px', background: 'var(--bg-main)' }}>
-                        <div
-                          className="progress-bar-fill"
-                          style={{
-                            width: `${Math.round((scoreFear / 15) * 100)}%`,
-                            background: 'var(--status-cancelled-text)',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                <div className="quiz-keyboard-hint">
+                  <span>کلیدهای ۱ تا ۴ برای انتخاب سریع گزینه · کلیدهای جهت‌دار برای جابه‌جایی</span>
+                </div>
 
+                {/* Quick question jump map */}
+                <div className="mt-6 p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)]">
+                  <div className="flex justify-between text-xs font-bold text-[var(--pnh-text-muted)] mb-2.5">
+                    <span>وضعیت پاسخ‌گویی به علائم:</span>
+                    <span>
+                      {answeredCount.toLocaleString('fa-IR')} از ۲۱ پاسخ داده شده
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-7 sm:grid-cols-11 gap-1.5">
+                    {BAI_QUESTIONS.map((q, idx) => {
+                      const isAnswered = answers[idx] !== null;
+                      const isCurrent = idx === currentIndex;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => setCurrentIndex(idx)}
+                          className={`h-8 rounded-[8px] text-xs font-bold cursor-pointer border transition-colors ${
+                            isCurrent
+                              ? 'bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] border-transparent'
+                              : isAnswered
+                                ? 'bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border-[var(--pnh-success-border)]'
+                                : 'bg-[var(--pnh-surface)] text-[var(--pnh-text-muted)] border-[var(--pnh-border)]'
+                          }`}
+                        >
+                          {q.id.toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </Reveal>
+        )}
+
+        {screen === 'result' && (
+          <Reveal className="dass-card">
+            <QuizPrintHeader testKey="BAI" />
+
+            <h1 className="dass-title">کارنامه جامع اضطراب بک (BAI)</h1>
+            <p className="dass-subtitle">
+              بررسی تفکیکی علائم بدنی، تنش ذهنی و هراس در طول یک هفته گذشته.
+            </p>
+
+            <div className="result-grid">
+              <div className="result-item">
+                <div className="result-scale-label">نمره کل اضطراب بک</div>
+                <div className="result-score-text">
+                  {totalScore.toLocaleString('fa-IR')} از ۶۳
+                </div>
+                <div className={`level-badge ${severity.cls}`}>{severity.level}</div>
+              </div>
+              <div className="result-item">
+                <div className="result-scale-label">بُعد بدنی و فیزیولوژیک</div>
+                <div className="result-score-text">
+                  {scoreSomatic.toLocaleString('fa-IR')} از ۳۹
                 </div>
               </div>
-
-              {/* تحلیل بالینی نمره */}
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  padding: '22px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '24px',
-                }}
-              >
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '10px' }}>
-                  🧠 تحلیل بالینی و سطح‌بندی شدت اضطراب شما
-                </h3>
-                <p style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: '1.85', textAlign: 'justify', margin: 0 }}>
-                  {severity.analysis}
-                </p>
-              </div>
-
-              {/* کارت تحلیل هوشمند هوش مصنوعی پناه */}
-              <div style={{ marginBottom: '24px' }}>
-                <SmartAnalysisCard
-                  testType="BAI (اضطراب بک)"
-                  testResult={`نمره کل اضطراب بک: ${totalScore} از ۶۳ (${severity.level}). بُعد بدنی: ${scoreSomatic} از ۳۹، بُعد شناختی: ${scoreCognitive} از ۹، بُعد ترس و هراس: ${scoreFear} از ۱۵.`}
-                  userAnswers={answers.map((v, i) => `${BAI_QUESTIONS[i].text}: ${v !== null ? BAI_OPTIONS[v]?.label : 'بدون پاسخ'}`)}
-                />
-              </div>
-
-              {/* جدول تمایز استرس و اضطراب */}
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  padding: '22px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '24px',
-                }}
-              >
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                  📘 تفاوت کلیدی استرس و اضطراب (راهنمای خودشناسی)
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
-                  درک تمایز این دو حالت هیجانی به مدیریت هدفمندتر آن‌ها کمک شایانی می‌کند:
-                </p>
-
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', textAlign: 'right' }}>
-                    <thead>
-                      <tr style={{ background: 'var(--icon-bg)', borderBottom: '1px solid var(--border-glass)' }}>
-                        <th style={{ padding: '10px 14px', fontWeight: 800, color: 'var(--text-primary)' }}>ویژگی</th>
-                        <th style={{ padding: '10px 14px', fontWeight: 800, color: 'var(--text-primary)' }}>استرس (Stress)</th>
-                        <th style={{ padding: '10px 14px', fontWeight: 800, color: 'var(--text-primary)' }}>اضطراب (Anxiety)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr style={{ borderBottom: '1px solid var(--border-glass)' }}>
-                        <td style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-primary)' }}>منبع و محرک</td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)' }}>دارای علت مشخص، بیرونی و روشن (امتحان، رانندگی، سخنرانی)</td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)' }}>منشأ مبهم، ناشناخته یا فاقد تناسب منطقی با موقعیت</td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid var(--border-glass)' }}>
-                        <td style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-primary)' }}>کارکرد و ماهیت</td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)' }}>میزان کم آن سازنده است و به اقدام و هوشیاری کمک می‌کند</td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)' }}>جنبه مثبتی ندارد و باعث فرسایش و احساس درماندگی می‌شود</td>
-                      </tr>
-                      <tr>
-                        <td style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-primary)' }}>مدت زمان بقا</td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)' }}>با رفع عامل استرس‌زا یا اتمام موقعیت، محو می‌شود</td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)' }}>حتی پس از پایان موقعیت باقی مانده و تنش فکری ایجاد می‌کند</td>
-                      </tr>
-                    </tbody>
-                  </table>
+              <div className="result-item">
+                <div className="result-scale-label">بُعد ذهنی / هراس</div>
+                <div className="result-score-text text-lg">
+                  ذهنی {scoreCognitive.toLocaleString('fa-IR')}/۹ · هراس{' '}
+                  {scoreFear.toLocaleString('fa-IR')}/۱۵
                 </div>
               </div>
+            </div>
 
-              {/* راهکارهای علمی کنترل و کاهش اضطراب */}
-              <div
-                style={{
-                  background: 'var(--badge-inperson-bg)',
-                  borderRadius: '16px',
-                  padding: '22px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '28px',
-                }}
-              >
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginBottom: '12px' }}>
-                  🌿 راهکارهای علمی کنترل و کاهش علائم اضطراب
-                </h3>
-                <ul style={{ paddingRight: '20px', fontSize: '13.5px', color: 'var(--text-primary)', lineHeight: '1.9' }}>
-                  <li>
-                    <strong>تکنیک تنفس دیافراگمی (تنفس ۴-۷-۸):</strong> ۴ ثانیه دم عمیق از بینی، ۷ ثانیه حبس نفس و ۸ ثانیه بازدم آرام از دهان جهت مهار تحریک سیستم عصبی سمپاتیک.
-                  </li>
-                  <li>
-                    <strong>تن‌آرامی پیش‌رونده جاکوبسن (PMR):</strong> انقباض و سپس رهاسازی عضلات از پاها تا صورت جهت کاهش علائم تنش بدنی.
-                  </li>
-                  <li>
-                    <strong>بازداری از فاجعه‌سازی (CBT):</strong> افکار ترس‌آور را به چالش بکشید؛ از خود بپرسید: «واقعاً بدترین اتفاقی که ممکن است رخ دهد چیست و چقدر احتمال دارد؟»
-                  </li>
-                  <li>
-                    <strong>کاهش مصرف محرک‌ها:</strong> کافئین، نوشیدنی‌های انرژی‌زا و نیکوتین ضربان قلب را بالا برده و علائم حمله اضطرابی را تشدید می‌کنند.
-                  </li>
-                </ul>
+            <SmartAnalysisCard
+              testType="BAI"
+              data={{
+                score: totalScore,
+                somatic: scoreSomatic,
+                cognitive: scoreCognitive,
+                fear: scoreFear,
+                answers,
+              }}
+            />
+
+            {/* Calm Psychoeducation: Stress vs Anxiety Table */}
+            <div className="mt-6 p-5 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-3">
+              <h3 className="text-sm sm:text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+                <BookOpen className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                <span>تفاوت علمی استرس و اضطراب (آموزش روان‌شناختی)</span>
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-xs sm:text-sm text-start">
+                  <thead>
+                    <tr className="bg-[var(--pnh-surface-muted)] border-b border-[var(--pnh-border)]">
+                      <th className="p-2.5 font-extrabold text-[var(--pnh-text)]">ویژگی</th>
+                      <th className="p-2.5 font-extrabold text-[var(--pnh-text)]">استرس (Stress)</th>
+                      <th className="p-2.5 font-extrabold text-[var(--pnh-text)]">اضطراب (Anxiety)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--pnh-divider)]">
+                    <tr>
+                      <td className="p-2.5 font-bold text-[var(--pnh-text)]">منبع و محرک</td>
+                      <td className="p-2.5 text-[var(--pnh-text-muted)]">علت بیرونی و مشخص (ضرب‌الاجل، امتحان، فشار کاری)</td>
+                      <td className="p-2.5 text-[var(--pnh-text-muted)]">منشأ مبهم یا پیش‌بینی تهدید آینده بدون تناسب با خطر عینی</td>
+                    </tr>
+                    <tr>
+                      <td className="p-2.5 font-bold text-[var(--pnh-text)]">کارکرد</td>
+                      <td className="p-2.5 text-[var(--pnh-text-muted)]">در سطح خفیف می‌تواند هوشیاری و آمادگی عمل ایجاد کند</td>
+                      <td className="p-2.5 text-[var(--pnh-text-muted)]">موجب تنش ممتد، فرسایش بدنی یا رفتارهای اجتنابی می‌شود</td>
+                    </tr>
+                    <tr>
+                      <td className="p-2.5 font-bold text-[var(--pnh-text)]">مدت بقا</td>
+                      <td className="p-2.5 text-[var(--pnh-text-muted)]">پس از رفع موقعیت فشارآور به‌تدریج فروکش می‌کند</td>
+                      <td className="p-2.5 text-[var(--pnh-text-muted)]">ممکن است حتی در نبود خطر فوری نیز در ذهن و بدن ادامه یابد</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
+            </div>
 
-              {/* دکمه‌های اقدام */}
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={() => window.print()}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 26px' }}
-                >
-                  🖨️ چاپ / ذخیره فایل PDF کارنامه
-                </button>
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handleRestart}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 26px' }}
-                >
-                  🔄 شروع مجدد آزمون
-                </button>
-              </div>
-
-            </Reveal>
-          )}
-
-        </div>
-      </main>
-      <Footer isShort={true} />
-    </>
+            <QuizResultFooter
+              ctaTitle="می‌خواهید الگوی اضطراب بدنی و ذهنی خود را با درمانگر بررسی کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

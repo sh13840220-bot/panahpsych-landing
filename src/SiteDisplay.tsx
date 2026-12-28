@@ -1,37 +1,48 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { fetchPublicCached, getCachedSync } from './lib/publicCache';
 
 type Settings = Record<string,string>;
 const Display=createContext<Settings>({});
 export const useDisplay=()=>useContext(Display);
 const aliases:Settings={'neo-240':'neo','neo-pir':'neo',baron:'bar-on',scl90:'scl-90','scl-90-r':'scl-90'};
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const DISPLAY_CACHE_KEY = 'display';
+const DISPLAY_TTL_MS = 5 * 60 * 1000;
 
 export function SiteDisplay({children}:{children:ReactNode}){
-  const [settings,setSettings]=useState<Settings>({});
+  const [settings,setSettings]=useState<Settings>(() => getCachedSync<Settings>(DISPLAY_CACHE_KEY, undefined, true) ?? {});
+  const lastFetchedRef = useRef(0);
   const {pathname}=useLocation();
   useEffect(()=>{
-    if(!SUPABASE_URL||!SUPABASE_KEY)return;
     let mounted=true;
-    async function load(){
+    async function load(force = false){
+      const now = Date.now();
+      if (!force && lastFetchedRef.current && now - lastFetchedRef.current < DISPLAY_TTL_MS) return;
+      lastFetchedRef.current = now;
       try{
-        const res=await fetch(`${SUPABASE_URL}/rest/v1/rpc/panah_display`,{
-          method:'POST',
-          headers:{apikey:SUPABASE_KEY!,Authorization:`Bearer ${SUPABASE_KEY!}`,'Content-Type':'application/json'},
-          body:'{}',
+        const data = await fetchPublicCached<Settings>({
+          key: DISPLAY_CACHE_KEY,
+          apiPath: '/api/public/display',
+          rpcName: 'panah_display',
+          rpcArgs: {},
+          ttlMs: DISPLAY_TTL_MS,
+          persistSession: true,
+          forceRefresh: force,
         });
-        if(!res.ok)return;
-        const data=await res.json();
-        if(mounted&&data&&typeof data==='object')setSettings(data as Settings);
+        if(mounted&&data&&typeof data==='object')setSettings(data);
       }catch{
         // ignore transient network errors
       }
     }
-    void load();
-    window.addEventListener('focus',load);
-    return ()=>{mounted=false;window.removeEventListener('focus',load)};
+    void load(false);
+    const onFocus = () => {
+      if (Date.now() - lastFetchedRef.current >= DISPLAY_TTL_MS) {
+        void load(true);
+      }
+    };
+    window.addEventListener('focus',onFocus);
+    return ()=>{mounted=false;window.removeEventListener('focus',onFocus)};
   },[]);
   const [page,test]=pathname.toLowerCase().split('/').filter(Boolean);
   const pageKey=page==='articles'?'articles-soon':page;
