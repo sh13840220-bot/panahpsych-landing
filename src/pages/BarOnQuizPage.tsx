@@ -1,9 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Check, Layers } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
+import { Alert } from '../ui';
 
 /* =========================================================================
    ۱. بانک اطلاعاتی ۹۰ گویه استاندارد پرسشنامه هوش هیجانی بار-آن (Bar-On EQ-i)
@@ -148,53 +160,19 @@ export const SCALES_INFO: Record<BarOnScaleKey, { name: string; comp: BarOnCompo
   HA: { name: 'شادکامی', comp: 'generalMood', desc: 'احساس رضایت از زندگی و نشاط درونی' }
 };
 
-export const COMPOSITES_INFO: Record<BarOnCompositeKey, { name: string; max: number; desc: string; icon: string }> = {
-  intrapersonal: { name: 'مؤلفه درون‌فردی', max: 150, desc: 'مهارت‌های خودآگاهی، عزت‌نفس و خودمختاری', icon: '🧠' },
-  interpersonal: { name: 'مؤلفه بین‌فردی', max: 90, desc: 'مهارت‌های همدلی، ارتباطات و تعهد اجتماعی', icon: '🤝' },
-  adaptability:   { name: 'مؤلفه سازگاری / انطباق‌پذیری', max: 90, desc: 'توانایی واکنش به تغییرات و حل مسائل', icon: '🔄' },
-  stress:         { name: 'مؤلفه مدیریت استرس', max: 60, desc: 'مهار هیجانات پرفشار و کنترل تکانه', icon: '🛡️' },
-  generalMood:    { name: 'مؤلفه خلق عمومی', max: 60, desc: 'امیدواری، شادابی و رضایت درونی از زندگی', icon: '☀️' }
+export const COMPOSITES_INFO: Record<BarOnCompositeKey, { name: string; max: number; desc: string }> = {
+  intrapersonal: { name: 'مؤلفه درون‌فردی', max: 150, desc: 'مهارت‌های خودآگاهی، عزت‌نفس و خودمختاری' },
+  interpersonal: { name: 'مؤلفه بین‌فردی', max: 90, desc: 'مهارت‌های همدلی، ارتباطات و تعهد اجتماعی' },
+  adaptability: { name: 'مؤلفه سازگاری و انطباق', max: 90, desc: 'توانایی واکنش به تغییرات، واقع‌گرایی و حل مسائل' },
+  stress: { name: 'مؤلفه مدیریت استرس', max: 60, desc: 'تحمل فشار روانی و کنترل تکانه' },
+  generalMood: { name: 'مؤلفه خلق عمومی', max: 60, desc: 'خوش‌بینی، شادابی و رضایت درونی از زندگی' },
 };
 
 function getBarOnLevel(score: number) {
-  if (score >= 380) {
-    return {
-      label: 'بسیار بالا (توانمندی و استعداد هیجانی-اجتماعی برجسته)',
-      cls: 'level-normal',
-      badgeBg: 'var(--badge-inperson-bg)',
-      color: 'var(--color-primary)',
-      analysis:
-        'نمره کل هوش هیجانی شما در بالاترین چارک ارزیابی قرار دارد. شما از پختگی عاطفی، خودآگاهی عمیق و مهارت‌های ارتباطی و بین‌فردی فوق‌العاده‌ای برخوردارید. در مواجهه با بحران‌ها خونسردی خود را حفظ کرده، سریعاً با شرایط جدید سازگار می‌شوید و توانایی هدایت و اثرگذاری مثبت بر دیگران را دارا هستید.'
-    };
-  }
-  if (score >= 320) {
-    return {
-      label: 'بالا / خوب (هوش هیجانی کارآمد و موفق)',
-      cls: 'level-mild',
-      badgeBg: 'var(--badge-online-bg)',
-      color: 'var(--color-primary-dark)',
-      analysis:
-        'نمره کل شما نشان‌دهنده هوش هیجانی مطلوب و عملکرد بهینه در روابط و محیط کار است. شما در اکثر موقعیت‌ها قادر به مهار استرس، تصمیم‌گیری واقع‌بینانه و ابراز مناسب هیجانات خود هستید. با تقویت نقاط قابل رشد می‌توانید به اوج بهره‌وری فردی و حرفه‌ای برسید.'
-    };
-  }
-  if (score >= 250) {
-    return {
-      label: 'متوسط / بهنجار (هوش هیجانی در حد معمول جامعه)',
-      cls: 'level-mild',
-      badgeBg: 'var(--status-pending-bg)',
-      color: 'var(--color-accent)',
-      analysis:
-        'نمره کل شما در دامنه متوسط قرار دارد. شما توانایی‌های پایه‌ای در کنترل احساسات و تعامل با دیگران دارید؛ اما در شرایط فشار روانی بالا، ممکن است تکانشی عمل کرده یا دچار تردید و اضطراب شوید. ارتقای خودآگاهی و استقلال فکری به شما کمک می‌کند در مواجهه با چالش‌ها کارآمدتر عمل کنید.'
-    };
-  }
-  return {
-    label: 'پایین / نیازمند توسعه (آسیب‌پذیری هیجانی و ارتباطی)',
-    cls: 'level-moderate',
-    badgeBg: 'var(--status-cancelled-bg)',
-    color: 'var(--status-cancelled-text)',
-    analysis:
-      'نمره کل شما نشان می‌دهد که در مدیریت هیجانات، روابط بین‌فردی و مواجهه با استرس‌ها با چالش‌هایی روبرو هستید. نمرات پایین معمولاً با تمایل به انفعال، پرخاشگری ناخواسته یا دشواری در انطباق با تغییرات همراه است. با آموزش و تمرین‌های خودشناسی، هوش هیجانی قابلیت ارتقای چشمگیری دارد.'
-  };
+  if (score >= 380) return { label: 'بسیار بالا (توانمندی هیجانی-اجتماعی برجسته)', cls: 'level-normal' };
+  if (score >= 320) return { label: 'بالا و کارآمد', cls: 'level-normal' };
+  if (score >= 250) return { label: 'متوسط / بهنجار', cls: 'level-mild' };
+  return { label: 'نیازمند توسعه هدفمند', cls: 'level-moderate' };
 }
 
 export function BarOnQuizPage() {
@@ -204,67 +182,115 @@ export function BarOnQuizPage() {
   const resultSavedRef = useRef(false);
 
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
+  const [shownMilestones, setShownMilestones] = useState<number[]>([]);
+  const [notice, setNotice] = useState('');
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(new Array(BARON_QUESTIONS.length).fill(null));
+  const [answers, setAnswers] = useState<(number | null)[]>(
+    new Array(BARON_QUESTIONS.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<number | null>(
+    'BARON',
+    user?.id,
+    BARON_QUESTIONS.length,
+    Boolean(user),
+  );
 
   const handleStart = () => {
     if (!user) {
       navigate(`/auth-soon?redirect=${encodeURIComponent(location.pathname)}`, {
-        state: { from: location.pathname }
+        state: { from: location.pathname },
       });
       return;
     }
     if (!consent) return;
     setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const advanceTo = (nextIdx: number, latestAnswers: (number | null)[]) => {
+    setCurrentIndex(nextIdx);
+    persistDraft(latestAnswers, nextIdx);
+    if (nextIdx > 0 && nextIdx % 25 === 0 && !shownMilestones.includes(nextIdx)) {
+      setShownMilestones((prev) => [...prev, nextIdx]);
+      setShowBreak(true);
+    }
   };
 
   const handleSelectOption = (val: number) => {
+    setNotice('');
     const updated = [...answers];
     updated[currentIndex] = val;
     setAnswers(updated);
+    persistDraft(updated, currentIndex);
 
-    // Auto advance
     if (currentIndex < BARON_QUESTIONS.length - 1) {
-      setTimeout(() => {
-        setCurrentIndex((prev) => prev + 1);
-      }, 220);
+      const targetNext = currentIndex + 1;
+      window.setTimeout(() => {
+        advanceTo(targetNext, updated);
+      }, 240);
     }
   };
 
   const handleNext = () => {
     if (answers[currentIndex] === null) {
-      alert('لطفاً یکی از ۵ گزینه را برای این سؤال انتخاب نمایید.');
+      setNotice('لطفاً یکی از ۵ گزینه را برای این سؤال انتخاب نمایید.');
       return;
     }
+    setNotice('');
     if (currentIndex < BARON_QUESTIONS.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      advanceTo(currentIndex + 1, answers);
     } else {
       const unanswered = answers.findIndex((a) => a === null);
       if (unanswered !== -1) {
-        alert(`سؤال شماره ${unanswered + 1} هنوز بی‌پاسخ مانده است.`);
+        setNotice(`سؤال شماره ${(unanswered + 1).toLocaleString('fa-IR')} هنوز بی‌پاسخ مانده است.`);
         setCurrentIndex(unanswered);
         return;
       }
+      clearDraft();
       setScreen('result');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    setNotice('');
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
     resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setShownMilestones([]);
+    setNotice('');
     setCurrentIndex(0);
     setAnswers(new Array(BARON_QUESTIONS.length).fill(null));
     setConsent(false);
     setScreen('intro');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: BARON_OPTIONS.length,
+    onSelectIndex: (idx) => handleSelectOption(BARON_OPTIONS[idx].val),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
 
   // Calculations
   let totalScore = 0;
@@ -273,7 +299,7 @@ export function BarOnQuizPage() {
     EM: 0, IR: 0, RE: 0,
     PS: 0, RT: 0, FL: 0,
     ST: 0, IC: 0,
-    OP: 0, HA: 0
+    OP: 0, HA: 0,
   };
 
   const compositeScores: Record<BarOnCompositeKey, number> = {
@@ -281,13 +307,12 @@ export function BarOnQuizPage() {
     interpersonal: 0,
     adaptability: 0,
     stress: 0,
-    generalMood: 0
+    generalMood: 0,
   };
 
   BARON_QUESTIONS.forEach((q, idx) => {
     const raw = answers[idx] ?? 3;
     const itemScore = q.reverse ? 6 - raw : raw;
-
     totalScore += itemScore;
     subscaleScores[q.scale] += itemScore;
     compositeScores[SCALES_INFO[q.scale].comp] += itemScore;
@@ -295,441 +320,288 @@ export function BarOnQuizPage() {
 
   const levelInfo = getBarOnLevel(totalScore);
   const answeredCount = answers.filter((a) => a !== null).length;
+  const currentQ = BARON_QUESTIONS[currentIndex];
 
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
-
-    saveAssessmentResult({
-      testType: 'هوش هیجانی بار-آن (Bar-On EQ-i)',
-      result: `نمره کل ${totalScore} از ۴۵۰ (${levelInfo.label}) | درون‌فردی: ${compositeScores.intrapersonal}/۱۵۰ | بین‌فردی: ${compositeScores.interpersonal}/۹۰ | سازگاری: ${compositeScores.adaptability}/۹۰ | مدیریت استرس: ${compositeScores.stress}/۶۰ | خلق عمومی: ${compositeScores.generalMood}/۶۰`
-    });
-  }, [screen, totalScore, levelInfo.label, compositeScores]);
-
-  const currentQ = BARON_QUESTIONS[currentIndex];
-  const currentScale = SCALES_INFO[currentQ.scale];
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'هوش هیجانی بار-آن (Bar-On EQ-i)',
+        result: `نمره کل ${totalScore} از ۴۵۰ (${levelInfo.label}) | درون‌فردی: ${compositeScores.intrapersonal}/۱۵۰ | بین‌فردی: ${compositeScores.interpersonal}/۹۰ | سازگاری: ${compositeScores.adaptability}/۹۰ | مدیریت استرس: ${compositeScores.stress}/۶۰ | خلق عمومی: ${compositeScores.generalMood}/۶۰`,
+        details: buildStoredAssessmentDetails('BARON', {
+          score: totalScore,
+          composites: compositeScores,
+          subscales: subscaleScores,
+        }),
+      }),
+    );
+  }, [
+    screen,
+    totalScore,
+    levelInfo.label,
+    compositeScores.intrapersonal,
+    compositeScores.interpersonal,
+    compositeScores.adaptability,
+    compositeScores.stress,
+    compositeScores.generalMood,
+  ]);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '880px', margin: '0 auto' }}>
+    <main className="container dass21-page">
+      <div className="max-w-[880px] mx-auto">
+        <QuizBackLink />
 
-          <div style={{ marginBottom: '20px' }}>
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
-
-          {/* =========================================================================
-              صفحه ۱: معرفی و دستورالعمل آزمون
-             ========================================================================= */}
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان: ۱۵ الی ۲۵ دقیقه</span>
-                <span className="pill">۹۰ سؤال (طیف ۵ درجه‌ای)</span>
-                <span className="pill">مدل استاندارد روون بار-آن (Bar-On)</span>
-                <span className="pill">رایگان</span>
-              </div>
-
-              <h1 className="dass-title">پرسشنامه جامع هوش هیجانی بار-آن (Bar-On EQ-i)</h1>
-              <p className="dass-subtitle" style={{ textAlign: 'justify', lineHeight: 1.85 }}>
-                مدل هوش هیجانی-اجتماعی بار-آن یکی از معتبرترین ابزارهای سنجش شایستگی‌ها و مهارت‌های عاطفی در دنیاست.
-                این آزمون توانایی شما را در <strong>شناخت و هدایت هیجانات</strong>، <strong>روابط بین‌فردی مؤثر</strong>،
-                <strong>انطباق با تغییرات</strong>، <strong>مدیریت استرس</strong> و <strong>امیدواری و شادکامی</strong> در قالب ۱۵ مقیاس تفکیکی می‌سنجد.
-              </p>
-
-              {/* ۵ حیطه اصلی */}
-              <div style={{ margin: '24px 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="BARON"
+              disclaimerText="این آزمون برای خودشناسی، ارزیابی شایستگی‌های هیجانی و توسعه مهارت‌های فردی و ارتباطی طراحی شده است. هیچ پاسخ درست یا غلطی وجود ندارد؛ با صداقت و آرامش پاسخ دهید."
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {Object.entries(COMPOSITES_INFO).map(([k, info]) => (
                   <div
                     key={k}
-                    style={{
-                      padding: '16px',
-                      borderRadius: '14px',
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-glass)'
-                    }}
+                    className="p-3.5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-1"
                   >
-                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span>{info.icon}</span>
-                      <span>{info.name}</span>
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                    <div className="text-xs font-extrabold text-[var(--pnh-text)]">{info.name}</div>
+                    <div className="text-[11.5px] text-[var(--pnh-text-muted)] leading-relaxed">
                       {info.desc}
                     </div>
                   </div>
                 ))}
               </div>
+            </QuizIntroHero>
 
-              <div className="dass-disclaimer">
-                💡 این آزمون به منظور <strong>خودشناسی، توسعه فردی و شغلی و ارتقای شایستگی‌های هوش عاطفی</strong> طراحی شده است. هیچ پاسخ صحیح یا غلطی وجود ندارد؛ لطفاً با صداقت به گویه‌ها پاسخ دهید.
-              </div>
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                با آگاهی از هدف خودشناسی و ارتقای مهارت‌های هوش هیجانی، آماده پاسخ‌دهی صادقانه به ۹۰ سؤال هستم.
+              </span>
+            </label>
 
-              {!user && (
-                <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '14px', background: 'var(--icon-bg)', border: '1px solid var(--border-glass)', fontSize: '14px', color: 'var(--text-primary)', textAlign: 'center' }}>
-                  🔒 برای شرکت در آزمون و ثبت کارنامه در داشبورد کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون جامع هوش هیجانی (۹۰ سؤال)' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
+
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="BARON"
+              currentIndex={currentIndex}
+              totalQuestions={BARON_QUESTIONS.length}
+              answeredCount={answeredCount}
+              sectionLabel={`بخش ${Math.min(4, Math.floor(currentIndex / 23) + 1).toLocaleString('fa-IR')} از ۴`}
+              onOpenBreak={() => setShowBreak(true)}
+            />
+
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={BARON_QUESTIONS.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                {notice && (
+                  <Alert tone="warning" className="mb-4">
+                    {notice}
+                  </Alert>
+                )}
+
+                <div key={currentIndex} className="pnh-question-fade">
+                  <p className="text-xs font-semibold text-[var(--pnh-text-muted)] mb-2">
+                    این عبارت تا چه اندازه در مورد رفتار و احساسات معمول شما صادق است؟
+                  </p>
+                  <h2 className="question-text">{currentQ.text}</h2>
+
+                  <div className="options-group">
+                    {BARON_OPTIONS.map((opt, idx) => {
+                      const isSelected = answers[currentIndex] === opt.val;
+                      return (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelectOption(opt.val)}
+                        >
+                          <span className="option-radio">
+                            {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                          </span>
+                          <span className="option-label">{opt.label}</span>
+                          <span className="option-scale-dots" aria-hidden="true">
+                            {BARON_OPTIONS.map((_, dotIdx) => (
+                              <span
+                                key={dotIdx}
+                                className={`option-scale-dot ${dotIdx <= idx ? 'filled' : ''}`}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              )}
 
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  با آگاهی از هدف خودشناسی و ارتقای مهارت‌های هوش هیجانی، آماده پاسخ‌دهی به ۹۰ سؤال هستم.
-                </span>
-              </label>
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
+                  >
+                    سؤال قبل
+                  </button>
+                  <button type="button" className="btn-primary-pill" onClick={handleNext}>
+                    {currentIndex === BARON_QUESTIONS.length - 1 ? 'مشاهده کارنامه علمی' : 'سؤال بعد'}
+                  </button>
+                </div>
 
-              <button
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{ marginTop: '20px', width: '100%', justifyContent: 'center' }}
-              >
-                {user ? 'شروع آزمون جامع هوش هیجانی (۹۰ سؤال)' : 'ورود / ثبت‌نام برای شروع آزمون'}
-              </button>
-            </Reveal>
-          )}
+                <div className="quiz-keyboard-hint">
+                  <span>کلیدهای ۱ تا ۵ برای انتخاب سریع گزینه · کلیدهای جهت‌دار برای جابه‌جایی</span>
+                </div>
 
-          {/* =========================================================================
-              صفحه ۲: اجرای پرسشنامه
-             ========================================================================= */}
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              <div className="progress-header">
-                <span>سؤال {currentIndex + 1} از {BARON_QUESTIONS.length}</span>
-                <span>{Math.round(((currentIndex + 1) / BARON_QUESTIONS.length) * 100)}٪</span>
+                <div className="mt-6 p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)]">
+                  <div className="flex justify-between text-xs font-bold text-[var(--pnh-text-muted)] mb-2.5">
+                    <span>دسترسی سریع به ۹۰ گویه:</span>
+                    <span>
+                      {answeredCount.toLocaleString('fa-IR')} از ۹۰ پاسخ داده شده
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(30px,1fr))] gap-1 max-h-[150px] overflow-y-auto p-1">
+                    {BARON_QUESTIONS.map((q, idx) => {
+                      const isAns = answers[idx] !== null;
+                      const isCurrent = idx === currentIndex;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => setCurrentIndex(idx)}
+                          className={`h-7 rounded-[6px] text-[11px] font-bold cursor-pointer border transition-colors ${
+                            isCurrent
+                              ? 'bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] border-transparent'
+                              : isAns
+                                ? 'bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border-[var(--pnh-success-border)]'
+                                : 'bg-[var(--pnh-surface)] text-[var(--pnh-text-muted)] border-[var(--pnh-border)]'
+                          }`}
+                        >
+                          {q.id.toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </Reveal>
+        )}
+
+        {screen === 'result' && (
+          <Reveal className="dass-card space-y-6">
+            <QuizPrintHeader testKey="BARON" />
+
+            <h1 className="dass-title">کارنامه جامع هوش هیجانی بار-آن (EQ-i)</h1>
+            <p className="dass-subtitle">
+              بررسی نمره کل، ۵ حیطه ترکیبی و تفکیک ۱۵ مهارت هوش هیجانی و اجتماعی شما.
+            </p>
+
+            <div className="result-grid">
+              <div className="result-item">
+                <div className="result-scale-label">نمره کل هوش هیجانی</div>
+                <div className="result-score-text">
+                  {totalScore.toLocaleString('fa-IR')} از ۴۵۰
+                </div>
+                <div className={`level-badge ${levelInfo.cls}`}>{levelInfo.label}</div>
               </div>
-              <div className="progress-bar-bg">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${((currentIndex + 1) / BARON_QUESTIONS.length) * 100}%` }}
-                />
-              </div>
+              {Object.entries(COMPOSITES_INFO).map(([key, info]) => {
+                const cKey = key as BarOnCompositeKey;
+                const sc = compositeScores[cKey];
+                const pct = Math.round((sc / info.max) * 100);
+                return (
+                  <div key={key} className="result-item">
+                    <div className="result-scale-label">{info.name}</div>
+                    <div className="result-score-text text-xl">
+                      {sc.toLocaleString('fa-IR')} از {info.max.toLocaleString('fa-IR')}
+                    </div>
+                    <span className="text-xs font-bold text-[var(--pnh-primary-text)]">
+                      {pct.toLocaleString('fa-IR')}٪ کارایی
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
 
-              {/* برچسب خرده‌مقیاس */}
-              <div style={{ marginTop: '16px', marginBottom: '8px' }}>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    padding: '4px 12px',
-                    borderRadius: '999px',
-                    background: 'var(--icon-bg)',
-                    color: 'var(--text-primary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <span>📌</span>
-                  <span>{currentScale.name} ({COMPOSITES_INFO[currentScale.comp].name})</span>
-                </span>
-              </div>
+            {/* Scientific Analysis Card (Radar + Top 3 Strengths & Growth Edges + Targeted Strategies) */}
+            <SmartAnalysisCard
+              testType="BARON"
+              data={{
+                score: totalScore,
+                composites: compositeScores,
+                subscales: subscaleScores,
+              }}
+            />
 
-              <div className="question-text" style={{ fontSize: '18.5px', fontWeight: 800, marginTop: '10px', marginBottom: '22px' }}>
-                {currentQ.text}
-              </div>
-
-              {/* گزینه‌های ۵ درجه‌ای لیکرت */}
-              <div className="options-group" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {BARON_OPTIONS.map((opt) => {
-                  const isSelected = answers[currentIndex] === opt.val;
+            {/* Complete 15 Subscales Breakdown */}
+            <div className="space-y-3 pt-2">
+              <h3 className="text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+                <Layers className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                <span>جدول تفکیکی ۱۵ مهارت هوش هیجانی بار-آن (دامنه ۶ تا ۳۰)</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {Object.entries(SCALES_INFO).map(([key, info]) => {
+                  const sKey = key as BarOnScaleKey;
+                  const sc = subscaleScores[sKey];
+                  const pct = Math.round((sc / 30) * 100);
                   return (
-                    <button
-                      key={opt.val}
-                      type="button"
-                      className={`option-btn ${isSelected ? 'selected' : ''}`}
-                      onClick={() => handleSelectOption(opt.val)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '12px 18px'
-                      }}
+                    <div
+                      key={key}
+                      className="p-3.5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-2"
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span className="option-radio">{isSelected ? '✓' : ''}</span>
-                        <span className="option-label" style={{ fontWeight: isSelected ? 700 : 500 }}>
-                          {opt.label}
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-xs sm:text-sm text-[var(--pnh-text)]">
+                          {info.name}
+                        </strong>
+                        <span className="text-xs font-extrabold text-[var(--pnh-primary-text)] shrink-0">
+                          {sc.toLocaleString('fa-IR')} / ۳۰
                         </span>
                       </div>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          background: isSelected ? 'var(--color-primary)' : 'var(--border-glass)',
-                          color: isSelected ? 'var(--bg-main)' : 'var(--text-secondary)'
-                        }}
-                      >
-                        نمره {opt.val}
-                      </span>
-                    </button>
+                      <p className="text-[11.5px] text-[var(--pnh-text-muted)] m-0 leading-relaxed">
+                        {info.desc}
+                      </p>
+                      <div className="w-full h-1.5 rounded-full bg-[var(--pnh-surface-muted)] overflow-hidden" dir="ltr">
+                        <div
+                          className="h-full rounded-full bg-[var(--pnh-primary-strong)]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
                   );
                 })}
               </div>
+            </div>
 
-              {/* دکمه‌های ناوبری */}
-              <div className="quiz-nav-row" style={{ marginTop: '26px' }}>
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  style={{ opacity: currentIndex === 0 ? 0.3 : 1 }}
-                >
-                  سؤال قبل
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={handleNext}
-                  disabled={answers[currentIndex] === null}
-                >
-                  {currentIndex === BARON_QUESTIONS.length - 1 ? 'مشاهده و تحلیل کارنامه' : 'سؤال بعد'}
-                </button>
-              </div>
-
-              {/* نقشه دسترسی سریع ۹۰ سؤال */}
-              <div
-                style={{
-                  marginTop: '28px',
-                  padding: '16px',
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', fontSize: '12.5px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                  <span>دسترسی سریع به ۹۰ گویه:</span>
-                  <span>{answeredCount} از ۹۰ پاسخ داده شده</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(32px, 1fr))', gap: '5px', maxHeight: '160px', overflowY: 'auto', padding: '4px' }}>
-                  {BARON_QUESTIONS.map((q, idx) => {
-                    const isAns = answers[idx] !== null;
-                    const isCurrent = idx === currentIndex;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setCurrentIndex(idx)}
-                        className={`quiz-question-number-btn ${isCurrent ? 'is-current' : ''} ${isAns ? 'is-ans' : ''}`}
-                        style={{
-                          height: '30px',
-                          borderRadius: '6px',
-                          border: isCurrent ? '2px solid var(--color-primary)' : '1px solid var(--border-glass)',
-                          background: isCurrent ? 'var(--btn-primary-bg)' : isAns ? 'var(--badge-inperson-bg)' : 'var(--bg-card)',
-                          color: isCurrent ? 'var(--btn-primary-text)' : isAns ? 'var(--badge-inperson-text)' : 'var(--text-secondary)',
-                          fontWeight: 700,
-                          fontSize: '11px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {q.id}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </Reveal>
-          )}
-
-          {/* =========================================================================
-              صفحه ۳: گزارش و تحلیل نهایی کارنامه
-             ========================================================================= */}
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              {/* هدر چاپی */}
-              <div className="print-header-brand">
-                <div>
-                  <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>پناه | گزارش ارزیابی روان‌شناختی</h2>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>پرسشنامه هوش هیجانی بار-آن (Bar-On EQ-i)</p>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'left' }}>
-                  تاریخ ارزیابی: {new Date().toLocaleDateString('fa-IR')}
-                </div>
-              </div>
-
-              <h1 className="dass-title">نتیجه و کارنامه جامع هوش هیجانی شما</h1>
-              <p className="dass-subtitle">
-                نمرات در این آزمون نشان‌دهنده میزان کارآمدی در شناخت و مدیریت احساسات، ارتباطات اجتماعی و حل مسائل است.
-              </p>
-
-              {/* بنر امتیاز کل */}
-              <div
-                style={{
-                  background: 'var(--btn-primary-bg)',
-                  color: 'var(--btn-primary-text)',
-                  borderRadius: '20px',
-                  padding: '32px 24px',
-                  textAlign: 'center',
-                  marginBottom: '26px',
-                  border: '1px solid var(--border-glass)'
-                }}
-              >
-                <div style={{ fontSize: '13px', color: 'var(--btn-primary-text)', opacity: 0.9, marginBottom: '4px', fontWeight: 700 }}>
-                  نمره کل هوش هیجانی (EQ-i)
-                </div>
-                <div style={{ fontSize: '48px', fontWeight: 900, color: 'var(--btn-primary-text)', lineHeight: 1.1, marginBottom: '8px' }}>
-                  {totalScore} <span style={{ fontSize: '20px', color: 'var(--btn-primary-text)', opacity: 0.85, fontWeight: 600 }}>از ۴۵۰</span>
-                </div>
-                <div style={{ fontSize: '18px', fontWeight: 800, marginBottom: '8px', color: 'var(--btn-primary-text)' }}>
-                  {levelInfo.label}
-                </div>
-                <div style={{ display: 'inline-block', background: 'var(--icon-bg)', color: 'var(--text-primary)', padding: '4px 16px', borderRadius: '50px', fontSize: '12.5px', border: '1px solid var(--border-glass)' }}>
-                  دامنه نمرات از ۹۰ تا ۴۵۰ (شاخص کلی سازگاری هیجانی و روان‌شناختی)
-                </div>
-              </div>
-
-              {/* ۵ حیطه ترکیبی اصلی */}
-              <div style={{ marginBottom: '30px' }}>
-                <h3 style={{ fontSize: '16.5px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>📊</span>
-                  <span>نمرات پنج حیطه ترکیبی هوش هیجانی (Composite Scales)</span>
-                </h3>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
-                  {Object.entries(COMPOSITES_INFO).map(([key, info]) => {
-                    const cKey = key as BarOnCompositeKey;
-                    const sc = compositeScores[cKey];
-                    const pct = Math.round((sc / info.max) * 100);
-                    return (
-                      <div
-                        key={key}
-                        style={{
-                          background: 'var(--bg-card)',
-                          borderRadius: '16px',
-                          padding: '18px',
-                          border: '1px solid var(--border-glass)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between'
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
-                            <span>{info.name}</span>
-                            <span style={{ color: 'var(--color-primary)' }}>{sc} از {info.max}</span>
-                          </div>
-                          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px', lineHeight: 1.5 }}>
-                            {info.desc}
-                          </div>
-                        </div>
-                        <div>
-                          <div style={{ width: '100%', height: '8px', background: 'var(--header-bg)', borderRadius: '10px', overflow: 'hidden' }}>
-                            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--color-primary)', borderRadius: '10px' }} />
-                          </div>
-                          <div style={{ fontSize: '11px', textAlign: 'left', fontWeight: 700, color: 'var(--text-secondary)', marginTop: '4px' }}>
-                            {pct}٪ کارایی
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* ۱۵ خرده‌مقیاس تفکیکی */}
-              <div style={{ marginBottom: '30px' }}>
-                <h3 style={{ fontSize: '16.5px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>🎯</span>
-                  <span>نمرات تفکیکی مقیاس‌های ۱۵ گانه بار-آن</span>
-                </h3>
-                <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
-                  هر مقیاس شامل ۶ گویه اختصاصی است (دامنه نمره: ۶ الی ۳۰):
-                </p>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
-                  {Object.entries(SCALES_INFO).map(([key, info]) => {
-                    const sKey = key as BarOnScaleKey;
-                    const sc = subscaleScores[sKey];
-                    const pct = Math.round((sc / 30) * 100);
-                    return (
-                      <div
-                        key={key}
-                        style={{
-                          background: 'var(--bg-card)',
-                          borderRadius: '12px',
-                          padding: '14px 16px',
-                          border: '1px solid var(--border-glass)'
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                          <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)' }}>{info.name}</span>
-                          <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-primary)' }}>{sc} / ۳۰</span>
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '6px' }}>{info.desc}</div>
-                        <div style={{ width: '100%', height: '6px', background: 'var(--header-bg)', borderRadius: '6px', overflow: 'hidden' }}>
-                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--color-accent)', borderRadius: '6px' }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* تحلیل بالینی */}
-              <div
-                style={{
-                  background: 'var(--bg-card)',
-                  borderRadius: '18px',
-                  padding: '22px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '24px'
-                }}
-              >
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>🧠</span>
-                  <span>تفسیر روان‌شناختی وضعیت هوش هیجانی شما</span>
-                </h3>
-                <p style={{ fontSize: '14px', lineHeight: 1.85, color: 'var(--text-secondary)', textAlign: 'justify', margin: 0 }}>
-                  {levelInfo.analysis}
-                </p>
-              </div>
-
-              {/* کارت تحلیل هوشمند و راهکارها */}
-              <SmartAnalysisCard
-                testType="BARON"
-                data={{
-                  score: totalScore,
-                  composites: compositeScores,
-                  subscales: subscaleScores
-                }}
-              />
-
-              {/* جعبه رزرو مشاوره */}
-              <div className="dass-cta-box" style={{ marginTop: '28px' }}>
-                <h3>تمایل دارید هوش هیجانی و مهارت‌های ارتباطی خود را ارتقا دهید؟</h3>
-                <p>می‌توانید با روان‌شناسان و مشاوران پناه جلسات توسعه مهارت‌های فردی داشته باشید.</p>
-                <button
-                  className="btn-primary-pill light-btn"
-                  onClick={() => navigate('/assessments')}
-                >
-                  مشاهده متخصصان پناه
-                </button>
-              </div>
-
-              {/* دکمه‌های اقدام */}
-              <div style={{ marginTop: '24px', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }} className="no-print">
-                <button type="button" className="btn-outline-pill" onClick={() => window.print()}>
-                  🖨️ چاپ / ذخیره فایل PDF
-                </button>
-                <button type="button" className="btn-outline-pill" onClick={handleRestart}>
-                  شروع دوباره‌ی آزمون
-                </button>
-              </div>
-            </Reveal>
-          )}
-
-        </div>
-      </main>
-    </>
+            <QuizResultFooter
+              ctaTitle="تمایل دارید روی مهارت‌های کلیدی هوش هیجانی خود با درمانگر کار کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

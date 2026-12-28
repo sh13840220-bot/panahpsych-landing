@@ -1,18 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
+import { Alert } from '../ui';
 
-/* =========================================================================
-   ۱. بانک گویه‌ها و مشخصات استاندارد پرسشنامه انعطاف‌پذیری شناختی (CFI)
-   (Dennis & Vander Wal, 2010)
-   - گویه‌های معکوس: ۲، ۴، ۷، ۹، ۱۱، ۱۷
-   - عامل ۱ (گزینه‌های مختلف): ۳، ۵، ۶، ۱۲، ۱۳، ۱۴، ۱۶، ۱۸، ۱۹، ۲۰ (حداکثر ۷۰)
-   - عامل ۲ (کنترل‌پذیری): ۱، ۲، ۴، ۷، ۹، ۱۱، ۱۵، ۱۷ (حداکثر ۵۶)
-   - عامل ۳ (توجیه رفتار): ۸، ۱۰ (حداکثر ۱۴)
-   ========================================================================= */
 export type CfiFactor = 'alternatives' | 'control' | 'justification';
 
 export interface CfiQuestion {
@@ -46,68 +50,43 @@ export const CFI_QUESTIONS: CfiQuestion[] = [
 ];
 
 export const CFI_OPTIONS = [
-  { val: 1, label: '۱. بسیار مخالفم' },
-  { val: 2, label: '۲. مخالفم' },
-  { val: 3, label: '۳. تا حدودی مخالفم' },
-  { val: 4, label: '۴. نظری ندارم' },
-  { val: 5, label: '۵. تا حدودی موافقم' },
-  { val: 6, label: '۶. موافقم' },
-  { val: 7, label: '۷. بسیار موافقم' },
+  { val: 1, label: 'بسیار مخالفم' },
+  { val: 2, label: 'مخالفم' },
+  { val: 3, label: 'تا حدودی مخالفم' },
+  { val: 4, label: 'نظری ندارم' },
+  { val: 5, label: 'تا حدودی موافقم' },
+  { val: 6, label: 'موافقم' },
+  { val: 7, label: 'بسیار موافقم' },
 ];
 
-export const FACTOR_CONFIG: Record<CfiFactor, { label: string; max: number; desc: string; count: number; color: string }> = {
+export const FACTOR_CONFIG: Record<
+  CfiFactor,
+  { label: string; max: number; desc: string; count: number }
+> = {
   alternatives: {
     label: 'ادراک گزینه‌های مختلف (خلق راهکارها)',
     max: 70,
     desc: 'توانایی در نظر گرفتن چندین راهکار و زاویه دید منعطف در برخورد با مسائل',
     count: 10,
-    color: 'var(--color-primary)',
   },
   control: {
     label: 'ادراک کنترل‌پذیری (مهار موقعیت دشوار)',
     max: 56,
-    desc: 'باور به توانایی مدیریت، تسلط و جهت‌دهی مثبت به شرایط بحرانی زندگی',
+    desc: 'باور به توانایی مدیریت، تسلط و جهت‌دهی سازنده به شرایط دشوار',
     count: 8,
-    color: 'var(--color-accent)',
   },
   justification: {
     label: 'ادراک توجیه رفتار (دیدگاه‌گیری و همدلی)',
     max: 14,
-    desc: 'توانایی درک دیدگاه، انگیزه‌ها و دلایل رفتاری سایر افراد بدون پیش‌داوری منفی',
+    desc: 'توانایی درک دیدگاه، انگیزه‌ها و دلایل رفتاری سایر افراد بدون پیش‌داوری',
     count: 2,
-    color: 'var(--text-primary)',
   },
 };
 
 function getCfiLevel(score: number) {
-  if (score >= 105) {
-    return {
-      label: 'سطح بالا (انعطاف‌پذیری شناختی مطلوب و تاب‌آوری بالا)',
-      cls: 'level-normal',
-      color: 'var(--color-primary)',
-      badgeBg: 'var(--badge-inperson-bg)',
-      analysis:
-        'نمره کل شما نشان‌دهنده انعطاف‌پذیری شناختی بسیار مطلوب است. بر اساس الگوی استاندارد دنیس و وندروال، شما در مواجهه با چالش‌های زندگی توانایی بالایی در بازسازی شناختی و جایگزینی افکار ناکارآمد با نگرش‌های سازنده دارید. در شرایط بحرانی، کنترل خود را حفظ کرده و به جای فرورفتن در نشخوار فکری و احساس درماندگی، گزینه‌ها و راه‌حل‌های متعددی را ارزیابی می‌کنید. این ویژگی نقشی اساسی در پیشگیری از افسردگی، اضطراب و پریشانی روانی عمومی ایفا می‌کند.',
-    };
-  }
-  if (score >= 70) {
-    return {
-      label: 'سطح متوسط (انعطاف‌پذیری شناختی در حد نرمال)',
-      cls: 'level-mild',
-      color: 'var(--color-accent)',
-      badgeBg: 'var(--status-pending-bg)',
-      analysis:
-        'نمره کل شما در محدوده متوسط قرار دارد. شما در شرایط عادی قادر به یافتن راه‌حل‌های جایگزین و تطبیق با رویدادها هستید؛ اما در شرایط استرس شدید یا خستگی روانی، ممکن است موقتاً کنترل درونی خود را تضعیف‌شده احساس کرده یا دچار خطای شناختی تک‌گزینه‌ای شوید. تقویت مهارت بازبینی گزینه‌ها و دیدگاه‌گیری از زاویه افراد دیگر به شما کمک می‌کند تاب‌آوری روانی‌تان را در شرایط پیچیده به شکل چشمگیری ارتقا دهید.',
-    };
-  }
-  return {
-    label: 'سطح پایین (انعطاف‌پذیری شناختی ضعیف / مستعد نشخوار فکری)',
-    cls: 'level-moderate',
-    color: 'var(--status-pending-text)',
-    badgeBg: 'var(--status-pending-bg)',
-    analysis:
-      'نمره کل شما نشان‌دهنده گرایش به سرسختی شناختی و انعطاف‌پذیری پایین است. طبق نتایج پژوهش‌ها، افراد در این محدوده نمره، هنگام بروز ناکامی‌ها تمایل زیادی به فرورفتن در نشخوارهای فکری مکرر و باور به غیرقابل کنترل بودن موقعیت‌ها دارند که می‌تواند به تشدید افسردگی یا اضطراب منجر شود. تقویت آگاهانه راهکارهای جایگزین و استفاده از تکنیک‌های درمان شناختی-رفتاری (CBT) برای به چالش کشیدن باورهای منفی اکیداً توصیه می‌شود.',
-  };
+  if (score >= 105) return { label: 'سطح بالا (تاب‌آوری و انعطاف شناختی مطلوب)', cls: 'level-normal' };
+  if (score >= 70) return { label: 'سطح متوسط (انعطاف‌پذیری در حد هنجار)', cls: 'level-mild' };
+  return { label: 'سطح پایین (نیازمند تقویت انعطاف‌پذیری شناختی)', cls: 'level-moderate' };
 }
 
 export function CfiQuizPage() {
@@ -117,9 +96,20 @@ export function CfiQuizPage() {
   const resultSavedRef = useRef(false);
 
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
+  const [notice, setNotice] = useState('');
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(new Array(CFI_QUESTIONS.length).fill(null));
+  const [answers, setAnswers] = useState<(number | null)[]>(
+    new Array(CFI_QUESTIONS.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<number | null>(
+    'CFI',
+    user?.id,
+    CFI_QUESTIONS.length,
+    Boolean(user),
+  );
 
   const handleStart = () => {
     if (!user) {
@@ -130,48 +120,65 @@ export function CfiQuizPage() {
     }
     if (!consent) return;
     setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectOption = (val: number) => {
+    setNotice('');
     const updated = [...answers];
     updated[currentIndex] = val;
     setAnswers(updated);
+    persistDraft(updated, currentIndex);
 
-    // Auto-advance after brief delay
     if (currentIndex < CFI_QUESTIONS.length - 1) {
-      setTimeout(() => {
-        setCurrentIndex((prev) => prev + 1);
-      }, 230);
+      window.setTimeout(() => {
+        setCurrentIndex((prev) => (prev < CFI_QUESTIONS.length - 1 ? prev + 1 : prev));
+      }, 240);
     }
   };
 
   const handleNext = () => {
     if (answers[currentIndex] === null) {
-      alert('لطفاً یکی از گزینه‌های طیف ۷ درجه‌ای را انتخاب فرمایید.');
+      setNotice('لطفاً یکی از گزینه‌های طیف ۷ درجه‌ای را انتخاب فرمایید.');
       return;
     }
+    setNotice('');
     if (currentIndex < CFI_QUESTIONS.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      const nextIdx = currentIndex + 1;
+      setCurrentIndex(nextIdx);
+      persistDraft(answers, nextIdx);
     } else {
       const unanswered = answers.findIndex((a) => a === null);
       if (unanswered !== -1) {
-        alert(`گویه شماره ${unanswered + 1} هنوز بی‌پاسخ مانده است.`);
+        setNotice(`گویه شماره ${(unanswered + 1).toLocaleString('fa-IR')} هنوز بی‌پاسخ مانده است.`);
         setCurrentIndex(unanswered);
         return;
       }
+      clearDraft();
       setScreen('result');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    setNotice('');
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
     resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setNotice('');
     setCurrentIndex(0);
     setAnswers(new Array(CFI_QUESTIONS.length).fill(null));
     setConsent(false);
@@ -179,7 +186,16 @@ export function CfiQuizPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Calculations
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: CFI_OPTIONS.length,
+    onSelectIndex: (idx) => handleSelectOption(CFI_OPTIONS[idx].val),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
+
   let totalScore = 0;
   let scoreAlternatives = 0;
   let scoreControl = 0;
@@ -189,442 +205,246 @@ export function CfiQuizPage() {
     const raw = answers[i] ?? 4;
     const itemScore = q.reverse ? 8 - raw : raw;
     totalScore += itemScore;
-
     if (q.factor === 'alternatives') scoreAlternatives += itemScore;
     else if (q.factor === 'control') scoreControl += itemScore;
-    else if (q.factor === 'justification') scoreJustification += itemScore;
+    else scoreJustification += itemScore;
   });
 
   const levelInfo = getCfiLevel(totalScore);
   const answeredCount = answers.filter((a) => a !== null).length;
-
-  useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
-    resultSavedRef.current = true;
-
-    saveAssessmentResult({
-      testType: 'انعطاف‌پذیری شناختی (CFI)',
-      result: `نمره کل ${totalScore} از ۱۴۰ (${levelInfo.label}) | گزینه‌ها: ${scoreAlternatives}/۷۰ | کنترل: ${scoreControl}/۵۶ | توجیه رفتار: ${scoreJustification}/۱۴`,
-    });
-  }, [screen, totalScore, levelInfo.label, scoreAlternatives, scoreControl, scoreJustification]);
-
   const currentQ = CFI_QUESTIONS[currentIndex];
 
+  useEffect(() => {
+    if (screen !== 'result' || resultSavedRef.current) return;
+    resultSavedRef.current = true;
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'انعطاف‌پذیری شناختی (CFI)',
+        result: `نمره کل ${totalScore} از ۱۴۰ (${levelInfo.label}) | گزینه‌ها: ${scoreAlternatives}/۷۰ | کنترل: ${scoreControl}/۵۶ | توجیه رفتار: ${scoreJustification}/۱۴`,
+        details: buildStoredAssessmentDetails('CFI', {
+          score: totalScore,
+          alternatives: scoreAlternatives,
+          control: scoreControl,
+          justification: scoreJustification,
+        }),
+      }),
+    );
+  }, [screen, totalScore, levelInfo.label, scoreAlternatives, scoreControl, scoreJustification]);
+
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '820px', margin: '0 auto' }}>
+    <main className="container dass21-page">
+      <div className="max-w-[820px] mx-auto">
+        <QuizBackLink />
 
-          <div style={{ marginBottom: '20px' }}>
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
-
-          {/* =========================================================================
-              صفحه ۱: معرفی و راهنمای آزمون
-             ========================================================================= */}
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان: ۵ الی ۱۰ دقیقه</span>
-                <span className="pill">۲۰ سؤال (طیف ۷ درجه‌ای)</span>
-                <span className="pill">استاندارد دنیس و وندروال (۲۰۱۰)</span>
-                <span className="pill">رایگان</span>
-              </div>
-
-              <h1 className="dass-title">آزمون انعطاف‌پذیری شناختی (CFI)</h1>
-              <p className="dass-subtitle" style={{ textAlign: 'justify', lineHeight: 1.85 }}>
-                انعطاف‌پذیری شناختی مهارتی بنیادین است که به انسان توانایی می‌دهد در مواجهه با استرس‌ها و چالش‌های دشوار،
-                افکار ناکارآمد خود را به چالش کشیده و آن‌ها را با راه‌حل‌ها و تفاسیر منطقی جایگزین نماید. این پرسشنامه میزان
-                گرایش شما به <strong>کنترل درونی شرایط</strong>، <strong>خلق گزینه‌های چندگانه</strong> و <strong>درک رفتارهای دیگران</strong> را می‌سنجد.
-              </p>
-
-              {/* ابعاد سه‌گانه */}
-              <div style={{ margin: '24px 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                <div style={{ padding: '16px', borderRadius: '14px', background: 'var(--bg-card)', border: '1px solid var(--border-glass)' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-primary)', marginBottom: '6px' }}>
-                    💡 ادراک گزینه‌های مختلف
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                    توانایی خلق چندین راه‌حل و فرضیه جایگزین برای حل مسائل پیچیده زندگی.
-                  </div>
-                </div>
-
-                <div style={{ padding: '16px', borderRadius: '14px', background: 'var(--bg-card)', border: '1px solid var(--border-glass)' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-accent)', marginBottom: '6px' }}>
-                    🛡️ ادراک کنترل‌پذیری
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                    میزان باور به امکان تسلط و مهار فعالانه رویدادهای استرس‌زا به جای درماندگی.
-                  </div>
-                </div>
-
-                <div style={{ padding: '16px', borderRadius: '14px', background: 'var(--bg-card)', border: '1px solid var(--border-glass)' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                    🤝 ادراک توجیه رفتار
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                    توانایی دیدگاه‌گیری، درک احساسات و چرایی منطقی رفتار سایر انسان‌ها.
-                  </div>
-                </div>
-              </div>
-
-              <div className="dass-disclaimer">
-                ⚠️ این آزمون یک ابزار <strong>ارزیابی روان‌شناختی و خودشناسی</strong> است. نتیجه‌ی آن برای درک الگوهای فکری و تقویت سازگاری فردی طراحی شده و جایگزین مصاحبه بالینی نیست.
-              </div>
-
-              {!user && (
-                <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '14px', background: 'var(--icon-bg)', border: '1px solid var(--border-glass)', fontSize: '14px', color: 'var(--text-primary)', textAlign: 'center' }}>
-                  🔒 برای شرکت در آزمون و ذخیره نتیجه در پرونده کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
-                </div>
-              )}
-
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  با آگاهی از هدف پژوهشی و خودشناسی آزمون، آماده پاسخ‌دهی صادقانه به ۲۰ گویه هستم.
-                </span>
-              </label>
-
-              <button
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{ marginTop: '20px', width: '100%', justifyContent: 'center' }}
-              >
-                {user ? 'شروع آزمون انعطاف‌پذیری شناختی' : 'ورود / ثبت‌نام برای شروع آزمون'}
-              </button>
-            </Reveal>
-          )}
-
-          {/* =========================================================================
-              صفحه ۲: اجرای پرسشنامه
-             ========================================================================= */}
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              <div className="progress-header">
-                <span>گویه {currentIndex + 1} از {CFI_QUESTIONS.length}</span>
-                <span>{Math.round(((currentIndex + 1) / CFI_QUESTIONS.length) * 100)}٪</span>
-              </div>
-              <div className="progress-bar-bg">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${((currentIndex + 1) / CFI_QUESTIONS.length) * 100}%` }}
-                />
-              </div>
-
-              {/* برچسب مؤلفه گویه */}
-              <div style={{ marginTop: '16px', marginBottom: '8px' }}>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    padding: '4px 12px',
-                    borderRadius: '999px',
-                    background: 'var(--icon-bg)',
-                    color: 'var(--text-primary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  <span>📌</span>
-                  <span>{FACTOR_CONFIG[currentQ.factor].label}</span>
-                </span>
-              </div>
-
-              <div className="question-text" style={{ fontSize: '18px', fontWeight: 800, marginTop: '10px', marginBottom: '22px' }}>
-                {currentQ.text}
-              </div>
-
-              {/* گزینه‌های ۷ درجه‌ای لیکرت */}
-              <div className="options-group" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {CFI_OPTIONS.map((opt) => {
-                  const isSelected = answers[currentIndex] === opt.val;
-                  return (
-                    <button
-                      key={opt.val}
-                      type="button"
-                      className={`option-btn ${isSelected ? 'selected' : ''}`}
-                      onClick={() => handleSelectOption(opt.val)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '12px 18px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span className="option-radio">{isSelected ? '✓' : ''}</span>
-                        <span className="option-label" style={{ fontWeight: isSelected ? 700 : 500 }}>
-                          {opt.label}
-                        </span>
-                      </div>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          background: isSelected ? 'var(--color-primary)' : 'var(--border-glass)',
-                          color: isSelected ? 'var(--bg-main)' : 'var(--text-secondary)',
-                        }}
-                      >
-                        نمره {opt.val}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* دکمه‌های ناوبری */}
-              <div className="quiz-nav-row" style={{ marginTop: '26px' }}>
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  style={{ opacity: currentIndex === 0 ? 0.3 : 1 }}
-                >
-                  سؤال قبل
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={handleNext}
-                  disabled={answers[currentIndex] === null}
-                >
-                  {currentIndex === CFI_QUESTIONS.length - 1 ? 'مشاهده و تحلیل کارنامه' : 'سؤال بعد'}
-                </button>
-              </div>
-
-              {/* نقشه سریع دسترسی به سؤالات */}
-              <div
-                style={{
-                  marginTop: '28px',
-                  padding: '16px',
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', fontSize: '12.5px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                  <span>وضعیت پاسخ به گویه‌ها:</span>
-                  <span>{answeredCount} از ۲۰ پاسخ داده شده</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(32px, 1fr))', gap: '6px' }}>
-                  {CFI_QUESTIONS.map((q, idx) => {
-                    const isAns = answers[idx] !== null;
-                    const isCurrent = idx === currentIndex;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setCurrentIndex(idx)}
-                        className={`quiz-question-number-btn ${isCurrent ? 'is-current' : ''} ${isAns ? 'is-ans' : ''}`}
-                        style={{
-                          height: '32px',
-                          borderRadius: '8px',
-                          border: isCurrent ? '2px solid var(--color-primary)' : '1px solid var(--border-glass)',
-                          background: isCurrent ? 'var(--btn-primary-bg)' : isAns ? 'var(--badge-inperson-bg)' : 'var(--bg-card)',
-                          color: isCurrent ? 'var(--btn-primary-text)' : isAns ? 'var(--badge-inperson-text)' : 'var(--text-secondary)',
-                          fontWeight: 700,
-                          fontSize: '12px',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {q.id}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </Reveal>
-          )}
-
-          {/* =========================================================================
-              صفحه ۳: گزارش و تحلیل نهایی کارنامه
-             ========================================================================= */}
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              {/* هدر چاپی */}
-              <div className="print-header-brand">
-                <div>
-                  <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>پناه | گزارش ارزیابی روان‌شناختی</h2>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>پرسشنامه استاندارد انعطاف‌پذیری شناختی (CFI)</p>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'left' }}>
-                  تاریخ ارزیابی: {new Date().toLocaleDateString('fa-IR')}
-                </div>
-              </div>
-
-              <h1 className="dass-title">نتیجه و کارنامه تفصیلی شما</h1>
-              <p className="dass-subtitle">
-                در این آزمون، نمرات بالاتر نشان‌دهنده توانایی سازگاری بیشتر، مهار استرس و انعطاف‌پذیری شناختی مطلوب‌تر است.
-              </p>
-
-              {/* بنر نتیجه کلی */}
-              <div
-                style={{
-                  background: 'var(--btn-primary-bg)',
-                  color: 'var(--btn-primary-text)',
-                  borderRadius: '20px',
-                  padding: '30px 24px',
-                  textAlign: 'center',
-                  marginBottom: '26px',
-                  border: '1px solid var(--border-glass)',
-                }}
-              >
-                <div style={{ fontSize: '13px', color: 'var(--btn-primary-text)', opacity: 0.9, marginBottom: '4px', fontWeight: 700 }}>
-                  نمره کل انعطاف‌پذیری شناختی
-                </div>
-                <div style={{ fontSize: '48px', fontWeight: 900, color: 'var(--btn-primary-text)', lineHeight: 1.1, marginBottom: '8px' }}>
-                  {totalScore} <span style={{ fontSize: '20px', color: 'var(--btn-primary-text)', opacity: 0.85, fontWeight: 600 }}>از ۱۴۰</span>
-                </div>
-                <div style={{ fontSize: '18px', fontWeight: 800, marginBottom: '8px', color: 'var(--btn-primary-text)' }}>
-                  {levelInfo.label}
-                </div>
-                <div style={{ display: 'inline-block', background: 'var(--icon-bg)', color: 'var(--text-primary)', padding: '4px 16px', borderRadius: '50px', fontSize: '12.5px', border: '1px solid var(--border-glass)' }}>
-                  دامنه نمرات از ۲۰ تا ۱۴۰ (میانگین نرمال: ۷۰ الی ۱۰۵)
-                </div>
-              </div>
-
-              {/* خرده مقیاس‌های سه‌گانه */}
-              <div style={{ marginBottom: '28px' }}>
-                <h3 style={{ fontSize: '16.5px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>📊</span>
-                  <span>نمرات به تفکیک خرده‌مقیاس‌های سه‌گانه</span>
-                </h3>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '14px' }}>
-                  {/* عامل ۱: گزینه‌ها */}
-                  <div style={{ background: 'var(--bg-card)', borderRadius: '16px', padding: '18px', border: '1px solid var(--border-glass)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-primary)', marginBottom: '4px' }}>
-                        ادراک گزینه‌های مختلف
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px', lineHeight: 1.5 }}>
-                        توانایی خلق چند راه‌حل و زاویه دید منعطف (۱۰ گویه)
-                      </div>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="CFI"
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(Object.keys(FACTOR_CONFIG) as CfiFactor[]).map((k) => (
+                  <div
+                    key={k}
+                    className="p-3.5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-1"
+                  >
+                    <div className="text-xs font-extrabold text-[var(--pnh-text)]">
+                      {FACTOR_CONFIG[k].label}
                     </div>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 800, marginBottom: '6px' }}>
-                        <span>نمره کسب‌شده:</span>
-                        <span style={{ color: 'var(--color-primary)', fontSize: '16px' }}>{scoreAlternatives} از ۷۰</span>
-                      </div>
-                      <div style={{ width: '100%', height: '8px', background: 'var(--header-bg)', borderRadius: '10px', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.round((scoreAlternatives / 70) * 100)}%`, height: '100%', background: 'var(--color-primary)', borderRadius: '10px' }} />
-                      </div>
+                    <div className="text-[11.5px] text-[var(--pnh-text-muted)] leading-relaxed">
+                      {FACTOR_CONFIG[k].desc}
                     </div>
                   </div>
-
-                  {/* عامل ۲: کنترل پذیری */}
-                  <div style={{ background: 'var(--bg-card)', borderRadius: '16px', padding: '18px', border: '1px solid var(--border-glass)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-accent)', marginBottom: '4px' }}>
-                        ادراک کنترل‌پذیری
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px', lineHeight: 1.5 }}>
-                        باور به مهار و هدایت موقعیت‌های پرتنش (۸ گویه)
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 800, marginBottom: '6px' }}>
-                        <span>نمره کسب‌شده:</span>
-                        <span style={{ color: 'var(--color-accent)', fontSize: '16px' }}>{scoreControl} از ۵۶</span>
-                      </div>
-                      <div style={{ width: '100%', height: '8px', background: 'var(--header-bg)', borderRadius: '10px', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.round((scoreControl / 56) * 100)}%`, height: '100%', background: 'var(--color-accent)', borderRadius: '10px' }} />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* عامل ۳: توجیه رفتار */}
-                  <div style={{ background: 'var(--bg-card)', borderRadius: '16px', padding: '18px', border: '1px solid var(--border-glass)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
-                        ادراک توجیه رفتار
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px', lineHeight: 1.5 }}>
-                        دیدگاه‌گیری و درک منطقی رفتار دیگران (۲ گویه)
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 800, marginBottom: '6px' }}>
-                        <span>نمره کسب‌شده:</span>
-                        <span style={{ color: 'var(--text-primary)', fontSize: '16px' }}>{scoreJustification} از ۱۴</span>
-                      </div>
-                      <div style={{ width: '100%', height: '8px', background: 'var(--header-bg)', borderRadius: '10px', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.round((scoreJustification / 14) * 100)}%`, height: '100%', background: 'var(--text-primary)', borderRadius: '10px' }} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                ))}
               </div>
+            </QuizIntroHero>
 
-              {/* تحلیل بالینی */}
-              <div
-                style={{
-                  background: 'var(--bg-card)',
-                  borderRadius: '18px',
-                  padding: '22px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '24px',
-                }}
-              >
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>🧠</span>
-                  <span>تفسیر روان‌شناختی وضعیت شما</span>
-                </h3>
-                <p style={{ fontSize: '14px', lineHeight: 1.85, color: 'var(--text-secondary)', textAlign: 'justify', margin: 0 }}>
-                  {levelInfo.analysis}
-                </p>
-              </div>
-
-              {/* کارت تحلیل هوشمند و راهکارها */}
-              <SmartAnalysisCard
-                testType="CFI"
-                data={{
-                  score: totalScore,
-                  alternatives: scoreAlternatives,
-                  control: scoreControl,
-                  justification: scoreJustification,
-                }}
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
               />
+              <span>
+                با آگاهی از هدف پژوهشی و خودشناسی آزمون، آماده پاسخ‌دهی صادقانه به ۲۰ گویه هستم.
+              </span>
+            </label>
 
-              {/* جعبه رزرو مشاوره */}
-              <div className="dass-cta-box" style={{ marginTop: '28px' }}>
-                <h3>تمایل دارید مهارت‌های شناختی خود را ارتقا دهید؟</h3>
-                <p>می‌توانید کارنامه خود را با روان‌شناسان و مشاوران شناختی پناه بررسی کنید.</p>
-                <button
-                  className="btn-primary-pill light-btn"
-                  onClick={() => navigate('/assessments')}
-                >
-                  مشاهده متخصصان پناه
-                </button>
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون انعطاف‌پذیری شناختی (CFI)' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
+
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="CFI"
+              currentIndex={currentIndex}
+              totalQuestions={CFI_QUESTIONS.length}
+              answeredCount={answeredCount}
+              sectionLabel={`بخش ${Math.min(2, Math.floor(currentIndex / 10) + 1).toLocaleString('fa-IR')} از ۲`}
+              onOpenBreak={() => setShowBreak(true)}
+            />
+
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={CFI_QUESTIONS.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                {notice && (
+                  <Alert tone="warning" className="mb-4">
+                    {notice}
+                  </Alert>
+                )}
+
+                <div key={currentIndex} className="pnh-question-fade">
+                  <p className="text-xs font-semibold text-[var(--pnh-text-muted)] mb-2">
+                    میزان موافقت خود با عبارت زیر را در طیف ۷ درجه‌ای انتخاب کنید:
+                  </p>
+                  <h2 className="question-text">{currentQ.text}</h2>
+
+                  <div className="options-group">
+                    {CFI_OPTIONS.map((opt, idx) => {
+                      const isSelected = answers[currentIndex] === opt.val;
+                      return (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelectOption(opt.val)}
+                        >
+                          <span className="option-radio">
+                            {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                          </span>
+                          <span className="option-label">{opt.label}</span>
+                          <span className="option-scale-dots" aria-hidden="true">
+                            {CFI_OPTIONS.map((_, dotIdx) => (
+                              <span
+                                key={dotIdx}
+                                className={`option-scale-dot ${dotIdx <= idx ? 'filled' : ''}`}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
+                  >
+                    سؤال قبل
+                  </button>
+                  <button type="button" className="btn-primary-pill" onClick={handleNext}>
+                    {currentIndex === CFI_QUESTIONS.length - 1 ? 'مشاهده کارنامه علمی' : 'سؤال بعد'}
+                  </button>
+                </div>
+
+                <div className="quiz-keyboard-hint">
+                  <span>کلیدهای ۱ تا ۷ برای انتخاب سریع گزینه · کلیدهای جهت‌دار برای جابه‌جایی</span>
+                </div>
+
+                <div className="mt-6 p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)]">
+                  <div className="flex justify-between text-xs font-bold text-[var(--pnh-text-muted)] mb-2.5">
+                    <span>وضعیت پاسخ به گویه‌ها:</span>
+                    <span>
+                      {answeredCount.toLocaleString('fa-IR')} از ۲۰ پاسخ داده شده
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-10 gap-1.5">
+                    {CFI_QUESTIONS.map((q, idx) => {
+                      const isAns = answers[idx] !== null;
+                      const isCurrent = idx === currentIndex;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => setCurrentIndex(idx)}
+                          className={`h-8 rounded-[8px] text-xs font-bold cursor-pointer border transition-colors ${
+                            isCurrent
+                              ? 'bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] border-transparent'
+                              : isAns
+                                ? 'bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border-[var(--pnh-success-border)]'
+                                : 'bg-[var(--pnh-surface)] text-[var(--pnh-text-muted)] border-[var(--pnh-border)]'
+                          }`}
+                        >
+                          {q.id.toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </Reveal>
+        )}
+
+        {screen === 'result' && (
+          <Reveal className="dass-card">
+            <QuizPrintHeader testKey="CFI" />
+
+            <h1 className="dass-title">کارنامه تفصیلی انعطاف‌پذیری شناختی (CFI)</h1>
+            <p className="dass-subtitle">
+              در این آزمون نمرات بالاتر به معنای توانمندی بیشتر در خلق راه‌حل‌ها و حفظ حس کنترل در شرایط دشوار است.
+            </p>
+
+            <div className="result-grid">
+              <div className="result-item">
+                <div className="result-scale-label">نمره کل CFI</div>
+                <div className="result-score-text">
+                  {totalScore.toLocaleString('fa-IR')} از ۱۴۰
+                </div>
+                <div className={`level-badge ${levelInfo.cls}`}>{levelInfo.label}</div>
               </div>
-
-              {/* دکمه‌های اقدام */}
-              <div style={{ marginTop: '24px', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }} className="no-print">
-                <button type="button" className="btn-outline-pill" onClick={() => window.print()}>
-                  🖨️ چاپ / ذخیره فایل PDF
-                </button>
-                <button type="button" className="btn-outline-pill" onClick={handleRestart}>
-                  شروع دوباره‌ی آزمون
-                </button>
+              <div className="result-item">
+                <div className="result-scale-label">ادراک گزینه‌های مختلف</div>
+                <div className="result-score-text">
+                  {scoreAlternatives.toLocaleString('fa-IR')} از ۷۰
+                </div>
               </div>
-            </Reveal>
-          )}
+              <div className="result-item">
+                <div className="result-scale-label">کنترل‌پذیری / دیدگاه‌گیری</div>
+                <div className="result-score-text text-lg">
+                  کنترل {scoreControl.toLocaleString('fa-IR')}/۵۶ · دیدگاه{' '}
+                  {scoreJustification.toLocaleString('fa-IR')}/۱۴
+                </div>
+              </div>
+            </div>
 
-        </div>
-      </main>
-    </>
+            <SmartAnalysisCard
+              testType="CFI"
+              data={{
+                score: totalScore,
+                alternatives: scoreAlternatives,
+                control: scoreControl,
+                justification: scoreJustification,
+              }}
+            />
+
+            <QuizResultFooter
+              ctaTitle="تمایل دارید مهارت‌های بازسازی شناختی را همراه با درمانگر تمرین کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

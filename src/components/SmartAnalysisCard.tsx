@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
-import type { CategoryType, RecommendationItem, TestType } from './SmartAnalysisCardImpl';
+import type { CategoryType, RecommendationItem } from '../assessments/analysisTypes';
+import type { TestType } from '../assessments/analysisEngine';
 
 export type { CategoryType, RecommendationItem, TestType };
 
@@ -7,9 +8,9 @@ const SmartAnalysisCardImpl = lazy(() =>
   import('./SmartAnalysisCardImpl').then((m) => ({ default: m.SmartAnalysisCard })),
 );
 
-interface SmartAnalysisProps {
+export interface SmartAnalysisProps {
   testType: TestType;
-  data: any;
+  data: Record<string, any>;
 }
 
 export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = (props) => (
@@ -19,7 +20,7 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = (props) => (
         role="status"
         className="mt-6 p-6 rounded-[var(--pnh-radius-lg)] border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-center text-sm text-[var(--pnh-text-muted)]"
       >
-        در حال آماده‌سازی تحلیل هوشمند…
+        در حال آماده‌سازی تحلیل علمی و نیمرخ روان‌شناختی…
       </div>
     }
   >

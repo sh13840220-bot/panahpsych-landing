@@ -1,773 +1,409 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
+  BookOpen,
   CalendarDays,
+  CheckCircle2,
   ClipboardList,
+  Compass,
   Heart,
+  Info,
   Lightbulb,
+  MessageSquareHeart,
+  PhoneCall,
   ShieldCheck,
   Sparkles,
   Sprout,
   Stethoscope,
-  TrendingUp,
+  UserCheck,
   Waves,
   Wind,
 } from 'lucide-react';
+import {
+  generateScientificAnalysis,
+  type CategoryType,
+  type RecommendationIconKey,
+  type RecommendationItem,
+  type TestType,
+} from '../assessments/analysisEngine';
+import { TestEmblemIcon } from '../assessments/AssessmentArt';
+import {
+  DimensionProfileBars,
+  NormativeSpectrumBar,
+  ProfileRadarChart,
+  type ChartTone,
+} from '../assessments/AssessmentCharts';
 
-export type TestType = 'DASS21' | 'GAD7' | 'BDI2' | 'ROSENBERG' | 'MBTI' | 'NEOFFI' | 'CFI' | 'BARON';
+export type { CategoryType, RecommendationItem, TestType };
 
 interface SmartAnalysisProps {
   testType: TestType;
-  // DASS21: { D: number, A: number, S: number }
-  // GAD7: { score: number }
-  // BDI2: { score: number }
-  // ROSENBERG: { score: number }
-  // MBTI: { type: string, percentages?: Record<string, number> }
-  // NEOFFI: { scores: Record<string, number> }
-  // CFI: { score: number, alternatives?: number, control?: number, justification?: number }
-  // BARON: { score: number, composites?: Record<string, number>, subscales?: Record<string, number> }
-  data: any;
+  data: Record<string, any>;
 }
 
-export type CategoryType =
-  | 'سبک زندگی'
-  | 'فعالیت‌های روزانه'
-  | 'نیاز به مراجعه به متخصص'
-  | 'تنظیم هیجان'
-  | 'اصلاح شناختی'
-  | 'خودمراقبتی'
-  | 'ارتباطات و مرزبندی'
-  | 'رشد فردی';
-
-export interface RecommendationItem {
-  title: string;
-  category: CategoryType;
-  icon: string;
-  description: string;
-  isHighPriority?: boolean;
-}
-
-export const CATEGORY_CONFIG: Record<
-  CategoryType,
-  {
-    label: string;
-    icon: string;
-    bgClass: string;
-    textClass: string;
-    borderClass: string;
-  }
-> = {
-  'سبک زندگی': {
-    label: 'سبک زندگی',
-    icon: '🌿',
-    bgClass: 'var(--badge-inperson-bg)',
-    textClass: 'var(--text-primary)',
-    borderClass: 'var(--border-glass)',
-  },
-  'فعالیت‌های روزانه': {
-    label: 'فعالیت‌های روزانه',
-    icon: '🗓️',
-    bgClass: 'var(--icon-bg)',
-    textClass: 'var(--text-primary)',
-    borderClass: 'var(--border-glass)',
-  },
-  'نیاز به مراجعه به متخصص': {
-    label: 'نیاز به مراجعه به متخصص',
-    icon: '🩺',
-    bgClass: 'var(--status-pending-bg)',
-    textClass: 'var(--color-accent)',
-    borderClass: 'var(--status-pending-border)',
-  },
-  'تنظیم هیجان': {
-    label: 'تنظیم هیجان',
-    icon: '🌊',
-    bgClass: 'var(--badge-online-bg)',
-    textClass: 'var(--text-primary)',
-    borderClass: 'var(--border-glass)',
-  },
-  'اصلاح شناختی': {
-    label: 'اصلاح شناختی',
-    icon: '💡',
-    bgClass: 'var(--status-pending-bg)',
-    textClass: 'var(--color-accent)',
-    borderClass: 'var(--status-pending-border)',
-  },
-  'خودمراقبتی': {
-    label: 'خودمراقبتی',
-    icon: '🫧',
-    bgClass: 'var(--badge-inperson-bg)',
-    textClass: 'var(--text-primary)',
-    borderClass: 'var(--border-glass)',
-  },
-  'ارتباطات و مرزبندی': {
-    label: 'ارتباطات و مرزبندی',
-    icon: '🛡️',
-    bgClass: 'var(--icon-bg)',
-    textClass: 'var(--text-primary)',
-    borderClass: 'var(--border-glass)',
-  },
-  'رشد فردی': {
-    label: 'رشد فردی',
-    icon: '🚀',
-    bgClass: 'var(--badge-online-bg)',
-    textClass: 'var(--text-primary)',
-    borderClass: 'var(--border-glass)',
-  },
+const REC_ICONS: Record<RecommendationIconKey, React.ComponentType<{ className?: string }>> = {
+  leaf: Sprout,
+  calendar: CalendarDays,
+  stethoscope: Stethoscope,
+  waves: Waves,
+  lightbulb: Lightbulb,
+  heart: Heart,
+  shield: ShieldCheck,
+  compass: Compass,
+  wind: Wind,
+  sparkles: Sparkles,
 };
 
-export interface AnalysisResult {
-  summaryTitle: string;
-  summaryText: string;
-  recommendations: RecommendationItem[];
-  exerciseTitle: string;
-  exerciseSteps: string[];
-}
+const TONE_BADGE_STYLES: Record<ChartTone, string> = {
+  success:
+    'bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border-[var(--pnh-success-border)]',
+  info: 'bg-[var(--pnh-info-bg)] text-[var(--pnh-info)] border-[var(--pnh-info-border)]',
+  warning:
+    'bg-[var(--pnh-warning-bg)] text-[var(--pnh-warning)] border-[var(--pnh-warning-border)]',
+  error: 'bg-[var(--pnh-error-bg)] text-[var(--pnh-error)] border-[var(--pnh-error-border)]',
+  neutral:
+    'bg-[var(--pnh-surface-muted)] text-[var(--pnh-text)] border-[var(--pnh-border)]',
+};
 
-export function generateSmartAnalysis(testType: TestType, data: any): AnalysisResult {
-  if (testType === 'DASS21') {
-    const { D = 0, A = 0, S = 0 } = data || {};
-    // Calculate predominant area
-    const isHighD = D >= 14;
-    const isHighA = A >= 10;
-    const isHighS = S >= 19;
+const SEVERITY_BADGE_STYLES: Record<'normal' | 'mild' | 'moderate' | 'severe', string> = {
+  normal: TONE_BADGE_STYLES.success,
+  mild: TONE_BADGE_STYLES.info,
+  moderate: TONE_BADGE_STYLES.warning,
+  severe: TONE_BADGE_STYLES.error,
+};
 
-    let summaryTitle = 'تحلیل متوازن شاخص‌های هیجانی';
-    let summaryText = 'پاسخ‌های شما نشان‌دهنده تعادل نسبی در سیستم هیجانی است. در ادامه چند راهکار پیشگیرانه برای حفظ این هوشیاری عاطفی ارائه‌شده است.';
-    
-    if (isHighD || isHighA || isHighS) {
-      const areas: string[] = [];
-      if (isHighD) areas.push('خلق‌پایین و افت انرژی');
-      if (isHighA) areas.push('برانگیختگی سیستم اضطرابی');
-      if (isHighS) areas.push('فشار و تنش روانی بالا');
-      
-      summaryTitle = `تحلیل هوشمند: نیاز به توجه به ${areas.join(' و ')}`;
-      summaryText = `تحلیل الگوی پاسخ‌های شما نشان می‌دهد که سیستم عصبی شما در حال حاضر فشار قابل توجهی را در حوزه ${areas.join(' و ')} تجربه می‌کند. این وضعیت کاملاً قابل مدیریت است و با راهکارهای هدفمند زیر می‌توانید به آرامش بیشتری برسید.`;
-    }
-
-    const recommendations: RecommendationItem[] = [];
-
-    if (S >= 10) {
-      recommendations.push({
-        title: 'مدیریت بار شناختی و کاهش تنش مزمن',
-        category: 'خودمراقبتی',
-        icon: '🌿',
-        description: 'تقسیم کارهای بزرگ به قدم‌های بسیار کوچک ۱۰ دقیقه‌ای و ثبت لیست اولویت‌ها برای کاهش فشار ذهنی ناگهانی.'
-      });
-      recommendations.push({
-        title: 'تنظیم ریتم تنفس و آزادسازی عضلانی',
-        category: 'تنظیم هیجان',
-        icon: '🌬️',
-        description: 'تمرین تنفس دیافراگمی (۴ ثانیه دم، ۴ ثانیه مکث، ۶ ثانیه بازدم) روزانه ۲ بار به مدت ۵ دقیقه برای بازگرداندن سیستم عصبی پاراسمپاتیک.'
-      });
-    }
-
-    if (A >= 8) {
-      recommendations.push({
-        title: 'زمین‌گیری (Grounding) هنگام هجوم افکار مضطرب',
-        category: 'اصلاح شناختی',
-        icon: '🌱',
-        description: 'استفاده از تکنیک ۵-۴-۳-۲-۱ برای بازگرداندن توجه از سناریوهای فاجعه‌ساز ذهنی به زمان حال و حواس پنج‌گانه.'
-      });
-      recommendations.push({
-        title: 'کاهش محرک‌های محیطی تشدیدکننده',
-        category: 'خودمراقبتی',
-        icon: '☕',
-        description: 'کاهش مصرف کافئین، محدود کردن چک کردن اخبار و شبکه‌های اجتماعی قبل از خواب و ایجاد بازه زمانی آرام‌سازی شبانه.'
-      });
-    }
-
-    if (D >= 10) {
-      recommendations.push({
-        title: 'تکنیک فعال‌سازی رفتاری خرد (Micro-Action)',
-        category: 'رشد فردی',
-        icon: '🚶‍♂️',
-        description: 'انتخاب یک فعالیت بسیار کوچک اما لذت‌بخش یا معنا‌دار در روز (مانند ۵ دقیقه پیاده‌روی در نور خورشید یا گوش دادن به یک قطعه موسیقی آرام).'
-      });
-      recommendations.push({
-        title: 'بازنگری منتقد درونی و شفقت به خود',
-        category: 'اصلاح شناختی',
-        icon: '🤍',
-        description: 'وقتی افکار سرزنش‌گرانه بروز می‌کنند، از خود بپرسید: «اگر دوستم در این شرایط بود، با چه لحن مهربانانه‌ای با او صحبت می‌کردم؟»'
-      });
-    }
-
-    if (recommendations.length < 3) {
-      recommendations.push({
-        title: 'حفظ و تقویت انعطاف‌پذیری روانی',
-        category: 'خودمراقبتی',
-        icon: '☀️',
-        description: 'حفظ خواب منظم ۷-۸ ساعته و تخصیص زمان مشخصی در هفته برای سرگرمی‌های بدون فشار کاری.'
-      });
-    }
-
-    return {
-      summaryTitle,
-      summaryText,
-      recommendations,
-      exerciseTitle: 'تمرین پیشنهادی: «تنفس آرام‌بخش ۴-۷-۸»',
-      exerciseSteps: [
-        'در وضعیتی راحت بنشینید و زبان خود را پشت دندان‌های جلویی بالا قرار دهید.',
-        'تمام هوا را از طریق دهان بیرون دهید.',
-        'با شماره ۱ تا ۴ از طریق بینی دم بگیرید.',
-        'نفس خود را تا شماره ۷ نگه دارید.',
-        'با شماره ۱ تا ۸ به آرامی و با صدای ملایم از دهان بازدم انجام دهید. این چرخه را ۴ بار تکرار کنید.'
-      ]
-    };
-  }
-
-  if (testType === 'GAD7') {
-    const score = data?.score || 0;
-    let summaryTitle = 'تحلیل سطح اضطراب و الگوی نگرانی';
-    let summaryText = '';
-
-    if (score <= 4) {
-      summaryText = 'سطح اضطراب شما در محدوده طبیعی است. الگوی ذهنی شما توانایی خوبی در مواجهه با چالش‌های روزمره نشان می‌دهد.';
-    } else if (score <= 9) {
-      summaryText = 'نمره شما نشان‌دهنده اضطراب خفیف است. نگرانی‌ها ممکن است گاهی تمرکز یا خواب شما را تحت تأثیر قرار دهند، اما با تکنیک‌های پایه قابل مهار هستند.';
-    } else if (score <= 14) {
-      summaryText = 'نمره شما در محدوده اضطراب متوسط قرار دارد. سیستم هشدار ذهنی شما بیش از حد فعال شده و نیازمند راهکارهای ساختارمند جهت بازگرداندن آرامش است.';
-    } else {
-      summaryText = 'نمره شما نشان‌دهنده اضطراب شدید است. سیستم عصبی شما در حالت آماده‌باش مداوم قرار دارد. دریافت حمایت حرفه‌ای تخصصی در کنار تکنیک‌های زیر بسیار ارزشمند خواهد بود.';
-    }
-
-    return {
-      summaryTitle,
-      summaryText,
-      recommendations: [
-        {
-          title: 'جداسازی «نگرانی‌های مفید» از «نگرانی‌های غیرقابل‌کنترل»',
-          category: 'اصلاح شناختی',
-          icon: '📝',
-          description: 'نگرانی‌های خود را روی کاغذ بنویسید. زیر مواردی که همین امروز اقدامی برایشان ممکن است خط بکشید و بقیه را رها کنید.'
-        },
-        {
-          title: 'تعیین «وقت نگرانی مشخص» (Worry Time)',
-          category: 'تنظیم هیجان',
-          icon: '⏰',
-          description: 'هر روز ۱۵ دقیقه در ساعت ۵ عصر را به افکار نگران‌کننده اختصاص دهید. اگر در طول روز فکری آمد، آن را به «وقت نگرانی» موکول کنید.'
-        },
-        {
-          title: 'آرام‌سازی تعمقی بدن (PMR)',
-          category: 'خودمراقبتی',
-          icon: '🧘‍♀️',
-          description: 'سفت کردن ۵ ثانیه‌ای و سپس رهاسازی کامل گروه‌های عضلانی (پاها، شانه‌ها، فک) برای تخلیه فیزیکی اضطراب.'
-        }
-      ],
-      exerciseTitle: 'تمرین پیشنهادی: «تکنیک زمین‌گیری ۵-۴-۳-۲-۱»',
-      exerciseSteps: [
-        '۵ چیزی که در اطراف خود می‌بینید را نام ببرید.',
-        '۴ چیزی که می‌توانید لمس کنید یا حس کنید (مثل لمس لباس یا صندلی) را لمس کنید.',
-        '۳ صدایی که در محیط می‌شنوید را تشخیص دهید.',
-        '۲ بویی که احساس می‌کنید یا دوست دارید را یادآوری کنید.',
-        '۱ طعم یا احساس مثبت در دهان را مرور کنید.'
-      ]
-    };
-  }
-
-  if (testType === 'BDI2') {
-    const score = data?.score || 0;
-    let summaryTitle = 'تحلیل نشانه‌های خلق و سطح انرژی';
-    let summaryText = '';
-
-    if (score <= 13) {
-      summaryText = 'سطح خُلق شما در محدوده طبیعی قرار دارد. نوسانات خُلق در زندگی طبیعی است و شما ابزارهای روانی لازم را دارا هستید.';
-    } else if (score <= 19) {
-      summaryText = 'نشانه‌هایی از خُلق پایین و افسردگی خفیف دیده می‌شود. افت انرژی و احساس خستگی ممکن است تمایل شما به فعالیت را کاهش داده باشد.';
-    } else if (score <= 28) {
-      summaryText = 'نمره شما در محدوده افسردگی متوسط است. افکار منفی خودکار و احساس افت انگیزه نیازمند توجه دقیق و اقدامات ساختارمند روزانه هستند.';
-    } else {
-      summaryText = 'نمره شما نشان‌دهنده نشانه‌های افسردگی شدید است. احساس سنگینی روانی و ناامیدی ممکن است توان روزمره را کاهش داده باشد. گفتگو با روان‌شناس پناه بسیار توصیه‌می‌شود.';
-    }
-
-    return {
-      summaryTitle,
-      summaryText,
-      recommendations: [
-        {
-          title: 'فعال‌سازی رفتاری و اقدام پیش از انگیزه',
-          category: 'خودمراقبتی',
-          icon: '🌱',
-          description: 'منتظر آمدن حس و حال یا انگیزه نمانید. قانون «فقط ۵ دقیقه» را اجرا کنید؛ ۵ دقیقه کاری ساده را شروع کنید، سپس در صورت تمایل ادامه دهید.'
-        },
-        {
-          title: 'شناسایی و به چالش کشیدن افکار «همه‌یا-هیچ»',
-          category: 'اصلاح شناختی',
-          icon: '💡',
-          description: 'وقتی فکری مثل «من هیچ‌کاری را درست انجام نمی‌دهم» آمد، شواهد نقض آن را از روزهای گذشته یادداشت کنید.'
-        },
-        {
-          title: 'تنظیم نور خورشید و ریتم شبانه‌روزی',
-          category: 'خودمراقبتی',
-          icon: '☀️',
-          description: 'هر روز صبح ظرف ۳۰ دقیقه پس از بیدار شدن، ۱۰ تا ۱۵ دقیقه در معرض نور طبیعی روز قرار بگیرید تا هورمون‌های خلق تنظیم شوند.'
-        }
-      ],
-      exerciseTitle: 'تمرین پیشنهادی: «ثبت سه پیروزی کوچک روزانه»',
-      exerciseSteps: [
-        'در پایان هر روز، دفتری یادداشت کنار تخت قرار دهید.',
-        'سه کار کوچک اما واقعی که انجام داده‌اید (مثل مسواک زدن، نوشیدن آب، پاسخ به یک پیام) را بنویسید.',
-        'جلوی هر کدام یک جمله کوتاه در تمجید از تلاش کوچک خود ثبت کنید.'
-      ]
-    };
-  }
-
-  if (testType === 'ROSENBERG') {
-    const score = data?.score || 0;
-    let summaryTitle = 'تحلیل ارزیابی از خود و عزت‌نفس';
-    let summaryText = '';
-
-    if (score >= 25) {
-      summaryText = 'شما از عزت‌نفس سالم و مطلوب برخوردار هستید. تصویر ذهنی شما از ارزشمندی خود شفاف و باثبات است.';
-    } else if (score >= 15) {
-      summaryText = 'عزت‌نفس شما در محدوده متوسط قرار دارد. در برخی موقعیت‌ها خود را باور دارید اما در مواجهه با انتقاد یا شکست ممکن است دچار تردید شوید.';
-    } else {
-      summaryText = 'نمره شما نشان‌دهنده عزت‌نفس پایین و نقد درونی شدید است. شما تمایل دارید موفقیت‌های خود را نادیده بگیرید و نقاط ضعف را بزرگنمایی کنید.';
-    }
-
-    return {
-      summaryTitle,
-      summaryText,
-      recommendations: [
-        {
-          title: 'تفکیک «ارزشمندی درونی» از «عملکرد بیرونی»',
-          category: 'اصلاح شناختی',
-          icon: '💎',
-          description: 'ارزش انسانی شما به میزان اشتباهات یا دستاوردهای امروز وابسته نیست. عملکرد قابلیت بهبود دارد اما ارزش انسانی شما ثابت است.'
-        },
-        {
-          title: 'تمرین مرزبندی و نه گفتن بدون احساس گناه',
-          category: 'ارتباطات و مرزبندی',
-          icon: '🛡️',
-          description: 'در برابر درخواست‌هایی که فراتر از توان یا تمایل شماست، با احترام بگویید: «در حال حاضر امکانش را ندارم» بدون نیاز به توجیحات طولانی.'
-        },
-        {
-          title: 'خاموش کردن صدای منتقد بیرونی و درونی',
-          category: 'خودمراقبتی',
-          icon: '🤍',
-          description: 'به جای مقایسه با دیگران در شبکه‌های اجتماعی، مسیر رشد فردی خود را صرفاً با خودِ گذشته‌تان مقایسه کنید.'
-        }
-      ],
-      exerciseTitle: 'تمرین پیشنهادی: «نامه شفقت به خود»',
-      exerciseSteps: [
-        'موقعیتی که در آن احساس ناکامی یا خودانتقادی دارید را مجسم کنید.',
-        'نامه‌ای کوتاه خطاب به خود بنویسید، انگار که مهربان‌ترین و داناترین دوست دنیا دارد برای شما می‌نویسد.',
-        'در نامه یادآوری کنید که انسان بودن یعنی جایز الخطا بودن و شما شایسته مهر و احترام هستید.'
-      ]
-    };
-  }
-
-  if (testType === 'MBTI') {
-    const type = data?.type || 'INFJ';
-
-    return {
-      summaryTitle: `تحلیل هوشمند استعدادها و نقاط رشد تیپ ${type}`,
-      summaryText: `تیپ شخصیتی ${type} دارای ساختار شناختی و ترجیحات رفتار منحصر‌به‌فردی است. درک الگوهای این تیپ به شما کمک می‌کند در روابط و مسیر شغلی هوشمندانه‌تر عمل کنید.`,
-      recommendations: [
-        {
-          title: 'استفاده حداکثری از نقاط قوت ترجیحات شناختی',
-          category: 'رشد فردی',
-          icon: '🚀',
-          description: 'محیط کاری و زندگی خود را به‌گونه‌ای تنظیم کنید که از شیوه دریافت اطلاعات و تصمیم‌گیری طبیعی شما پشتیبانی کند.'
-        },
-        {
-          title: 'مدیریت نقاط سایه و محرک‌های استرس‌زا',
-          category: 'تنظیم هیجان',
-          icon: '⚖️',
-          description: 'شناسایی شرایطی که باعث خستگی مفرط این تیپ می‌شود و برنامه‌ریزی برای بازیابی انرژی پیش از تخلیه کامل.'
-        },
-        {
-          title: 'بهبود ارتباطات بین‌فردی با تیپ‌های متفاوت',
-          category: 'ارتباطات و مرزبندی',
-          icon: '🤝',
-          description: 'درک اینکه دیگران ممکن است اطلاعات را به شیوه‌ای کاملاً متفاوت پردازش کنند، تنش‌های ارتباطی را به شکل چشمگیری کاهش می‌دهد.'
-        }
-      ],
-      exerciseTitle: 'تمرین پیشنهادی: «تعادل‌بخشی به ترجیحات روانی»',
-      exerciseSteps: [
-        'یک وضعیت چالش‌برانگیز اخیر را بازخوانی کنید.',
-        'نگاه کنید ببینید چه مقدار بر اساس ترجیح غالب خود عمل کرده‌اید.',
-        'یک اقدام کوچک بر اساس کارکرد مکمل خود تعریف و اجرا کنید.'
-      ]
-    };
-  }
-
-  if (testType === 'CFI') {
-    const score = data?.score ?? 70;
-    const isHigh = score >= 105;
-    const isModerate = score >= 70 && score < 105;
-
-    return {
-      summaryTitle: isHigh
-        ? 'تحلیل تاب‌آوری و انعطاف‌پذیری شناختی بالا'
-        : isModerate
-        ? 'تحلیل انعطاف‌پذیری شناختی متعادل'
-        : 'تحلیل نیاز به تقویت انعطاف‌پذیری شناختی',
-      summaryText: isHigh
-        ? 'شما توانمندی بالایی در بازسازی شناختی و خروج از بن‌بست‌های فکری دارید. در شرایط پرتنش، به جای درماندگی، سناریوها و راه‌حل‌های متعددی را به کار می‌گیرید.'
-        : isModerate
-        ? 'شما در شرایط معمول سازگاری خوبی نشان می‌دهید؛ اما در شرایط بحرانی یا خستگی ممکن است تمایل به تفکر تک‌بعدی پیدا کنید. با تمرین بارش فکری می‌توانید این مهارت را ارتقا دهید.'
-        : 'الگوهای پاسخ شما نشان‌دهنده گرایش به نشخوار فکری و احساس عدم کنترل بر شرایط دشوار است. تقویت مهارت بازسازی شناختی و پذیرش زاویه‌دیدهای جایگزین برای شما بسیار حیاتی است.',
-      recommendations: [
-        {
-          title: 'بازسازی شناختی و چالش با افکار منفی خودکار (CBT)',
-          category: 'اصلاح شناختی',
-          icon: '💡',
-          description:
-            'در لحظات تنش‌زا از خود بپرسید: «آیا زاویه‌دید دیگری برای دیدن این مسئله وجود دارد؟ بدترین، محتمل‌ترین و بهترین سناریو کدام است؟»'
-        },
-        {
-          title: 'تکنیک بارش فکری چندگزینه‌ای قبل از اقدام',
-          category: 'فعالیت‌های روزانه',
-          icon: '📝',
-          description:
-            'هنگام برخورد با چالش‌ها، پیش از هر قضاوتی حداقل ۳ راه‌حل مستقل یادداشت کنید تا ذهن شما در دام گزاره «هیچ راهی نیست» گرفتار نشود.'
-        },
-        {
-          title: 'تفکیک دایره کنترل از دایره دغدغه',
-          category: 'تنظیم هیجان',
-          icon: '🎯',
-          description:
-            'مسائل را به دو دسته کنترل‌پذیر و غیرقابل کنترل تقسیم کنید و توان روانی خود را صرفاً بر بخش‌هایی متمرکز کنید که اقدام عملی روی آن ممکن است.'
-        },
-        {
-          title: 'تمرین دیدگاه‌گیری همدلانه در روابط',
-          category: 'ارتباطات و مرزبندی',
-          icon: '🤝',
-          description:
-            'هنگام بروز اختلاف نظر، دلایل و فرضیات احتمالی طرف مقابل را بدون قضاوت اولیه بازسازی کنید تا انعطاف رفتاری‌تان افزایش یابد.'
-        }
-      ],
-      exerciseTitle: 'تمرین کاربردی: «جدول سه‌ستونه زاویه دید جایگزین»',
-      exerciseSteps: [
-        'یک رویداد استرس‌زا یا ناکام‌کننده هفته اخیر را بالای یک برگه بنویسید.',
-        'در ستون اول، اولین فکر خودکار یا تفسیر منفی خود را با صداقت ثبت کنید.',
-        'در ستون دوم، شواهد واقعی له و علیه این فکر منفی را جدا کنید.',
-        'در ستون سوم، ۲ تا ۳ تفسیر واقع‌بینانه و راه‌حل جایگزین را بازنویسی کنید.'
-      ]
-    };
-  }
-
-  if (testType === 'BARON') {
-    const score = data?.score ?? 300;
-    const isVeryHigh = score >= 380;
-    const isHigh = score >= 320 && score < 380;
-    const isModerate = score >= 250 && score < 320;
-
-    return {
-      summaryTitle: isVeryHigh
-        ? 'تحلیل جامع هوش هیجانی بسیار بالا و بلوغ ارتباطی'
-        : isHigh
-        ? 'تحلیل جامع هوش هیجانی کارآمد و بهینه'
-        : isModerate
-        ? 'تحلیل هوش هیجانی در حد متوسط و بهنجار'
-        : 'تحلیل نیاز به تقویت شایستگی‌های هوش هیجانی',
-      summaryText: isVeryHigh
-        ? 'شما از خودآگاهی عمیق، پختگی عاطفی و مهارت‌های ارتباطی و بین‌فردی برجسته‌ای برخوردارید و توانایی هدایت احساسات در شرایط پرفشار را دارید.'
-        : isHigh
-        ? 'هوش هیجانی شما در سطح مطلوب قرار دارد و در اکثر شرایط قادر به مهار استرس، تصمیم‌گیری واقع‌بینانه و همدلی موثر با دیگران هستید.'
-        : isModerate
-        ? 'شما در تعاملات روزمره عملکرد پایداری دارید، اما در مواجهه با چالش‌ها یا فشارهای شدید ممکن است مدیریت تکانه یا جرئت‌ورزی نیاز به تمرکز بیشتری داشته باشد.'
-        : 'نتایج نشان‌دهنده چالش در مهار هیجانات شدید یا بیان مرزهای بین‌فردی است. با تمرین‌های خودآگاهی و توسعه فردی، هوش هیجانی ارتقاپذیر است.',
-      recommendations: [
-        {
-          title: 'دفترچه ثبت و نام‌گذاری احساسات (Emotion Journaling)',
-          category: 'تنظیم هیجان',
-          icon: '📖',
-          description:
-            'روزانه ۳ بار احساس بدنی و نام دقیق هیجان فعلی‌تان (غم، ناکامی، حسادت، امید و...) را بدون سرکوب یادداشت کنید تا خودآگاهی هیجانی تقویت شود.'
-        },
-        {
-          title: 'تکنیک مکث ۵ ثانیه‌ای در مدیریت خشم و کنترل تکانه',
-          category: 'اصلاح شناختی',
-          icon: '⏸️',
-          description:
-            'قبل از هر واکنش تند کلامی یا پیام عجولانه، ۳ نفس عمیق بکشید و از خود بپرسید: «آیا این واکنش سازنده است یا صرفاً تخلیه تکانشی؟»'
-        },
-        {
-          title: 'تمرین جرئت‌ورزی با فرمول گفتگوی محترمانه',
-          category: 'ارتباطات و مرزبندی',
-          icon: '🗣️',
-          description:
-            'نیازها و مرزهای خود را با فرمول «هنگامی که... من احساس می‌کنم... و ترجیح می‌دهم که...» بدون پرخاشگری یا انفعال بیان کنید.'
-        },
-        {
-          title: 'همدلی فعال و شنیدن بدون پیش‌داوری',
-          category: 'رشد فردی',
-          icon: '👂',
-          description:
-            'در گفتگوهای حساس، ابتدا صحبت طرف مقابل را با زبان خودش بازگو کنید («اگر درست متوجه شده باشم منظور شما این است که...») سپس نظر خود را مطرح کنید.'
-        }
-      ],
-      exerciseTitle: 'تمرین کاربردی: «نقشه تحلیل موقعیت هیجانی (STAR-E)»',
-      exerciseSteps: [
-        'یک موقعیت تنش‌زای اخیر را در نظر بگیرید (Situation).',
-        'هیجانی که در آن لحظه احساس کردید را دقیق مشخص کنید (Emotion).',
-        'واکنشی که نشان دادید را ارزیابی نمایید (Action).',
-        'برای دفعات مشابه آینده، یک اقدام سازنده‌تر با تکیه بر خودآگاهی و همدلی طراحی کنید (Result & Reflection).'
-      ]
-    };
-  }
-
-  // NEOFFI
-  const scores = data?.scores || {};
-  return {
-    summaryTitle: 'تحلیل هوشمند ابعاد ۵ گانه شخصیت (NEO-FFI)',
-    summaryText: 'ویژگی‌های شخصیتی شما تعامل منحصر‌به‌فردی از پنج بعد اصلی را نشان می‌دهند. این الگوها ثابت نیستند و با آگاهی می‌توانید رفتارهای خود را متعادل کنید.',
-    recommendations: [
-      {
-        title: 'تنظیم سیستم هیجانی (مدیریت روان‌رنجورخویی)',
-        category: 'تنظیم هیجان',
-        icon: '🌊',
-        description: 'تمرین تکنیک‌های تاب‌آوری و فاصله گرفتن از واکنش‌های هیجانی آنی در مواجهه با اخبار یا استرس‌های محیطی.'
-      },
-      {
-        title: 'ایجاد تعادل میان تعاملات اجتماعی و تنهایی',
-        category: 'ارتباطات و مرزبندی',
-        icon: '⚖️',
-        description: 'تنظیم میزان حضور در جمع و زمان‌های خلوت فردی متناسب با نمره برون‌گرایی جهت جلوگیری از فرسودگی.'
-      },
-      {
-        title: 'بهینه‌سازی وظیفه‌شناسی و برنامه‌ریزی',
-        category: 'رشد فردی',
-        icon: '🎯',
-        description: 'اگر نمره وظیفه‌شناسی بالاست، انعطاف‌پذیری و پذیرش خطا را تمرین کنید؛ اگر پایین است، سیستم‌های یادآوری ساختارمند ایجاد کنید.'
-      }
-    ],
-    exerciseTitle: 'تمرین پیشنهادی: «بازنگری رفتاری هفتگی»',
-    exerciseSteps: [
-      'در پایان هفته یکی از ۵ بعد اصلی که در آن احساس فشار یا عدم تعادل کرده‌اید را انتخاب کنید.',
-      'دو موقعیتی که در آن این ویژگی بروز کرده را یادداشت کنید.',
-      'برای هفته آینده یک جایگزین رفتاری ساده و آگاهانه طراحی کنید.'
-    ]
-  };
-}
+type ReportTab = 'profile' | 'recs' | 'exercise' | 'therapist';
 
 export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data }) => {
-  const [activeTab, setActiveTab] = useState<'recs' | 'exercise'>('recs');
-  const analysis = generateSmartAnalysis(testType, data);
+  const [activeTab, setActiveTab] = useState<ReportTab>('profile');
+
+  const report = useMemo(() => generateScientificAnalysis(testType, data), [testType, data]);
+
+  const tabs: Array<{
+    id: ReportTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    count?: number;
+  }> = [
+    { id: 'profile', label: 'تحلیل علمی و نیمرخ', icon: Compass },
+    {
+      id: 'recs',
+      label: 'راهکارهای مبتنی بر شواهد',
+      icon: Sprout,
+      count: report.recommendations.length,
+    },
+    { id: 'exercise', label: 'تمرین عملی', icon: ClipboardList },
+    { id: 'therapist', label: 'جلسه با درمانگر', icon: MessageSquareHeart },
+  ];
+
+  const hasVisualProfile = Boolean(
+    report.spectrum || (report.radarAxes && report.radarAxes.length >= 3) || (report.dimensionBars && report.dimensionBars.length > 0),
+  );
 
   return (
-    <div
-      style={{
-        marginTop: '28px',
-        padding: '24px',
-        borderRadius: '24px',
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border-glass)',
-        textAlign: 'right',
-        direction: 'rtl',
-      }}
-      className="smart-analysis-container"
+    <section
+      dir="rtl"
+      aria-label="تحلیل علمی و تفسیر روان‌شناختی نتیجه آزمون"
+      className="smart-analysis-container mt-7 p-5 sm:p-7 rounded-[var(--pnh-radius-xl)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] shadow-[var(--pnh-shadow-sm)] text-start space-y-6"
     >
-      {/* Header Tag */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '20px',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span
-            className="w-9 h-9 rounded-[12px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0"
-          >
-            <Sparkles className="w-4 h-4" aria-hidden="true" />
-          </span>
-          <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-            تحلیل هوشمند و راهکارهای اختصاصی
-          </h2>
+      {/* ── Top Report Header ─────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[var(--pnh-divider)]">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-[16px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0">
+            <TestEmblemIcon testKey={report.testId} className="w-6 h-6" />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-[var(--pnh-primary-text)]">
+                گزارش تحلیلی مبتنی بر شواهد پناه
+              </span>
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-text-muted)] font-semibold">
+                {report.timeframeNote}
+              </span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold text-[var(--pnh-text)] leading-snug m-0">
+              {report.headline}
+            </h2>
+          </div>
         </div>
+
         <span
-          style={{
-            fontSize: '12px',
-            fontWeight: 700,
-            background: 'var(--icon-bg)',
-            color: 'var(--text-primary)',
-            padding: '5px 14px',
-            borderRadius: '999px',
-            border: '1px solid var(--border-glass)',
-          }}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border shrink-0 ${SEVERITY_BADGE_STYLES[report.severityTone]}`}
         >
-          سامانه هوشمند پناه
+          <span>{report.severityLabel}</span>
         </span>
       </div>
 
-      {/* Summary Box */}
-      <div
-        style={{
-          background: 'var(--header-bg)',
-          borderRadius: '16px',
-          padding: '18px 20px',
-          marginBottom: '22px',
-          borderRight: '4px solid var(--color-primary)',
-        }}
-      >
-        <h3
-          style={{
-            fontSize: '15px',
-            fontWeight: 800,
-            color: 'var(--text-primary)',
-            marginTop: 0,
-            marginBottom: '8px',
-          }}
+      {/* ── Urgent / Elevated Clinical Safety Banner (When Triggered) ─── */}
+      {report.safetyAlert && (
+        <div
+          role="alert"
+          className={`p-5 rounded-[var(--pnh-radius-lg)] border space-y-3.5 ${
+            report.safetyAlert.level === 'urgent'
+              ? 'bg-[var(--pnh-error-bg)] border-[var(--pnh-error-border)] text-[var(--pnh-error)]'
+              : 'bg-[var(--pnh-warning-bg)] border-[var(--pnh-warning-border)] text-[var(--pnh-warning)]'
+          }`}
         >
-          {analysis.summaryTitle}
-        </h3>
-        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.75, margin: 0 }}>
-          {analysis.summaryText}
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1.5">
+              <h3 className="text-sm sm:text-base font-extrabold m-0">
+                {report.safetyAlert.title}
+              </h3>
+              <p className="text-xs sm:text-sm leading-relaxed m-0 opacity-95">
+                {report.safetyAlert.message}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            {report.safetyAlert.hotlines.map((line) => (
+              <a
+                key={line.number}
+                href={`tel:${line.number.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))}`}
+                className="flex items-start gap-2.5 p-3 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] hover:border-[var(--pnh-primary-strong)] transition-colors"
+              >
+                <PhoneCall className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[var(--pnh-text)]">
+                    {line.name} — <span dir="ltr">{line.number}</span>
+                  </div>
+                  <div className="text-[11px] text-[var(--pnh-text-muted)] mt-0.5 leading-snug">
+                    {line.note}
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Psychometric Validity Banner (NEO-240, Borderline MBTI, etc.) */}
+      {report.validityNote && (
+        <div
+          className={`flex items-start gap-3 p-4 rounded-[var(--pnh-radius-md)] border text-xs sm:text-sm leading-relaxed ${
+            report.validityNote.status === 'invalid'
+              ? TONE_BADGE_STYLES.error
+              : report.validityNote.status === 'caution'
+                ? TONE_BADGE_STYLES.warning
+                : TONE_BADGE_STYLES.success
+          }`}
+        >
+          {report.validityNote.status === 'valid' ? (
+            <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+          ) : (
+            <Info className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+          )}
+          <div className="space-y-1">
+            <strong className="block">{report.validityNote.title}</strong>
+            <p className="m-0 opacity-95">{report.validityNote.detail}</p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Executive Summary Box ─────────────────────────────────────── */}
+      <div className="p-5 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] border-s-4 border-s-[var(--pnh-primary-strong)]">
+        <p className="text-sm sm:text-[15px] text-[var(--pnh-text)] leading-8 m-0">
+          {report.executiveSummary}
         </p>
       </div>
 
-      {/* Navigation Tabs */}
+      {/* ── Navigation Tabs (Hidden in Print; all sections print cleanly) */}
       <div
-        className="smart-tab-nav no-print"
-        style={{
-          display: 'flex',
-          gap: '8px',
-          marginBottom: '18px',
-          borderBottom: '1px solid var(--border-glass)',
-          paddingBottom: '12px',
-        }}
+        role="tablist"
+        aria-label="بخش‌های گزارش علمی آزمون"
+        className="smart-tab-nav no-print flex flex-wrap gap-2 pb-3 border-b border-[var(--pnh-divider)]"
       >
-        <button
-          type="button"
-          onClick={() => setActiveTab('recs')}
-          className={activeTab === 'recs' ? 'active' : ''}
-          style={{
-            padding: '8px 18px',
-            borderRadius: '999px',
-            fontSize: '13.5px',
-            fontWeight: 700,
-            border: '1px solid var(--border-glass)',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            background: activeTab === 'recs' ? 'var(--btn-primary-bg)' : 'var(--header-bg)',
-            color: activeTab === 'recs' ? 'var(--btn-primary-text)' : 'var(--text-secondary)',
-          }}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <Sprout className="w-4 h-4" aria-hidden="true" />
-            <span>راهکارهای پیشنهادی ({analysis.recommendations.length})</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('exercise')}
-          className={activeTab === 'exercise' ? 'active' : ''}
-          style={{
-            padding: '8px 18px',
-            borderRadius: '999px',
-            fontSize: '13.5px',
-            fontWeight: 700,
-            border: '1px solid var(--border-glass)',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            background: activeTab === 'exercise' ? 'var(--btn-primary-bg)' : 'var(--header-bg)',
-            color: activeTab === 'exercise' ? 'var(--btn-primary-text)' : 'var(--text-secondary)',
-          }}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <ClipboardList className="w-4 h-4" aria-hidden="true" />
-            <span>تمرین عملی کاربردی</span>
-          </span>
-        </button>
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold border cursor-pointer transition-colors pnh-focus-ring ${
+                isActive
+                  ? 'bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] border-transparent shadow-[var(--pnh-shadow-sm)]'
+                  : 'bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text-muted)] border-[var(--pnh-border)] hover:text-[var(--pnh-text)] hover:border-[var(--pnh-primary)]'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span
+                  className={`inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full text-[11px] font-extrabold ${
+                    isActive
+                      ? 'bg-black/15 text-current'
+                      : 'bg-[var(--pnh-surface-muted)] text-[var(--pnh-text)]'
+                  }`}
+                >
+                  {tab.count.toLocaleString('fa-IR')}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Content Tab 1: Recommendations */}
+      {/* ═══════════════════════════════════════════════════════════════
+          TAB 1: SCIENTIFIC PROFILE, CHARTS & PATTERN INSIGHTS
+         ═══════════════════════════════════════════════════════════════ */}
       <div
-        className={`smart-recs-section ${activeTab !== 'recs' ? 'hide-on-screen-only' : ''}`}
-        style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
+        className={`space-y-5 ${activeTab !== 'profile' ? 'hide-on-screen-only' : ''}`}
       >
-        {/* Cards List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {analysis.recommendations.map((item, idx) => {
-            const catConfig = CATEGORY_CONFIG[item.category] || {
-              label: item.category,
-              icon: item.icon,
-              bgClass: 'var(--icon-bg)',
-              textClass: 'var(--text-primary)',
-              borderClass: 'var(--border-glass)',
-            };
+        {/* Visual Charts Block */}
+        {hasVisualProfile && (
+          <div className="space-y-4">
+            {report.spectrum && <NormativeSpectrumBar {...report.spectrum} />}
 
-            const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
-              '🌿': Sprout,
-              '🗓️': CalendarDays,
-              '🩺': Stethoscope,
-              '🌊': Waves,
-              '💡': Lightbulb,
-              '🫧': Heart,
-              '🛡️': ShieldCheck,
-            };
-            const CategoryIcon = iconMap[catConfig.icon] || TrendingUp;
+            {report.radarAxes && report.radarAxes.length >= 3 && report.dimensionBars && report.dimensionBars.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                <ProfileRadarChart title={report.radarTitle} axes={report.radarAxes} />
+                <DimensionProfileBars
+                  title={report.dimensionBarsTitle}
+                  subtitle={report.dimensionBarsSubtitle}
+                  items={report.dimensionBars}
+                />
+              </div>
+            ) : (
+              <>
+                {report.radarAxes && report.radarAxes.length >= 3 && (
+                  <ProfileRadarChart title={report.radarTitle} axes={report.radarAxes} />
+                )}
+                {report.dimensionBars && report.dimensionBars.length > 0 && (
+                  <DimensionProfileBars
+                    title={report.dimensionBarsTitle}
+                    subtitle={report.dimensionBarsSubtitle}
+                    items={report.dimensionBars}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        )}
 
+        {/* Pattern & Factor Interaction Cards */}
+        <div className="space-y-3">
+          <h3 className="text-sm sm:text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+            <Sparkles className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0" aria-hidden="true" />
+            <span>{report.patternTitle}</span>
+          </h3>
+
+          <div className="grid grid-cols-1 gap-3">
+            {report.patternInsights.map((insight, idx) => (
+              <div
+                key={idx}
+                className="p-4 sm:p-5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-extrabold text-[var(--pnh-text)] m-0">
+                    {insight.title}
+                  </h4>
+                  {insight.badge && (
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                        TONE_BADGE_STYLES[insight.tone || 'neutral']
+                      }`}
+                    >
+                      {insight.badge}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm text-[var(--pnh-text-muted)] leading-7 m-0">
+                  {insight.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Strengths vs Attention Areas (Strength-Based Clinical Framing) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 sm:p-5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-success-bg)]/45 border border-[var(--pnh-success-border)]/60 space-y-2.5">
+            <h4 className="text-sm font-extrabold text-[var(--pnh-success)] flex items-center gap-2 m-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>نقاط قوت و عوامل محافظ</span>
+            </h4>
+            <ul className="space-y-2 m-0 p-0 list-none">
+              {report.strengths.map((item, idx) => (
+                <li
+                  key={idx}
+                  className="text-xs sm:text-sm text-[var(--pnh-text)] leading-relaxed flex items-start gap-2"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--pnh-success)] mt-2 shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="p-4 sm:p-5 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-2.5">
+            <h4 className="text-sm font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+              <Compass className="w-4 h-4 text-[var(--pnh-accent-strong)] shrink-0" aria-hidden="true" />
+              <span>محورهای نیازمند توجه و رشد</span>
+            </h4>
+            <ul className="space-y-2 m-0 p-0 list-none">
+              {report.attentionAreas.map((item, idx) => (
+                <li
+                  key={idx}
+                  className="text-xs sm:text-sm text-[var(--pnh-text-muted)] leading-relaxed flex items-start gap-2"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--pnh-accent)] mt-2 shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          TAB 2: EVIDENCE-BASED PERSONALIZED RECOMMENDATIONS
+         ═══════════════════════════════════════════════════════════════ */}
+      <div
+        className={`smart-recs-section space-y-3.5 ${activeTab !== 'recs' ? 'hide-on-screen-only' : ''}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm sm:text-base font-extrabold text-[var(--pnh-text)] m-0">
+            پیشنهادهای علمی متناسب با الگوی پاسخ‌های شما
+          </h3>
+        </div>
+
+        <div className="space-y-3">
+          {report.recommendations.map((item, idx) => {
+            const Icon = REC_ICONS[item.iconKey] || Sprout;
             return (
               <div
                 key={idx}
-                className={`smart-recommendation-card flex items-start gap-4 p-4 rounded-[var(--pnh-radius-md)] border ${
+                className={`smart-recommendation-card flex items-start gap-3.5 p-4 sm:p-5 rounded-[var(--pnh-radius-md)] border ${
                   item.isHighPriority
-                    ? 'bg-[var(--pnh-warning-bg)] border-[var(--pnh-warning-border)]'
+                    ? 'bg-[var(--pnh-warning-bg)]/70 border-[var(--pnh-warning-border)]'
                     : 'bg-[var(--pnh-surface-elevated)] border-[var(--pnh-border)]'
                 }`}
               >
-                {/* Icon box */}
-                <div className="w-11 h-11 rounded-[14px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0">
-                  <CategoryIcon className="w-5 h-5" aria-hidden="true" />
+                <div className="w-10 h-10 rounded-[14px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5" aria-hidden="true" />
                 </div>
 
-                {/* Text details */}
-                <div style={{ flex: 1 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: '6px',
-                      flexWrap: 'wrap',
-                      gap: '8px',
-                    }}
-                  >
-                    <h4
-                      style={{
-                        fontSize: '15px',
-                        fontWeight: 800,
-                        color: 'var(--text-primary)',
-                        margin: 0,
-                        lineHeight: 1.4,
-                      }}
-                    >
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm sm:text-[15px] font-extrabold text-[var(--pnh-text)] leading-snug m-0">
                       {item.title}
                     </h4>
-
-                    {/* Color-coded category badge */}
-                    <span
-                      style={{
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        color: catConfig.textClass,
-                        background: catConfig.bgClass,
-                        border: `1px solid ${catConfig.borderClass}`,
-                        padding: '3px 10px',
-                        borderRadius: '999px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <span>{catConfig.label}</span>
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)]">
+                        {item.modality}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text-muted)]">
+                        {item.category}
+                      </span>
+                    </div>
                   </div>
-
-                  <p
-                    style={{
-                      fontSize: '13.5px',
-                      color: 'var(--text-secondary)',
-                      margin: 0,
-                      lineHeight: 1.65,
-                    }}
-                  >
+                  <p className="text-xs sm:text-sm text-[var(--pnh-text-muted)] leading-7 m-0">
                     {item.description}
                   </p>
                 </div>
@@ -777,46 +413,147 @@ export const SmartAnalysisCard: React.FC<SmartAnalysisProps> = ({ testType, data
         </div>
       </div>
 
-      {/* Content Tab 2: Practical Exercise */}
+      {/* ═══════════════════════════════════════════════════════════════
+          TAB 3: TAILORED PRACTICAL EXERCISE
+         ═══════════════════════════════════════════════════════════════ */}
       <div
-        className={`smart-exercise-section ${activeTab !== 'exercise' ? 'hide-on-screen-only' : ''}`}
-        style={{
-          background: 'var(--header-bg)',
-          borderRadius: '18px',
-          padding: '22px',
-          border: '1px solid var(--border-glass)',
-        }}
+        className={`smart-exercise-section p-5 sm:p-6 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-4 ${
+          activeTab !== 'exercise' ? 'hide-on-screen-only' : ''
+        }`}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-          <Wind className="w-5 h-5 text-[var(--pnh-primary-text)]" aria-hidden="true" />
-          <h4
-            style={{
-              fontSize: '16px',
-              fontWeight: 800,
-              color: 'var(--text-primary)',
-              margin: 0,
-            }}
-          >
-            {analysis.exerciseTitle}
-          </h4>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-[14px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0">
+              <Wind className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-[var(--pnh-text)] m-0">
+                {report.exercise.title}
+              </h3>
+              <p className="text-xs text-[var(--pnh-text-muted)] m-0 mt-0.5">
+                {report.exercise.modality} · مدت زمان: {report.exercise.duration}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <ol
-          style={{
-            paddingRight: '22px',
-            margin: 0,
-            color: 'var(--text-secondary)',
-            fontSize: '14px',
-            lineHeight: 1.85,
-          }}
-        >
-          {analysis.exerciseSteps.map((step, sIdx) => (
-            <li key={sIdx} style={{ marginBottom: '10px' }}>
-              {step}
+        <p className="text-xs sm:text-sm text-[var(--pnh-text-muted)] leading-7 p-3.5 rounded-[var(--pnh-radius-sm)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] m-0">
+          <strong className="text-[var(--pnh-text)]">چرا این تمرین برای الگوی شما مؤثر است؟</strong>{' '}
+          {report.exercise.rationale}
+        </p>
+
+        <ol className="space-y-3 m-0 p-0 list-none">
+          {report.exercise.steps.map((step, idx) => (
+            <li
+              key={idx}
+              className="flex items-start gap-3 text-xs sm:text-sm text-[var(--pnh-text)] leading-7"
+            >
+              <span className="w-6 h-6 rounded-full bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                {(idx + 1).toLocaleString('fa-IR')}
+              </span>
+              <span className="flex-1">{step}</span>
             </li>
           ))}
         </ol>
       </div>
-    </div>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          TAB 4: THERAPIST COLLABORATION BRIEF
+         ═══════════════════════════════════════════════════════════════ */}
+      <div
+        className={`p-5 sm:p-6 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-5 ${
+          activeTab !== 'therapist' ? 'hide-on-screen-only' : ''
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-[14px] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0">
+              <UserCheck className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-[var(--pnh-text)] m-0">
+                آماده‌سازی برای گفت‌وگو با درمانگر پناه
+              </h3>
+              <p className="text-xs text-[var(--pnh-text-muted)] m-0 mt-0.5">
+                نتیجه این آزمون در پرونده محرمانه شما ذخیره شده و در دسترس درمانگر انتخابی‌تان قرار می‌گیرد
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold border ${
+              report.therapistBrief.readinessLevel === 'priority_clinical_review'
+                ? TONE_BADGE_STYLES.error
+                : report.therapistBrief.readinessLevel === 'recommended_consultation'
+                  ? TONE_BADGE_STYLES.warning
+                  : TONE_BADGE_STYLES.success
+            }`}
+          >
+            {report.therapistBrief.readinessLabel}
+          </span>
+        </div>
+
+        <p className="text-xs sm:text-sm text-[var(--pnh-text)] leading-7 m-0">
+          {report.therapistBrief.whatThisTellsTherapist}
+        </p>
+
+        {/* Suggested questions for the client to ask in their therapy session */}
+        <div className="space-y-2.5">
+          <h4 className="text-xs sm:text-sm font-extrabold text-[var(--pnh-text)] m-0">
+            پرسش‌های پیشنهادی برای مطرح کردن در جلسه مشاوره:
+          </h4>
+          <ul className="space-y-2 m-0 p-0 list-none">
+            {report.therapistBrief.suggestedSessionQuestions.map((q, idx) => (
+              <li
+                key={idx}
+                className="p-3 rounded-[var(--pnh-radius-sm)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-xs sm:text-sm text-[var(--pnh-text)] leading-relaxed flex items-start gap-2.5"
+              >
+                <MessageSquareHeart
+                  className="w-4 h-4 text-[var(--pnh-primary-text)] shrink-0 mt-1"
+                  aria-hidden="true"
+                />
+                <span>{q}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Standardized psychometric summary strip */}
+        <div className="p-3.5 rounded-[var(--pnh-radius-sm)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11.5px] font-bold text-[var(--pnh-text-muted)]">
+            خلاصه استاندارد برای پرونده بالینی:
+          </span>
+          <code
+            dir="ltr"
+            className="text-xs font-semibold text-[var(--pnh-text)] break-all"
+          >
+            {report.therapistBrief.clinicalSummaryLine}
+          </code>
+        </div>
+
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--pnh-divider)]">
+          <span className="text-xs text-[var(--pnh-text-muted)]">
+            هنوز نوبت مشاوره رزرو نکرده‌اید؟ می‌توانید همین حالا درمانگر مناسب خود را انتخاب کنید.
+          </span>
+          <Link
+            to="/booking"
+            className="btn-primary-pill text-sm no-underline"
+          >
+            انتخاب درمانگر و رزرو نوبت
+          </Link>
+        </div>
+      </div>
+
+      {/* ── Scientific Citation & Psychometric Limits Footer ──────────── */}
+      <footer className="pt-4 border-t border-[var(--pnh-divider)] flex items-start gap-2.5 text-[11.5px] sm:text-xs text-[var(--pnh-text-muted)] leading-relaxed">
+        <BookOpen className="w-4 h-4 shrink-0 mt-0.5 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+        <div className="space-y-1">
+          <p className="m-0">
+            <strong className="text-[var(--pnh-text)]">مبنای علمی:</strong> {report.instrumentCitation}
+          </p>
+          <p className="m-0">{report.scientificLimits}</p>
+        </div>
+      </footer>
+    </section>
   );
 };
