@@ -39,6 +39,15 @@ interface SearchItem {
 
 export const SEARCH_INDEX: SearchItem[] = [
   {
+    id: "surveys", title: "پرسشنامه‌های دانشجویی", category: "خدمات", path: "/surveys",
+    description: "ساخت پرسشنامه، جمع‌آوری پاسخ و شرکت رایگان در پژوهش‌ها",
+    tags: ["دانشجو", "تحقیق", "پژوهشگر", "پناه کوین"],
+  },
+  {
+    id: "club", title: "باشگاه کاربران", category: "صفحات", path: "/surveys/club",
+    description: "موجودی پناه‌کوین و تخفیف مشاوره",
+  },
+  {
     id: "dass-21",
     title: "تست افسردگی، اضطراب و استرس (DASS-21)",
     description: "سنجش سریع و معتبر ۳ بعد هیجانی اصلی روانشناختی",

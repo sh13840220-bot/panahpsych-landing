@@ -23,11 +23,12 @@ function isPushSupported(): boolean {
 }
 
 interface FooterProps {
+  showPushPrompt?: boolean;
   showCollabNote?: boolean;
   isShort?: boolean;
 }
 
-export function Footer({ showCollabNote = false, isShort = false }: FooterProps) {
+export function Footer({ showCollabNote = false, isShort = false, showPushPrompt = true }: FooterProps) {
   const [sealLoaded, setSealLoaded] = React.useState(false);
   const [bugOpen, setBugOpen] = React.useState(false);
   const [pushState, setPushState] = React.useState<'idle' | 'granted' | 'denied'>(() =>
@@ -345,7 +346,7 @@ export function Footer({ showCollabNote = false, isShort = false }: FooterProps)
         </Suspense>
       )}
       <Suspense fallback={null}>
-        <PushNotificationPrompt />
+        {showPushPrompt && <PushNotificationPrompt />}
       </Suspense>
     </>
   );

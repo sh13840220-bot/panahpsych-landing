@@ -10,9 +10,6 @@ const headers = {
   'Cache-Control': 'no-store',
 };
 const json = (data: unknown, status = 200) => Response.json(data, {headers, status});
-const attempts = () => db.from('zibal_attempts');
-const back = (state: string, id = '') =>
-  Response.redirect('https://panahpsych.ir/booking?zibal=' + state + '&booking=' + id, 303);
 const start = (track: string) => json({redirectUrl:'https://gateway.zibal.ir/start/' + track});
 async function postOnce(path: string, fields: object, rawProxyUrl?: string) {
   let client: Deno.HttpClient | undefined;
@@ -77,19 +74,25 @@ async function post(path: string, fields: object) {
   throw lastErr instanceof Error ? lastErr : Error('gateway');
 }
 
-async function callback(q: URLSearchParams) {
+async function callback(q: URLSearchParams, survey: boolean) {
+  const back = (state: string, id = '') => Response.redirect(
+    survey ? 'https://panahpsych.ir/surveys/' + (id || 'mine') + '?payment=' + state
+      : 'https://panahpsych.ir/booking?zibal=' + state + '&booking=' + id, 303);
   const track = q.get('trackId') || '';
   if (!merchant || !/^\d{1,16}$/.test(track)) return back('unknown');
-  const {data:a} = await attempts().select('*').eq('track',track).single();
+  const {data:a} = await db.from(survey ? 'survey_attempts' : 'zibal_attempts').select('*').eq('track',track).single();
   if (!a) return back('unknown');
   if (a.outcome) return back(a.outcome,a.payment_id);
   if (q.get('success') !== '1') return back('cancelled',a.payment_id);
   const args = {trackId:Number(track)};
-  let r = await post('verify',args);
-  if (r.result === 201) r = await post('inquiry',args);
+  let r;
+  try {
+    r = await post('verify',args);
+    if (r.result === 201) r = await post('inquiry',args);
+  } catch { return back('unknown',a.payment_id); }
   if (r.result !== 100 || r.status !== 1 || Number(r.amount) !== a.amount ||
       String(r.orderId) !== a.token) return back('unknown',a.payment_id);
-  const {data,error} = await db.rpc('finish_zibal',{ticket:track,paid:a.amount});
+  const {data,error} = await db.rpc(survey ? 'finish_survey_zibal' : 'finish_zibal',{ticket:track,paid:a.amount});
   return back(error ? 'unknown' : data,a.payment_id);
 }
 
@@ -98,19 +101,27 @@ Deno.serve(async req => {
   const u = new URL(req.url);
   // Readiness only. Never call the gateway or echo any credentials here.
   if (req.method === 'GET' && u.pathname.endsWith('/health')) return json({configured,ready});
-  if (req.method === 'GET' && u.pathname.endsWith('/callback')) {
-    try { return await callback(u.searchParams); } catch { return back('unknown'); }
+  const surveyCallback = u.pathname.endsWith('/survey-callback');
+  if (req.method === 'GET' && (surveyCallback || u.pathname.endsWith('/callback'))) {
+    try { return await callback(u.searchParams, surveyCallback); } catch {
+      return Response.redirect('https://panahpsych.ir/' + (surveyCallback ? 'surveys/mine?payment=unknown' : 'booking?zibal=unknown'),303);
+    }
   }
   if (req.method !== 'POST') return json({},405);
   try {
-    const {check,paymentId} = await req.json();
+    const {check,paymentId,surveyId} = await req.json();
     if (check === true) return json({ready});
     if (!ready) return json({},503);
     const jwt = req.headers.get('Authorization')?.replace(/^Bearer /i,'');
     if (!jwt) return json({},401);
     const {data:{user}} = await db.auth.getUser(jwt);
     if (!user) return json({},401);
-    const {data:b} = await db.from('booking_payments').select('id,fee_toman')
+    const survey = typeof surveyId === 'string';
+    const attempts = () => db.from(survey ? 'survey_attempts' : 'zibal_attempts');
+    const {data:b} = survey
+      ? await db.from('student_surveys').select('id,fee_toman').eq('id',surveyId)
+          .eq('owner_id',user.id).is('published_at',null).single()
+      : await db.from('booking_payments').select('id,fee_toman')
       .eq('id',paymentId).eq('client_id',user.id).eq('status','waiting')
       .gt('expires_at',new Date(Date.now()+60000).toISOString()).single();
     if (!b) return json({},409);
@@ -123,7 +134,8 @@ Deno.serve(async req => {
     if (!a) return json({},500);
     // Only release this reservation if no redirect has been issued.
     try {
-      const r = await post('request',{amount,orderId:a.token,callbackUrl:'https://panahpsych.ir/zibal-return'});
+      const callbackUrl = 'https://panahpsych.ir/' + (survey ? 'survey-return' : 'zibal-return');
+      const r = await post('request',{amount,orderId:a.token,callbackUrl});
       if (r.result !== 100 || !Number.isSafeInteger(Number(r.trackId)) ||
           !/^[1-9]\d*$/.test(String(r.trackId))) throw Error('ticket');
       const track = String(r.trackId);

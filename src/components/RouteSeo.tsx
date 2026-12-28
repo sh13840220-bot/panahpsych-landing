@@ -22,6 +22,11 @@ const DEFAULT_SEO: RouteSeoConfig = {
 
 const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
   '/': DEFAULT_SEO,
+  '/surveys': {
+    title: 'پرسشنامه‌های دانشجویی | پناه',
+    description: 'برای پژوهش خود پرسشنامه بسازید یا رایگان در پژوهش‌های دانشجویی شرکت کنید و پناه‌کوین بگیرید.',
+    canonicalPath: '/surveys',
+  },
   '/booking': {
     title: 'رزرو وقت روانشناس و مشاوره آنلاین | پناه',
     description:
@@ -309,7 +314,9 @@ export function RouteSeo() {
           canonicalPath: normalizedPath,
           noindex: true,
         }
-      : ROUTE_SEO_MAP[normalizedPath] ?? DEFAULT_SEO;
+      : normalizedPath.startsWith('/surveys/')
+        ? { ...ROUTE_SEO_MAP['/surveys'], canonicalPath: normalizedPath, noindex:true }
+        : ROUTE_SEO_MAP[normalizedPath] ?? DEFAULT_SEO;
     applySeo(config);
   }, [pathname]);
 

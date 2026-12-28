@@ -102,7 +102,7 @@ export const MobileMenu = React.memo(function MobileMenu({
     );
 
   return (
-    <div className="md:hidden border-t border-[var(--pnh-divider)] px-3 pb-3 pt-2">
+    <div className="lg:hidden border-t border-[var(--pnh-divider)] px-3 pb-3 pt-2">
       <div className="flex flex-col gap-1">
         <NavLink to="/booking" className={linkClass} onClick={onClose}>
           رزرو نوبت مشاوره
@@ -112,6 +112,9 @@ export const MobileMenu = React.memo(function MobileMenu({
         </NavLink>
         <NavLink to="/assessments" className={linkClass} onClick={onClose}>
           آزمون‌های روانشناسی
+        </NavLink>
+        <NavLink to="/surveys" className={linkClass} onClick={onClose}>
+          پرسشنامه‌های دانشجویی
         </NavLink>
         <NavLink to="/articles" className={linkClass} onClick={onClose}>
           مقالات
@@ -171,7 +174,7 @@ export const Header = React.memo(function Header() {
     <>
       {isMenuOpen && (
         <div
-          className="md:hidden fixed inset-0 z-[90] bg-black/30 backdrop-blur-[4px]"
+          className="lg:hidden fixed inset-0 z-[90] bg-black/30 backdrop-blur-[4px]"
           onClick={closeMenu}
           aria-hidden="true"
         />
@@ -205,7 +208,7 @@ export const Header = React.memo(function Header() {
               />
             </Link>
 
-            <div className="hidden md:flex items-center gap-1 lg:gap-1.5">
+            <div className="hidden lg:flex items-center gap-1 lg:gap-1.5">
               <NavLink to="/booking" className={desktopNavClass}>
                 رزرو نوبت مشاوره
               </NavLink>
@@ -280,6 +283,9 @@ export const Header = React.memo(function Header() {
                 )}
               </div>
 
+              <NavLink to="/surveys" className={desktopNavClass}>
+                پرسشنامه‌ها
+              </NavLink>
               <NavLink to="/articles" className={desktopNavClass}>
                 مقالات
               </NavLink>
@@ -318,7 +324,7 @@ export const Header = React.memo(function Header() {
                 type="button"
                 aria-label="باز کردن منو"
                 aria-expanded={isMenuOpen}
-                className="md:hidden w-10 h-10 rounded-full border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-[var(--pnh-text)] flex items-center justify-center cursor-pointer pnh-focus-ring"
+                className="lg:hidden w-10 h-10 rounded-full border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-[var(--pnh-text)] flex items-center justify-center cursor-pointer pnh-focus-ring"
               >
                 {isMenuOpen ? (
                   <X className="w-5 h-5" aria-hidden="true" />

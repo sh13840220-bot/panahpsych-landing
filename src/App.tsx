@@ -7,6 +7,7 @@ import { ScrollProgress } from './components/ScrollProgress';
 import { ScrollToTop } from './components/ScrollToTop';
 import { HomePage } from './pages/HomePage';
 
+const Surveys = lazy(() => import('./surveys/Surveys'));
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 );
@@ -116,6 +117,7 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/booking" element={<ClientsSoonPage />} />
+        <Route path="/surveys/:section?" element={<Surveys />} />
         <Route path="/" element={paymentReturn ? <Navigate replace to={'/booking' + search} /> : forgot ? <Navigate replace to="/auth-soon?mode=forgot" /> : <HomePage />} />
         <Route path="/collaboration" element={<CollaborationPage />} />
         <Route path="/tests-soon" element={<PsychologyTestsPage />} />

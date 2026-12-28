@@ -129,6 +129,19 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
   const [busy, setBusy] = useState(false);
   const [gatewayNotice, setGatewayNotice] = useState('');
   const [historyError, setHistoryError] = useState(false);
+  const [club, setClub] = useState<{balance:number; coins:number; amount:number} | null>(null);
+  const [useCoins, setUseCoins] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setUseCoins(false);
+    setClub(null);
+    if (step === 5 && !order) {
+      void supabase.rpc('club_quote').then(({data}) => {
+        if (active && data && data.balance >= data.coins && data.amount < slot?.fee_toman) setClub(data);
+      });
+    }
+    return () => { active = false; };
+  }, [step, slot, order]);
   const title = useRef<HTMLHeadingElement>(null);
   const location = abroad ? [country.trim(), city.trim()] : [province, city.trim()];
   const officeMatches = (v: Visit) => {
@@ -223,7 +236,8 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
     setBusy(true);
     setError('');
     try {
-      const { data, error } = await supabase.rpc('start_booking', {
+      const { data, error } = await supabase.rpc(useCoins && club ? 'start_club_booking' : 'start_booking', {
+        ...(useCoins && club && { quoted_coins: club.coins, quoted_discount: club.amount }),
         visit: slot.id,
         full_name_input: name.trim(),
         location_input: location.join('، '),
@@ -569,7 +583,14 @@ export function BookingFlow({ initialName }: { initialName: string; key?: string
                     {modes[kind]} · {fa(slot.duration_minutes)} دقیقه
                   </p>
                   {office(slot) && <p>{office(slot)}</p>}
-                  <b>{fee(slot.fee_toman)}</b>
+                  {club && (
+                    <label style={{display:'flex', alignItems:'center', gap:8}}>
+                      <input type="checkbox" style={{width:18,minHeight:18,padding:0}} checked={useCoins}
+                        onChange={event => setUseCoins(event.target.checked)} />
+                      {fee(club.amount)} تخفیف با {fa(club.coins)} پناه‌کوین
+                    </label>
+                  )}
+                  <b>{fee(slot.fee_toman - (useCoins && club ? club.amount : 0))}</b>
                 </div>
                 <label>
                   نام و نام خانوادگی مراجع
