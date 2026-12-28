@@ -1,9 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
 
 export interface NeoQuestion {
   id: number;
@@ -102,9 +113,20 @@ export function NeoFfiQuizPage() {
   const { user } = useAuth();
   const resultSavedRef = useRef(false);
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
+  const [shownMilestones, setShownMilestones] = useState<number[]>([]);
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(new Array(NEO_QUESTIONS.length).fill(null));
+  const [answers, setAnswers] = useState<(number | null)[]>(
+    new Array(NEO_QUESTIONS.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<number | null>(
+    'NEOFFI',
+    user?.id,
+    NEO_QUESTIONS.length,
+    Boolean(user),
+  );
 
   const handleStart = () => {
     if (!user) {
@@ -115,39 +137,71 @@ export function NeoFfiQuizPage() {
     }
     if (!consent) return;
     setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectOption = (value: number) => {
     const updated = [...answers];
     updated[currentIndex] = value;
     setAnswers(updated);
+    persistDraft(updated, currentIndex);
   };
 
   const handleNext = () => {
+    if (answers[currentIndex] === null) return;
     if (currentIndex < NEO_QUESTIONS.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      const nextIdx = currentIndex + 1;
+      setCurrentIndex(nextIdx);
+      persistDraft(answers, nextIdx);
+      if (nextIdx > 0 && nextIdx % 20 === 0 && !shownMilestones.includes(nextIdx)) {
+        setShownMilestones((prev) => [...prev, nextIdx]);
+        setShowBreak(true);
+      }
     } else {
+      clearDraft();
       setScreen('result');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
     resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setShownMilestones([]);
     setCurrentIndex(0);
     setAnswers(new Array(NEO_QUESTIONS.length).fill(null));
     setConsent(false);
     setScreen('intro');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: NEO_OPTIONS.length,
+    onSelectIndex: (idx) => handleSelectOption(NEO_OPTIONS[idx].value),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
+
   // Compute NEO scores
-  const scores: Record<string, number> = { N: 0, E: 0, O: 0, A: 0, C: 0 };
-  const counts: Record<string, number> = { N: 0, E: 0, O: 0, A: 0, C: 0 };
+  const scores: Record<'N' | 'E' | 'O' | 'A' | 'C', number> = { N: 0, E: 0, O: 0, A: 0, C: 0 };
+  const counts: Record<'N' | 'E' | 'O' | 'A' | 'C', number> = { N: 0, E: 0, O: 0, A: 0, C: 0 };
 
   NEO_QUESTIONS.forEach((q, i) => {
     let v = answers[i];
@@ -157,202 +211,174 @@ export function NeoFfiQuizPage() {
     counts[q.factor]++;
   });
 
-  const sortedFactors = Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
-  const highestFactors = sortedFactors.slice(0, 2).map((k) => FACTORS[k].title.split(' ')[0]).join(' و ');
+  const answeredCount = answers.filter((a) => a !== null).length;
 
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
-
-    saveAssessmentResult({
-      testType: 'NEO-FFI',
-      result: `N: ${scores.N} | E: ${scores.E} | O: ${scores.O} | A: ${scores.A} | C: ${scores.C}`,
-    });
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'NEO-FFI',
+        result: `N: ${scores.N} | E: ${scores.E} | O: ${scores.O} | A: ${scores.A} | C: ${scores.C}`,
+        details: buildStoredAssessmentDetails('NEOFFI', { scores }),
+      }),
+    );
   }, [screen, scores.N, scores.E, scores.O, scores.A, scores.C]);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '720px', margin: '0 auto' }}>
+    <main className="container dass21-page">
+      <div className="max-w-[820px] mx-auto">
+        <QuizBackLink />
 
-          <div style={{ marginBottom: '20px' }} className="no-print">
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="NEOFFI"
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            />
 
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان تقریبی: ۸–۱۰ دقیقه</span>
-                <span className="pill">۶۰ سؤال</span>
-                <span className="pill">رایگان</span>
-              </div>
-              <h1 className="dass-title">آزمون پنج عامل بزرگ شخصیت (NEO-FFI)</h1>
-              <p className="dass-subtitle">
-                این آزمون پنج بُعد اصلی شخصیت را بررسی می‌کند: روان‌رنجورخویی، برون‌گرایی، گشودگی به تجربه، توافق‌پذیری و وظیفه‌شناسی.
-              </p>
-              <div className="dass-disclaimer">
-                ⚠️ این نسخه برای <strong>خودشناسی و غربالگری اولیه</strong> طراحی شده است و جایگزین ارزیابی مستقیم روان‌شناس نیست.
-              </div>
-              {!user && (
-                <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '14px', background: 'var(--icon-bg)', border: '1px solid var(--border-glass)', fontSize: '14px', color: 'var(--text-primary)', textAlign: 'center' }}>
-                  🔒 برای شرکت در آزمون و ذخیره نتیجه در پنل کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                می‌پذیرم که نتیجه‌ی این آزمون برای خودشناسی است و تشخیص قطعی ویژگی‌های شخصیتی یا اختلال روان‌شناختی محسوب نمی‌شود.
+              </span>
+            </label>
+
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون ۵ عامل بزرگ شخصیت (NEO-FFI)' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
+
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="NEOFFI"
+              currentIndex={currentIndex}
+              totalQuestions={NEO_QUESTIONS.length}
+              answeredCount={answeredCount}
+              sectionLabel={`بخش ${Math.min(3, Math.floor(currentIndex / 20) + 1).toLocaleString('fa-IR')} از ۳`}
+              onOpenBreak={() => setShowBreak(true)}
+            />
+
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={NEO_QUESTIONS.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                <div key={currentIndex} className="pnh-question-fade">
+                  <p className="text-xs font-semibold text-[var(--pnh-text-muted)] mb-2">
+                    عبارت زیر تا چه اندازه درباره ویژگی‌های معمول شما صدق می‌کند؟
+                  </p>
+                  <h2 className="question-text">{NEO_QUESTIONS[currentIndex].text}</h2>
+
+                  <div className="options-group">
+                    {NEO_OPTIONS.map((opt, idx) => {
+                      const isSelected = answers[currentIndex] === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelectOption(opt.value)}
+                        >
+                          <span className="option-radio">
+                            {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                          </span>
+                          <span className="option-label">{opt.label}</span>
+                          <span className="option-scale-dots" aria-hidden="true">
+                            {NEO_OPTIONS.map((_, dotIdx) => (
+                              <span
+                                key={dotIdx}
+                                className={`option-scale-dot ${dotIdx <= idx ? 'filled' : ''}`}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              )}
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  می‌پذیرم که نتیجه‌ی این آزمون برای خودشناسی است و تشخیص قطعی ویژگی‌های شخصیتی یا اختلال روان‌شناختی محسوب نمی‌شود.
-                </span>
-              </label>
-              <button
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{ marginTop: '20px', width: '100%', justifyContent: 'center' }}
-              >
-                {user ? 'شروع آزمون' : 'ورود / ثبت‌نام برای شروع آزمون'}
-              </button>
-            </Reveal>
-          )}
 
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              <div className="progress-header">
-                <span>سؤال {currentIndex + 1} از {NEO_QUESTIONS.length}</span>
-                <span>{Math.round(((currentIndex + 1) / NEO_QUESTIONS.length) * 100)}٪</span>
-              </div>
-              <div className="progress-bar-bg">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${((currentIndex + 1) / NEO_QUESTIONS.length) * 100}%` }}
-                />
-              </div>
-
-              <div className="question-text">
-                {NEO_QUESTIONS[currentIndex].text}
-              </div>
-
-              <div className="options-group">
-                {NEO_OPTIONS.map((opt) => {
-                  const isSelected = answers[currentIndex] === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={`option-btn ${isSelected ? 'selected' : ''}`}
-                      onClick={() => handleSelectOption(opt.value)}
-                    >
-                      <span className="option-radio">{isSelected ? '✓' : ''}</span>
-                      <span className="option-label">{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="quiz-nav-row">
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  style={{ opacity: currentIndex === 0 ? 0.3 : 1 }}
-                >
-                  سؤال قبل
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={handleNext}
-                  disabled={answers[currentIndex] === null}
-                >
-                  {currentIndex === NEO_QUESTIONS.length - 1 ? 'مشاهده‌ی نتیجه' : 'سؤال بعد'}
-                </button>
-              </div>
-            </Reveal>
-          )}
-
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              {/* Visible only in print mode */}
-              <div className="print-header-brand">
-                <div>
-                  <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>پناه | گزارش ارزیابی روان‌شناختی</h2>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>آزمون پنج عامل بزرگ شخصیت (NEO-FFI)</p>
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
+                  >
+                    سؤال قبل
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary-pill"
+                    onClick={handleNext}
+                    disabled={answers[currentIndex] === null}
+                  >
+                    {currentIndex === NEO_QUESTIONS.length - 1 ? 'مشاهده کارنامه علمی' : 'سؤال بعد'}
+                  </button>
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'left' }}>
-                  تاریخ: {new Date().toLocaleDateString('fa-IR')}
+
+                <div className="quiz-keyboard-hint">
+                  <span>کلیدهای ۱ تا ۵ برای انتخاب سریع گزینه · کلید Enter برای ادامه</span>
                 </div>
-              </div>
+              </>
+            )}
+          </Reveal>
+        )}
 
-              <h1 className="dass-title">پروفایل پنج‌عاملی شما</h1>
-              <p className="dass-subtitle">
-                نمره‌های شما در پنج بُعد اصلی شخصیت در ادامه نمایش داده شده‌اند.
-              </p>
+        {screen === 'result' && (
+          <Reveal className="dass-card">
+            <QuizPrintHeader testKey="NEOFFI" />
 
-              <div className="result-grid">
-                {Object.keys(FACTORS).map((key) => {
-                  const maxPossible = counts[key] * 5;
-                  const pct = Math.round((scores[key] / maxPossible) * 100);
-                  const level = pct < 40 ? 'پایین' : pct < 60 ? 'متوسط' : 'بالا';
+            <h1 className="dass-title">پروفایل پنج‌عاملی شخصیت شما (NEO-FFI)</h1>
+            <p className="dass-subtitle">
+              نمره هر عامل بر روی طیف ۱۲ تا ۶۰ و در تعامل با چهار عامل دیگر تفسیر می‌شود؛ هیچ عاملی به تنهایی برچسب خوب یا بد ندارد.
+            </p>
 
-                  return (
-                    <div key={key} className="result-item">
-                      <div>
-                        <div className="result-scale-label">{FACTORS[key].title} ({key})</div>
-                        <div className="result-score-text">
-                          نمره: {scores[key]} از {maxPossible}
-                        </div>
-                      </div>
-                      <div className="level-badge level-normal">
-                        {level} · {pct}٪
-                      </div>
+            <div className="result-grid">
+              {(['N', 'E', 'O', 'A', 'C'] as const).map((key) => {
+                const maxPossible = counts[key] * 5;
+                const pct = Math.round(((scores[key] - 12) / 48) * 100);
+                const level = pct < 38 ? 'پایین' : pct <= 62 ? 'متوسط' : 'بالا';
+                return (
+                  <div key={key} className="result-item">
+                    <div className="result-scale-label">{FACTORS[key].title}</div>
+                    <div className="result-score-text">
+                      {scores[key].toLocaleString('fa-IR')} از {maxPossible.toLocaleString('fa-IR')}
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="level-badge level-normal">
+                      {level} · {pct.toLocaleString('fa-IR')}٪
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-              <div className="dass-disclaimer" style={{ marginTop: '20px' }}>
-                <strong>جمع‌بندی تحلیلی:</strong>
-                <br />
-                در این پروفایل، بالاترین نمره‌ها مربوط به <strong>{highestFactors}</strong> است.
-                <br />
-                نمره‌ی هر عامل را باید در کنار چهار عامل دیگر و با توجه به شرایط فردی تفسیر کرد. این نمره‌ها به‌تنهایی نشان‌دهنده خوب یا بد بودن شخصیت نیستند.
-              </div>
+            <SmartAnalysisCard testType="NEOFFI" data={{ scores }} />
 
-              <SmartAnalysisCard testType="NEOFFI" data={{ scores }} />
-
-              <div className="dass-cta-box">
-                <h3>می‌خواهید نتیجه را دقیق‌تر بررسی کنید؟</h3>
-                <p>می‌توانید این پروفایل را به‌عنوان نقطه‌ی شروع گفت‌وگو با روان‌شناس در نظر بگیرید.</p>
-                <button
-                  className="btn-primary-pill light-btn"
-                  onClick={() => navigate('/assessments')}
-                >
-                  رزرو مشاوره
-                </button>
-              </div>
-
-              <div style={{ marginTop: '24px', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }} className="no-print">
-                <button type="button" className="btn-outline-pill" onClick={() => window.print()}>
-                  🖨️ چاپ / ذخیره فایل PDF
-                </button>
-                <button type="button" className="btn-outline-pill" onClick={handleRestart}>
-                  شروع دوباره‌ی آزمون
-                </button>
-              </div>
-            </Reveal>
-          )}
-
-        </div>
-      </main>
-    </>
+            <QuizResultFooter
+              ctaTitle="می‌خواهید تعامل صفات شخصیتی خود را با درمانگر بررسی کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

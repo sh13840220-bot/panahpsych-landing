@@ -7,6 +7,12 @@ import '../index.css';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { DashboardPageView } from '../pages/DashboardPage';
 import { AssessmentResultsView } from '../pages/AssessmentResultsPage';
+import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
+import {
+  BreathingBreakCard,
+  QuizProgressStudio,
+} from '../assessments/QuizShell';
+import { NEO_240_FACETS } from '../assessments/neo240Scoring';
 import fixtures from './fixtures.json';
 import {
   Alert,
@@ -39,7 +45,7 @@ import {
 function GalleryContent() {
   const { theme, toggleTheme } = useTheme();
   const [tab, setTab] = useState<'kit' | 'screens'>('kit');
-  const [screenView, setScreenView] = useState<'dashboard' | 'results' | 'payment'>('dashboard');
+  const [screenView, setScreenView] = useState<'dashboard' | 'results' | 'payment' | 'analysis'>('dashboard');
   const [seg, setSeg] = useState<'a' | 'b'>('a');
   const [choice, setChoice] = useState<number>(1);
   const [checked, setChecked] = useState(true);
@@ -219,6 +225,7 @@ function GalleryContent() {
                 items={[
                   { id: 'dashboard', label: fixtures.screens.tabDashboard },
                   { id: 'results', label: fixtures.screens.tabResults },
+                  { id: 'analysis', label: 'گزارش علمی و مکث آزمون' },
                   { id: 'payment', label: fixtures.screens.tabPayment },
                 ]}
               />
@@ -278,6 +285,52 @@ function GalleryContent() {
                   },
                 ]}
               />
+            ) : screenView === 'analysis' ? (
+              <div className="space-y-8 text-start">
+                <Card variant="surface" padding="lg" className="space-y-6">
+                  <QuizProgressStudio
+                    testKey="NEO240"
+                    currentIndex={89}
+                    totalQuestions={240}
+                    answeredCount={90}
+                    sectionLabel="بخش ۳ از ۸"
+                    onOpenBreak={() => {}}
+                  />
+                  <BreathingBreakCard
+                    answeredCount={90}
+                    totalQuestions={240}
+                    onContinue={() => {}}
+                  />
+                </Card>
+
+                <SmartAnalysisCard
+                  testType="BDI2"
+                  data={{
+                    score: 24,
+                    answers: [2, 2, 1, 2, 1, 0, 1, 2, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 0, 0],
+                  }}
+                />
+
+                <SmartAnalysisCard
+                  testType="NEO240"
+                  data={{
+                    domainScores: { N: 132, E: 88, O: 146, A: 122, C: 144 },
+                    facetScores: {
+                      ...Object.fromEntries(NEO_240_FACETS.map((f) => [f.code, 18])),
+                      N1: 28,
+                      N5: 8,
+                      O5: 27,
+                      C4: 26,
+                    },
+                    validity: {
+                      isInvalid: false,
+                      missingCount: 0,
+                      agreeCount: 118,
+                      hasAgreementWarning: false,
+                    },
+                  }}
+                />
+              </div>
             ) : (
               <Card variant="surface" padding="lg" className="max-w-xl mx-auto space-y-5 text-start">
                 <Stepper steps={fixtures.feedback.steps} currentIndex={5} ariaLabel="booking stepper" />

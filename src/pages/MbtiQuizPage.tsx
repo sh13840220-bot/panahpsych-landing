@@ -1,9 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Briefcase, Compass, Layers, Target } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
+import { Alert } from '../ui';
 
 /* =========================================================================
    ۱. بانک ۸۷ سؤال استاندارد MBTI
@@ -516,10 +528,20 @@ export function MbtiQuizPage() {
   const resultSavedRef = useRef(false);
 
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
+  const [shownMilestones, setShownMilestones] = useState<number[]>([]);
+  const [notice, setNotice] = useState('');
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [userAnswers, setUserAnswers] = useState<('الف' | 'ب' | null)[]>(
-    new Array(QUESTIONS_87.length).fill(null)
+    new Array(QUESTIONS_87.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<'الف' | 'ب' | null>(
+    'MBTI',
+    user?.id,
+    QUESTIONS_87.length,
+    Boolean(user),
   );
 
   const handleStart = () => {
@@ -534,50 +556,75 @@ export function MbtiQuizPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setUserAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const advanceTo = (nextIdx: number, latestAnswers: ('الف' | 'ب' | null)[]) => {
+    setCurrentIndex(nextIdx);
+    persistDraft(latestAnswers, nextIdx);
+    if (nextIdx > 0 && nextIdx % 25 === 0 && !shownMilestones.includes(nextIdx)) {
+      setShownMilestones((prev) => [...prev, nextIdx]);
+      setShowBreak(true);
+    }
+  };
+
   const chooseOption = (opt: 'الف' | 'ب') => {
+    setNotice('');
     const updated = [...userAnswers];
     updated[currentIndex] = opt;
     setUserAnswers(updated);
+    persistDraft(updated, currentIndex);
 
-    // پیش‌روی خودکار با تأخیر ملایم برای روانی تجربه کاربری
     if (currentIndex < QUESTIONS_87.length - 1) {
-      setTimeout(() => {
-        setCurrentIndex((prev) => prev + 1);
-      }, 220);
+      const targetNext = currentIndex + 1;
+      window.setTimeout(() => {
+        advanceTo(targetNext, updated);
+      }, 240);
     }
   };
 
   const handleNext = () => {
     if (!userAnswers[currentIndex]) {
-      alert('لطفاً یکی از گزینه‌های الف یا ب را انتخاب نمایید.');
+      setNotice('لطفاً یکی از گزینه‌های الف یا ب را انتخاب نمایید.');
       return;
     }
+    setNotice('');
     if (currentIndex < QUESTIONS_87.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      advanceTo(currentIndex + 1, userAnswers);
     } else {
       finishQuiz();
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    setNotice('');
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const finishQuiz = () => {
     const firstUnanswered = userAnswers.findIndex((a) => a === null);
     if (firstUnanswered !== -1) {
-      alert(`سؤال شماره ${firstUnanswered + 1} هنوز بی‌پاسخ مانده است.`);
+      setNotice(`سؤال شماره ${(firstUnanswered + 1).toLocaleString('fa-IR')} هنوز بی‌پاسخ مانده است.`);
       setCurrentIndex(firstUnanswered);
       return;
     }
+    clearDraft();
     setScreen('result');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRestart = () => {
     resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setShownMilestones([]);
+    setNotice('');
     setCurrentIndex(0);
     setUserAnswers(new Array(QUESTIONS_87.length).fill(null));
     setConsent(false);
@@ -585,9 +632,19 @@ export function MbtiQuizPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: 2,
+    onSelectIndex: (idx) => chooseOption(idx === 0 ? 'الف' : 'ب'),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: userAnswers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
+
   // محاسبه نمرات خام و تیپ شخصیتی
   const rawScores: Record<'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P', number> = {
-    E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0
+    E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0,
   };
 
   userAnswers.forEach((ans, idx) => {
@@ -601,7 +658,6 @@ export function MbtiQuizPage() {
     }
   });
 
-  // قوانین ترجیح و گره‌گشایی
   const winEI: 'E' | 'I' = rawScores.E > rawScores.I ? 'E' : 'I';
   const winSN: 'S' | 'N' = rawScores.S > rawScores.N ? 'S' : 'N';
   const winTF: 'T' | 'F' = rawScores.T > rawScores.F ? 'T' : 'F';
@@ -615,476 +671,273 @@ export function MbtiQuizPage() {
   const prefTF = calcPreferenceScore(rawScores.T, rawScores.F, winTF === 'F');
   const prefJP = calcPreferenceScore(rawScores.J, rawScores.P, winJP === 'P');
 
-  // ذخیره نتیجه در پنل Supabase
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
-    saveAssessmentResult({
-      testType: 'MBTI',
-      result: `${finalType} (${typeDetails.name})`,
-    });
-  }, [screen, finalType, typeDetails.name]);
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'MBTI',
+        result: `${finalType} (${typeDetails.name})`,
+        details: buildStoredAssessmentDetails('MBTI', {
+          type: finalType,
+          typeName: typeDetails.name,
+          rawScores,
+          preferences: { EI: prefEI, SN: prefSN, TF: prefTF, JP: prefJP },
+        }),
+      }),
+    );
+  }, [screen, finalType, typeDetails.name, prefEI, prefSN, prefTF, prefJP]);
 
   const currentQ = QUESTIONS_87[currentIndex];
-
-  // برچسب دسته‌بندی فعلی
-  let categoryLabel = "بخش اول: ترجیحات ارتباطی و جهت‌گیری انرژی (E / I)";
-  if (currentQ.id >= 26 && currentQ.id <= 44) categoryLabel = "بخش دوم: دریافت اطلاعات و ادراک (S / N)";
-  else if (currentQ.id >= 45 && currentQ.id <= 68) categoryLabel = "بخش سوم: تصمیم‌گیری و داوری (T / F)";
-  else if (currentQ.id >= 69) categoryLabel = "بخش چهارم: سبک سازماندهی و زندگی (J / P)";
+  let sectionLabel = 'بخش ۱ از ۴: جهت‌گیری انرژی';
+  if (currentQ.id >= 26 && currentQ.id <= 44) sectionLabel = 'بخش ۲ از ۴: دریافت اطلاعات';
+  else if (currentQ.id >= 45 && currentQ.id <= 68) sectionLabel = 'بخش ۳ از ۴: سبک تصمیم‌گیری';
+  else if (currentQ.id >= 69) sectionLabel = 'بخش ۴ از ۴: سبک سازماندهی';
 
   const answeredCount = userAnswers.filter((a) => a !== null).length;
-  const progressPercent = Math.round(((currentIndex + 1) / QUESTIONS_87.length) * 100);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '860px', margin: '0 auto' }}>
+    <main className="container dass21-page">
+      <div className="max-w-[860px] mx-auto">
+        <QuizBackLink />
 
-          <div style={{ marginBottom: '20px' }} className="no-print">
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="MBTI"
+              disclaimerText="این پرسشنامه به منظور خودشناسی، درک سبک ارتباطی و هدایت شغلی طراحی شده است و ابزار تشخیص بالینی محسوب نمی‌شود. لطفاً گزینه‌ای را انتخاب کنید که با تمایل طبیعی شما سازگارتر است."
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            />
 
-          {/* =========================================================================
-              صفحه ۱: معرفی و شروع آزمون
-              ========================================================================= */}
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان تقریبی: ۱۵–۲۰ دقیقه</span>
-                <span className="pill">۸۷ سؤال استاندارد</span>
-                <span className="pill">جامع و تحلیلی</span>
-              </div>
-              <h1 className="dass-title" style={{ fontSize: '26px', fontWeight: 800 }}>
-                آزمون جامع شخصیت‌شناسی و هدایت شغلی MBTI
-              </h1>
-              <p className="dass-subtitle" style={{ fontSize: '15px', lineHeight: 1.8 }}>
-                این آزمون استاندارد فرم M (شامل ۸۷ سؤال گزینش دونقطه‌ای) ترجیحات شما را در ۴ بعد، ساختار پویای کارکردهای شناختی (غالب، کمکی، سوم و نازل‌تر)، ۱۰ شرط کلیدی رضایت شغلی و مناسب‌ترین حوزه‌های حرفه‌ای را ارزیابی و استخراج می‌نماید.
-              </p>
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                راهنمای ارزیابی را مطالعه کردم و می‌پذیرم که این آزمون برای خودشناسی و شناخت ترجیحات طبیعی طراحی شده است.
+              </span>
+            </label>
 
-              <div className="dass-disclaimer" style={{ marginBottom: '20px' }}>
-                ⚠️ این پرسشنامه به منظور <strong>خودشناسی، هدایت تحصیلی و مسیر شغلی</strong> طراحی شده است. لطفاً گزینه‌ای را انتخاب کنید که بیشترین تطابق را با تمایلات طبیعی شما دارد، نه آنچه مطلوب دیگران است.
-              </div>
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون جامع ۸۷ سؤالی MBTI' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
 
-              {!user && (
-                <div style={{ marginBottom: '16px', padding: '14px 18px', borderRadius: '14px', background: 'var(--icon-bg)', border: '1px solid var(--border-glass)', fontSize: '14px', color: 'var(--text-primary)', textAlign: 'center' }}>
-                  🔒 برای شرکت در آزمون و ثبت کارنامه در داشبورد خود، ابتدا <strong>وارد حساب کاربری</strong> شوید.
-                </div>
-              )}
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="MBTI"
+              currentIndex={currentIndex}
+              totalQuestions={QUESTIONS_87.length}
+              answeredCount={answeredCount}
+              sectionLabel={sectionLabel}
+              onOpenBreak={() => setShowBreak(true)}
+            />
 
-              <label className="dass-consent-label" style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  style={{ marginTop: '4px', accentColor: 'var(--color-primary-dark)', width: '18px', height: '18px' }}
-                />
-                <span style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  قوانین و راهنمای ارزیابی را مطالعه کردم و می‌پذیرم که پاسخ‌هایم برای استخراج نیمرخ روان‌شناختی تحلیل شوند.
-                </span>
-              </label>
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={QUESTIONS_87.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                {notice && (
+                  <Alert tone="warning" className="mb-4">
+                    {notice}
+                  </Alert>
+                )}
 
-              <button
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{ marginTop: '24px', width: '100%', justifyContent: 'center', fontSize: '16px', padding: '14px' }}
-              >
-                {user ? 'شروع آزمون جامع MBTI' : 'ورود / ثبت‌نام برای شروع آزمون'}
-              </button>
-            </Reveal>
-          )}
+                <div key={currentIndex} className="pnh-question-fade">
+                  <h2 className="question-text">{currentQ.text}</h2>
 
-          {/* =========================================================================
-              صفحه ۲: بخش اجرای سؤالات
-              ========================================================================= */}
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              
-              {/* هدر پیشرفت */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                <span>سؤال {currentIndex + 1} از {QUESTIONS_87.length}</span>
-                <span>{progressPercent}٪ تکمیل شده</span>
-              </div>
-
-              <div className="progress-bar-bg" style={{ height: '8px', borderRadius: '999px', background: 'var(--header-bg)', marginBottom: '24px', overflow: 'hidden' }}>
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${progressPercent}%`, height: '100%', background: 'var(--color-primary-dark)', transition: 'width 0.3s ease' }}
-                />
-              </div>
-
-              {/* نشانگر دسته سؤال */}
-              <div style={{ display: 'inline-block', padding: '6px 14px', borderRadius: '999px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '18px' }}>
-                {categoryLabel}
-              </div>
-
-              {/* متن سؤال */}
-              <h2 style={{ fontSize: '19px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.7, marginBottom: '28px' }}>
-                {currentQ.text}
-              </h2>
-
-              {/* گزینه‌های الف و ب */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '14px', marginBottom: '28px' }}>
-                <button
-                  type="button"
-                  onClick={() => chooseOption('الف')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '14px',
-                    padding: '16px 20px',
-                    borderRadius: '16px',
-                    border: userAnswers[currentIndex] === 'الف' ? '2px solid var(--color-primary-dark)' : '1px solid var(--border-glass)',
-                    background: userAnswers[currentIndex] === 'الف' ? 'var(--badge-inperson-bg)' : 'var(--bg-main)',
-                    color: 'var(--text-primary)',
-                    textAlign: 'right',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    fontWeight: userAnswers[currentIndex] === 'الف' ? 700 : 500,
-                    fontSize: '15px'
-                  }}
-                >
-                  <span style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: userAnswers[currentIndex] === 'الف' ? 'var(--color-primary-dark)' : 'var(--header-bg)',
-                    color: userAnswers[currentIndex] === 'الف' ? 'var(--btn-primary-text)' : 'var(--text-primary)',
-                    fontWeight: 700,
-                    fontSize: '14px',
-                    flexShrink: 0
-                  }}>
-                    الف
-                  </span>
-                  <span>{currentQ.optA}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => chooseOption('ب')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '14px',
-                    padding: '16px 20px',
-                    borderRadius: '16px',
-                    border: userAnswers[currentIndex] === 'ب' ? '2px solid var(--color-primary-dark)' : '1px solid var(--border-glass)',
-                    background: userAnswers[currentIndex] === 'ب' ? 'var(--badge-inperson-bg)' : 'var(--bg-main)',
-                    color: 'var(--text-primary)',
-                    textAlign: 'right',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    fontWeight: userAnswers[currentIndex] === 'ب' ? 700 : 500,
-                    fontSize: '15px'
-                  }}
-                >
-                  <span style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: userAnswers[currentIndex] === 'ب' ? 'var(--color-primary-dark)' : 'var(--header-bg)',
-                    color: userAnswers[currentIndex] === 'ب' ? 'var(--btn-primary-text)' : 'var(--text-primary)',
-                    fontWeight: 700,
-                    fontSize: '14px',
-                    flexShrink: 0
-                  }}>
-                    ب
-                  </span>
-                  <span>{currentQ.optB}</span>
-                </button>
-              </div>
-
-              {/* ناوبری دکمه‌های قبلی / بعدی */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px' }}>
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  style={{ opacity: currentIndex === 0 ? 0.35 : 1, cursor: currentIndex === 0 ? 'not-allowed' : 'pointer' }}
-                >
-                  ← سؤال قبلی
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={handleNext}
-                  disabled={userAnswers[currentIndex] === null}
-                >
-                  {currentIndex === QUESTIONS_87.length - 1 ? 'مشاهده و محاسبه کارنامه' : 'سؤال بعدی →'}
-                </button>
-              </div>
-
-              {/* دسترسی سریع به سؤالات ۸۷ گانه */}
-              <div style={{ marginTop: '36px', paddingTop: '24px', borderTop: '1px solid var(--border-glass)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  <span>دسترسی سریع به سؤالات:</span>
-                  <span>{answeredCount} از ۸۷ پاسخ داده شده</span>
-                </div>
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(32px, 1fr))',
-                  gap: '6px',
-                  maxHeight: '180px',
-                  overflowY: 'auto',
-                  padding: '6px'
-                }}>
-                  {QUESTIONS_87.map((q, idx) => {
-                    const isAnswered = userAnswers[idx] !== null;
-                    const isCurrent = idx === currentIndex;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setCurrentIndex(idx)}
-                        style={{
-                          height: '32px',
-                          borderRadius: '8px',
-                          border: isCurrent ? '2px solid var(--color-primary-dark)' : '1px solid var(--border-glass)',
-                          background: isCurrent ? 'var(--color-primary-dark)' : (isAnswered ? 'var(--badge-inperson-bg)' : 'var(--bg-main)'),
-                          color: isCurrent ? 'var(--btn-primary-text)' : 'var(--text-primary)',
-                          fontSize: '11px',
-                          fontWeight: isCurrent || isAnswered ? 700 : 400,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        {q.id}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-            </Reveal>
-          )}
-
-          {/* =========================================================================
-              صفحه ۳: گزارش جامع، تحلیل کارکردها و تفسیر هدایت شغلی
-              ========================================================================= */}
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              
-              {/* هدر پرینت */}
-              <div className="print-header-brand" style={{ marginBottom: '24px', paddingBottom: '16px', borderBottom: '2px solid var(--border-glass)' }}>
-                <div>
-                  <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>پناه | کارنامه رسمی و تفسیر آزمون MBTI</h2>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>گزارش رسمی هدایت تحصیلی، شغلی و کارکردهای شناختی</p>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'left' }}>
-                  تاریخ ارزیابی: {new Date().toLocaleDateString('fa-IR')}
-                </div>
-              </div>
-
-              {/* بنر اصلی تیپ شخصیتی */}
-              <div style={{
-                textAlign: 'center',
-                padding: '36px 20px',
-                borderRadius: '24px',
-                background: 'var(--icon-bg)',
-                border: '1px solid var(--border-glass)',
-                marginBottom: '32px'
-              }}>
-                <div style={{ fontSize: '56px', fontWeight: 900, letterSpacing: '4px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>
-                  {finalType}
-                </div>
-                <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '8px', color: 'var(--color-primary-dark)' }}>
-                  {typeDetails.name}
-                </div>
-                <div style={{ display: 'inline-block', marginTop: '14px', padding: '6px 18px', borderRadius: '999px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                  گزارش تحلیلی ۸۷ سؤالی بر پایه ماتریس استاندارد نمره‌دهی
-                </div>
-              </div>
-
-              {/* تفکیک نمرات و شفافیت ابعاد چهارگانه */}
-              <div style={{ marginBottom: '36px' }}>
-                <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                  📊 تفکیک نمرات و شفافیت ترجیحات ۴ گانه
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
-                  نمرات ترجیحی بر اساس فرمول استاندارد دو برابر تفاضل و گره‌گشایی محاسبه شده‌اند:
-                </p>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
-                  
-                  {/* بعد E / I */}
-                  <div style={{ padding: '16px 20px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                      <span>برون‌گرایی (E): {rawScores.E}</span>
-                      <span>درون‌گرایی (I): {rawScores.I}</span>
-                    </div>
-                    <div style={{ height: '10px', borderRadius: '999px', background: 'var(--header-bg)', display: 'flex', overflow: 'hidden', marginBottom: '8px' }}>
-                      <div style={{ width: `${Math.round((rawScores.E / (rawScores.E + rawScores.I || 1)) * 100)}%`, background: 'var(--color-primary-dark)' }} />
-                      <div style={{ width: `${Math.round((rawScores.I / (rawScores.E + rawScores.I || 1)) * 100)}%`, background: 'var(--color-primary)' }} />
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      ترجیح غالب: <strong>{winEI === 'E' ? 'برون‌گرایی (E)' : 'درون‌گرایی (I)'}</strong> &nbsp;|&nbsp; نمره ترجیحی: <strong>{prefEI}</strong>
-                    </div>
-                  </div>
-
-                  {/* بعد S / N */}
-                  <div style={{ padding: '16px 20px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                      <span>حسی (S): {rawScores.S}</span>
-                      <span>شهودی (N): {rawScores.N}</span>
-                    </div>
-                    <div style={{ height: '10px', borderRadius: '999px', background: 'var(--header-bg)', display: 'flex', overflow: 'hidden', marginBottom: '8px' }}>
-                      <div style={{ width: `${Math.round((rawScores.S / (rawScores.S + rawScores.N || 1)) * 100)}%`, background: 'var(--color-primary-dark)' }} />
-                      <div style={{ width: `${Math.round((rawScores.N / (rawScores.S + rawScores.N || 1)) * 100)}%`, background: 'var(--color-primary)' }} />
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      ترجیح غالب: <strong>{winSN === 'S' ? 'حسی (S)' : 'شهودی (N)'}</strong> &nbsp;|&nbsp; نمره ترجیحی: <strong>{prefSN}</strong>
-                    </div>
-                  </div>
-
-                  {/* بعد T / F */}
-                  <div style={{ padding: '16px 20px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                      <span>منطقی (T): {rawScores.T}</span>
-                      <span>احساسی (F): {rawScores.F}</span>
-                    </div>
-                    <div style={{ height: '10px', borderRadius: '999px', background: 'var(--header-bg)', display: 'flex', overflow: 'hidden', marginBottom: '8px' }}>
-                      <div style={{ width: `${Math.round((rawScores.T / (rawScores.T + rawScores.F || 1)) * 100)}%`, background: 'var(--color-primary-dark)' }} />
-                      <div style={{ width: `${Math.round((rawScores.F / (rawScores.T + rawScores.F || 1)) * 100)}%`, background: 'var(--color-primary)' }} />
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      ترجیح غالب: <strong>{winTF === 'T' ? 'منطقی (T)' : 'احساسی (F)'}</strong> &nbsp;|&nbsp; نمره ترجیحی: <strong>{prefTF}</strong>
-                    </div>
-                  </div>
-
-                  {/* بعد J / P */}
-                  <div style={{ padding: '16px 20px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                      <span>قضاوتی / ساختارگرا (J): {rawScores.J}</span>
-                      <span>ادراکی / منعطف (P): {rawScores.P}</span>
-                    </div>
-                    <div style={{ height: '10px', borderRadius: '999px', background: 'var(--header-bg)', display: 'flex', overflow: 'hidden', marginBottom: '8px' }}>
-                      <div style={{ width: `${Math.round((rawScores.J / (rawScores.J + rawScores.P || 1)) * 100)}%`, background: 'var(--color-primary-dark)' }} />
-                      <div style={{ width: `${Math.round((rawScores.P / (rawScores.J + rawScores.P || 1)) * 100)}%`, background: 'var(--color-primary)' }} />
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      ترجیح غالب: <strong>{winJP === 'J' ? 'قضاوتی (J)' : 'ادراکی (P)'}</strong> &nbsp;|&nbsp; نمره ترجیحی: <strong>{prefJP}</strong>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-
-              {/* ساختار پویای کارکردهای روانی شناختی */}
-              <div style={{ marginBottom: '36px' }}>
-                <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px' }}>
-                  🧠 ساختار پویای کارکردهای روانی تیپ ({finalType})
-                </h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
-                  <div style={{ padding: '16px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>کارکرد اول (غالب)</div>
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-primary-dark)' }}>{typeDetails.stack.dom}</div>
-                  </div>
-                  <div style={{ padding: '16px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>کارکرد دوم (کمکی)</div>
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-primary-dark)' }}>{typeDetails.stack.aux}</div>
-                  </div>
-                  <div style={{ padding: '16px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>کارکرد سوم</div>
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-primary-dark)' }}>{typeDetails.stack.tert}</div>
-                  </div>
-                  <div style={{ padding: '16px', borderRadius: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>کارکرد چهارم (نازل‌تر)</div>
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-primary-dark)' }}>{typeDetails.stack.inf}</div>
+                  <div className="options-group">
+                    {(['الف', 'ب'] as const).map((letter) => {
+                      const isSelected = userAnswers[currentIndex] === letter;
+                      const labelText = letter === 'الف' ? currentQ.optA : currentQ.optB;
+                      return (
+                        <button
+                          key={letter}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => chooseOption(letter)}
+                        >
+                          <span className="option-radio">{letter}</span>
+                          <span className="option-label">{labelText}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              </div>
 
-              {/* ۱۰ شرط کلیدی رضایت شغلی اختصاصی تیپ */}
-              <div style={{
-                padding: '24px',
-                borderRadius: '20px',
-                background: 'var(--icon-bg)',
-                border: '1px solid var(--border-glass)',
-                marginBottom: '36px'
-              }}>
-                <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                  🎯 ۱۰ شرط کلیدی رضایت شغلی برای شما
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '18px' }}>
-                  رضایت شغلی و بازدهی شما در محیط‌های کاری با تحقق شرایط زیر به اوج می‌رسد:
-                </p>
-                <ol style={{ paddingRight: '20px', margin: 0, display: 'grid', gridTemplateColumns: '1fr', gap: '10px', fontSize: '14px', lineHeight: 1.8, color: 'var(--text-primary)' }}>
-                  {typeDetails.conditions.map((cond, i) => (
-                    <li key={i}>{cond}</li>
-                  ))}
-                </ol>
-              </div>
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
+                  >
+                    سؤال قبلی
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary-pill"
+                    onClick={handleNext}
+                    disabled={userAnswers[currentIndex] === null}
+                  >
+                    {currentIndex === QUESTIONS_87.length - 1 ? 'مشاهده کارنامه علمی' : 'سؤال بعدی'}
+                  </button>
+                </div>
 
-              {/* مشاغل و حوزه‌های پیشنهادی */}
-              <div style={{ marginBottom: '36px' }}>
-                <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px' }}>
-                  💼 حوزه‌ها و مشاغل مناسب تیپ شخصیتی شما
-                </h3>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                  {typeDetails.careers.map((career, i) => (
-                    <span
-                      key={i}
-                      style={{
-                        padding: '10px 18px',
-                        borderRadius: '999px',
-                        background: 'var(--bg-main)',
-                        border: '1px solid var(--border-glass)',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        color: 'var(--text-primary)'
-                      }}
-                    >
-                      {career}
+                <div className="quiz-keyboard-hint">
+                  <span>کلید ۱ برای گزینه «الف» · کلید ۲ برای گزینه «ب»</span>
+                </div>
+
+                {/* دسترسی سریع به سؤالات ۸۷ گانه */}
+                <div className="mt-6 p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)]">
+                  <div className="flex justify-between text-xs font-bold text-[var(--pnh-text-muted)] mb-2.5">
+                    <span>دسترسی سریع به سؤالات:</span>
+                    <span>
+                      {answeredCount.toLocaleString('fa-IR')} از ۸۷ پاسخ داده شده
                     </span>
-                  ))}
+                  </div>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(32px,1fr))] gap-1.5 max-h-[160px] overflow-y-auto p-1">
+                    {QUESTIONS_87.map((q, idx) => {
+                      const isAnswered = userAnswers[idx] !== null;
+                      const isCurrent = idx === currentIndex;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => setCurrentIndex(idx)}
+                          className={`h-8 rounded-[7px] text-[11px] font-bold cursor-pointer border transition-colors ${
+                            isCurrent
+                              ? 'bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] border-transparent'
+                              : isAnswered
+                                ? 'bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border-[var(--pnh-success-border)]'
+                                : 'bg-[var(--pnh-surface)] text-[var(--pnh-text-muted)] border-[var(--pnh-border)]'
+                          }`}
+                        >
+                          {q.id.toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+              </>
+            )}
+          </Reveal>
+        )}
+
+        {screen === 'result' && (
+          <Reveal className="dass-card space-y-7">
+            <QuizPrintHeader testKey="MBTI" />
+
+            {/* Main Type Banner */}
+            <div className="text-center p-7 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-2">
+              <div className="text-xs font-bold text-[var(--pnh-text-muted)]">
+                الگوی ترجیحات چهارگانه شما (MBTI فرم M)
               </div>
-
-              {/* ماژول تحلیل هوشمند روان‌شناختی */}
-              <SmartAnalysisCard testType="MBTI" data={{ type: finalType, typeName: typeDetails.name, rawScores }} />
-
-              {/* جعبه اقدام و رزرو مشاوره */}
-              <div className="dass-cta-box" style={{ marginTop: '28px' }}>
-                <h3>می‌خواهید تیپ شخصیتی و مسیر شغلی‌تان را دقیق‌تر ارزیابی کنید؟</h3>
-                <p>می‌توانید کارنامه خود را در جلسه تخصصی با روان‌شناسان پناه بررسی و هدایت شغلی دریافت کنید.</p>
-                <button
-                  className="btn-primary-pill light-btn"
-                  onClick={() => navigate('/assessments')}
-                >
-                  رزرو نوبت ارزیابی
-                </button>
+              <div
+                dir="ltr"
+                className="text-5xl font-black tracking-[0.18em] text-[var(--pnh-text)]"
+              >
+                {finalType}
               </div>
-
-              {/* دکمه‌های پرینت و شروع مجدد */}
-              <div style={{ marginTop: '28px', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }} className="no-print">
-                <button type="button" className="btn-primary-pill" onClick={() => window.print()}>
-                  🖨️ چاپ / ذخیره فایل PDF کارنامه
-                </button>
-                <button type="button" className="btn-outline-pill" onClick={handleRestart}>
-                  🔄 شروع مجدد آزمون
-                </button>
+              <div className="text-lg font-extrabold text-[var(--pnh-primary-text)]">
+                {typeDetails.name}
               </div>
+            </div>
 
-            </Reveal>
-          )}
+            {/* Scientific Analysis Card (Preference Clarity + Cognitive Dynamics + Scope Note) */}
+            <SmartAnalysisCard
+              testType="MBTI"
+              data={{
+                type: finalType,
+                typeName: typeDetails.name,
+                rawScores,
+                preferences: { EI: prefEI, SN: prefSN, TF: prefTF, JP: prefJP },
+              }}
+            />
 
-        </div>
-      </main>
-    </>
+            {/* Cognitive Function Stack */}
+            <div className="space-y-3">
+              <h3 className="text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+                <Layers className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                <span>ساختار کارکردهای شناختی تیپ ({finalType})</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  { label: 'کارکرد اول (غالب)', val: typeDetails.stack.dom },
+                  { label: 'کارکرد دوم (کمکی)', val: typeDetails.stack.aux },
+                  { label: 'کارکرد سوم', val: typeDetails.stack.tert },
+                  { label: 'کارکرد چهارم (نازل‌تر)', val: typeDetails.stack.inf },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] text-center space-y-1.5"
+                  >
+                    <div className="text-xs font-semibold text-[var(--pnh-text-muted)]">
+                      {item.label}
+                    </div>
+                    <div className="text-sm font-extrabold text-[var(--pnh-primary-text)]">
+                      {item.val}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 10 Key Career Satisfaction Conditions */}
+            <div className="p-5 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-3">
+              <h3 className="text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+                <Target className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                <span>۱۰ شرط کلیدی رضایت شغلی متناسب با این الگو</span>
+              </h3>
+              <ol className="space-y-2 m-0 pe-0 ps-5 text-xs sm:text-sm text-[var(--pnh-text)] leading-7">
+                {typeDetails.conditions.map((cond, i) => (
+                  <li key={i}>{cond}</li>
+                ))}
+              </ol>
+            </div>
+
+            {/* Suggested Career Domains */}
+            <div className="space-y-3">
+              <h3 className="text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+                <Briefcase className="w-4 h-4 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                <span>حوزه‌های شغلی و حرفه‌ای هم‌سو</span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {typeDetails.careers.map((career, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] text-xs sm:text-sm font-semibold text-[var(--pnh-text)]"
+                  >
+                    <Compass className="w-3.5 h-3.5 text-[var(--pnh-primary-text)]" aria-hidden="true" />
+                    <span>{career}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <QuizResultFooter
+              ctaTitle="می‌خواهید سبک ارتباطی و مسیر شغلی خود را با روان‌شناس بررسی کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }

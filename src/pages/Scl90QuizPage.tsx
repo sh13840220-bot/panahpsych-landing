@@ -1,9 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { AlertTriangle, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from '../components/Reveal';
 import { SmartAnalysisCard } from '../components/SmartAnalysisCard';
 import { saveAssessmentResult } from '../lib/saveAssessmentResult';
+import { useQuizDraft } from '../assessments/useQuizDraft';
+import {
+  BreathingBreakCard,
+  QuizBackLink,
+  QuizIntroHero,
+  QuizPrintHeader,
+  QuizProgressStudio,
+  QuizResultFooter,
+  useQuizKeyboardShortcuts,
+} from '../assessments/QuizShell';
+import { Alert } from '../ui';
 
 /* =========================================================================
    ۱. بانک جامع ۹۰ گویه آزمون SCL-90-R (درروگوتیس) و تفکیک ابعاد نه‌گانه + تکمیلی
@@ -46,8 +58,8 @@ export const SCL_QUESTIONS: SclQuestion[] = [
   { id: 16, text: 'آیا از هفته گذشته تا به امروز صداهایی به گوشتان می‌آید که دیگران نمی‌توانستند آن‌ها را بشنوند؟', dim: 'PSY' },
   { id: 17, text: 'آیا از هفته گذشته تا به امروز احساس لرزش در اندام بدن خود داشته‌اید؟', dim: 'ANX' },
   { id: 18, text: 'آیا از هفته گذشته تا به امروز این احساس را داشته‌اید که به بیشتر مردم نمی‌شود اعتماد کرد؟', dim: 'PAR' },
-  { id: 19, text: 'آیا از هفته گذشته تا به امروز زود به گریه افتاده‌اید؟', dim: 'ADD' },
-  { id: 20, text: 'آیا از هفته گذشته تا به امروز بی‌اشتها شده‌اید؟', dim: 'DEP' },
+  { id: 19, text: 'آیا از هفته گذشته تا به امروز زود به گریه افتاده‌اید؟', dim: 'DEP' },
+  { id: 20, text: 'آیا از هفته گذشته تا به امروز بی‌اشتها شده‌اید؟', dim: 'ADD' },
   { id: 21, text: 'آیا از هفته گذشته تا به امروز در روابط اجتماعی و یا در رابطه با دیگران احساس خجالت کرده‌اید؟', dim: 'INT' },
   { id: 22, text: 'آیا از هفته گذشته تا به امروز این احساس را داشته‌اید که در یک بن‌بست گیر کرده‌اید که راه پس و پیش ندارید؟', dim: 'DEP' },
   { id: 23, text: 'آیا از هفته گذشته تا به امروز ناگهان و بدون دلیل دچار ترس شده‌اید؟', dim: 'ANX' },
@@ -205,13 +217,14 @@ export const DIMENSIONS_INFO: Record<
 };
 
 export const CRITICAL_ITEMS_MAP = [
-  { id: 19, title: 'زود به گریه افتادن', flag: 'افسردگی و شکنندگی هیجانی' },
-  { id: 44, title: 'مشکل در به خواب رفتن', flag: 'اضطراب و استرس' },
+  { id: 15, title: 'افکار خاتمه دادن به زندگی', flag: 'گویه ایمنی حیاتی — نیازمند توجه فوری' },
+  { id: 20, title: 'بی‌اشتهایی', flag: 'نشانه زیستی افت خلق یا استرس' },
+  { id: 44, title: 'مشکل در به خواب رفتن', flag: 'تنش عصبی و اضطراب شبانه' },
   { id: 59, title: 'فکر زیاد به مرگ و مردن', flag: 'افسردگی شدید و نیازمند مراقبت' },
-  { id: 60, title: 'پرخوری عصبی', flag: 'افسردگی آتیپیک و تنظیم هیجان' },
-  { id: 64, title: 'زود بیدار شدن از خواب صبحگاهی', flag: 'افسردگی ملانکولیک' },
-  { id: 66, title: 'بدخوابی و بیدار شدن مکرر در شب', flag: 'نشانگان اضطراب/افسردگی' },
-  { id: 89, title: 'احساس گناه و تقصیر', flag: 'مالیخولیا و خودسرزنشی' },
+  { id: 60, title: 'پرخوری عصبی', flag: 'تنظیم هیجان و الگوی آتیپیک خلق' },
+  { id: 64, title: 'زود بیدار شدن از خواب صبحگاهی', flag: 'الگوی خواب مرتبط با افت خلق' },
+  { id: 66, title: 'بدخوابی و بیدار شدن مکرر در شب', flag: 'نشانگان اضطراب یا استرس' },
+  { id: 89, title: 'احساس گناه و تقصیر', flag: 'خودسرزنشی و فشار عاطفی' },
 ];
 
 export function Scl90QuizPage() {
@@ -221,10 +234,20 @@ export function Scl90QuizPage() {
   const resultSavedRef = useRef(false);
 
   const [screen, setScreen] = useState<'intro' | 'quiz' | 'result'>('intro');
+  const [showBreak, setShowBreak] = useState(false);
+  const [shownMilestones, setShownMilestones] = useState<number[]>([]);
+  const [notice, setNotice] = useState('');
   const [consent, setConsent] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<(number | null)[]>(
-    new Array(SCL_QUESTIONS.length).fill(null)
+    new Array(SCL_QUESTIONS.length).fill(null),
+  );
+
+  const { savedDraft, persistDraft, clearDraft } = useQuizDraft<number | null>(
+    'SCL90',
+    user?.id,
+    SCL_QUESTIONS.length,
+    Boolean(user),
   );
 
   const handleStart = () => {
@@ -236,47 +259,74 @@ export function Scl90QuizPage() {
     }
     if (!consent) return;
     setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setAnswers(savedDraft.answers);
+    setCurrentIndex(savedDraft.currentIndex);
+    setConsent(true);
+    setScreen('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const advanceTo = (nextIdx: number, latestAnswers: (number | null)[]) => {
+    setCurrentIndex(nextIdx);
+    persistDraft(latestAnswers, nextIdx);
+    if (nextIdx > 0 && nextIdx % 25 === 0 && !shownMilestones.includes(nextIdx)) {
+      setShownMilestones((prev) => [...prev, nextIdx]);
+      setShowBreak(true);
+    }
   };
 
   const handleSelectOption = (val: number) => {
+    setNotice('');
     const updated = [...answers];
     updated[currentIndex] = val;
     setAnswers(updated);
+    persistDraft(updated, currentIndex);
 
-    // انتقال خودکار پس از ۲۲۰ میلی‌ثانیه
     if (currentIndex < SCL_QUESTIONS.length - 1) {
-      setTimeout(() => {
-        setCurrentIndex((prev) => prev + 1);
-      }, 220);
+      const targetNext = currentIndex + 1;
+      window.setTimeout(() => {
+        advanceTo(targetNext, updated);
+      }, 240);
     }
   };
 
   const handleNext = () => {
     if (answers[currentIndex] === null) {
-      alert('لطفاً یکی از ۵ گزینه را برای این سؤال انتخاب فرمایید.');
+      setNotice('لطفاً یکی از ۵ گزینه را برای این سؤال انتخاب فرمایید.');
       return;
     }
+    setNotice('');
     if (currentIndex < SCL_QUESTIONS.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      advanceTo(currentIndex + 1, answers);
     } else {
       const unanswered = answers.findIndex((a) => a === null);
       if (unanswered !== -1) {
-        alert(`سؤال شماره ${unanswered + 1} هنوز بی‌پاسخ مانده است.`);
+        setNotice(`سؤال شماره ${(unanswered + 1).toLocaleString('fa-IR')} هنوز بی‌پاسخ مانده است.`);
         setCurrentIndex(unanswered);
         return;
       }
+      clearDraft();
       setScreen('result');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    setNotice('');
+    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
   };
 
   const handleRestart = () => {
     resultSavedRef.current = false;
+    clearDraft();
+    setShowBreak(false);
+    setShownMilestones([]);
+    setNotice('');
     setCurrentIndex(0);
     setAnswers(new Array(SCL_QUESTIONS.length).fill(null));
     setConsent(false);
@@ -284,20 +334,21 @@ export function Scl90QuizPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  useQuizKeyboardShortcuts({
+    enabled: screen === 'quiz' && !showBreak,
+    optionCount: SCL_OPTIONS.length,
+    onSelectIndex: (idx) => handleSelectOption(SCL_OPTIONS[idx].val),
+    onNext: handleNext,
+    onPrev: handlePrev,
+    canNext: answers[currentIndex] !== null,
+    canPrev: currentIndex > 0,
+  });
+
   // محاسبات بالینی دروگوتیس
   let totalRaw = 0;
   let pstCount = 0;
   const dimTotals: Record<SclDimension, number> = {
-    SOM: 0,
-    OC: 0,
-    INT: 0,
-    DEP: 0,
-    ANX: 0,
-    HOS: 0,
-    PHOB: 0,
-    PAR: 0,
-    PSY: 0,
-    ADD: 0,
+    SOM: 0, OC: 0, INT: 0, DEP: 0, ANX: 0, HOS: 0, PHOB: 0, PAR: 0, PSY: 0, ADD: 0,
   };
 
   SCL_QUESTIONS.forEach((q, idx) => {
@@ -307,13 +358,11 @@ export function Scl90QuizPage() {
     dimTotals[q.dim] += val;
   });
 
-  // سه شاخص کلی
   const gsi = parseFloat((totalRaw / 90).toFixed(2));
   const pst = pstCount;
   const psdi = pst > 0 ? parseFloat((totalRaw / pst).toFixed(2)) : 0.0;
 
-  // میانگین ابعاد
-  const dimMeans: Record<SclDimension, number> = {
+  const dimMeans = {
     SOM: parseFloat((dimTotals.SOM / DIMENSIONS_INFO.SOM.count).toFixed(2)),
     OC: parseFloat((dimTotals.OC / DIMENSIONS_INFO.OC.count).toFixed(2)),
     INT: parseFloat((dimTotals.INT / DIMENSIONS_INFO.INT.count).toFixed(2)),
@@ -323,817 +372,293 @@ export function Scl90QuizPage() {
     PHOB: parseFloat((dimTotals.PHOB / DIMENSIONS_INFO.PHOB.count).toFixed(2)),
     PAR: parseFloat((dimTotals.PAR / DIMENSIONS_INFO.PAR.count).toFixed(2)),
     PSY: parseFloat((dimTotals.PSY / DIMENSIONS_INFO.PSY.count).toFixed(2)),
-    ADD: parseFloat((dimTotals.ADD / DIMENSIONS_INFO.ADD.count).toFixed(2)),
   };
 
   const answeredCount = answers.filter((a) => a !== null).length;
   const currentQ = SCL_QUESTIONS[currentIndex];
-
-  // تحلیل سطح GSI
-  let gsiStatus = {
-    level: 'وضعیت مطلوب و بهنجار (Normal / Healthy)',
-    badge: 'شاخص GSI کمتر از نقطه برش ۰.۷۰ (فاقد پریشانی معنادار)',
-    color: 'var(--color-primary-dark)',
-    bg: 'var(--badge-inperson-bg)',
-    analysis: `شاخص شدت کلی شما (GSI = ${gsi}) و نمره خام کل (${totalRaw} از ۳۶۰) پایین‌تر از نقطه برش بالینی (۰.۷۰ و ۶۳) قرار دارد. این نتیجه نشان می‌دهد که در طول هفته گذشته سطح معناداری از آشفتگی، علائم روانی یا پریشانی عملکردی را تجربه نکرده‌اید و سلامت روانی عمومی شما در محدوده مطلوب جامعه ارزیابی می‌شود.`,
-  };
-
-  if (gsi >= 1.5) {
-    gsiStatus = {
-      level: 'نشانگان آشفتگی بالینی معنادار (Clinically Significant Distress)',
-      badge: 'شاخص GSI بالاتر از ۱.۵ (نیازمند ارزیابی بالینی تخصصی)',
-      color: 'var(--status-cancelled-text)',
-      bg: 'var(--status-cancelled-bg)',
-      analysis: `شاخص شدت کلی شما (GSI = ${gsi}) نشان‌دهنده برافراشتگی چشمگیر در چندین بعد بالینی است. طبق راهنمای تفسیر SCL-90-R، نمرات بالای ۱.۵ بیانگر تأثیر محسوس نشانه‌های روان‌شناختی بر کیفیت زندگی، روابط یا عملکرد شغلی/تحصیلی است. مراجعه به یک روان‌شناس یا روان‌پزشک جهت ارزیابی دقیق‌تر و مصاحبه بالینی توصیه می‌شود.`,
-    };
-  } else if (gsi >= 0.7) {
-    gsiStatus = {
-      level: 'پریشانی روانی خفیف تا متوسط (Mild-Moderate Distress)',
-      badge: 'شاخص GSI بالاتر از نقطه برش ۰.۷۰ (نیازمند پایش و توجه)',
-      color: 'var(--status-pending-text)',
-      bg: 'var(--status-pending-bg)',
-      analysis: `شاخص شدت کلی شما (GSI = ${gsi}) بالاتر از نقطه برش استاندارد (۰.۷۰) است که حاکی از تجربه سطوحی از ناراحتی‌های هیجانی یا جسمانی طی هفته گذشته می‌باشد. شما به ${pst} علامت روانی اذعان داشته‌اید. بررسی ابعاد دارای برافراشتگی و به‌کارگیری مهارت‌های خودآگاهی و مدیریت استرس توصیه می‌شود.`,
-    };
-  }
+  const gsiLabel =
+    gsi >= 1.5
+      ? 'نشانگان آشفتگی بالینی معنادار'
+      : gsi >= 0.7
+        ? 'پریشانی خفیف تا متوسط'
+        : 'بهنجار و متعادل';
 
   useEffect(() => {
-    if (screen !== 'result') return;
-    if (resultSavedRef.current) return;
-
+    if (screen !== 'result' || resultSavedRef.current) return;
     resultSavedRef.current = true;
-
-    saveAssessmentResult({
-      testType: 'SCL-90-R (نشانه‌های روانی)',
-      result: `شاخص کلی GSI: ${gsi} (${gsiStatus.level}) | تعداد نشانه‌ها PST: ${pst}/۹۰ | شدت PSDI: ${psdi} | نمره کل خام: ${totalRaw}/۳۶۰`,
-    });
-  }, [screen, gsi, gsiStatus.level, pst, psdi, totalRaw]);
+    void import('../assessments/analysisEngine').then(({ buildStoredAssessmentDetails }) =>
+      saveAssessmentResult({
+        testType: 'SCL-90-R (نشانه‌های روانی)',
+        result: `شاخص کلی GSI: ${gsi} (${gsiLabel}) | تعداد نشانه‌ها PST: ${pst}/۹۰ | شدت PSDI: ${psdi} | نمره کل خام: ${totalRaw}/۳۶۰`,
+        details: buildStoredAssessmentDetails('SCL90', {
+          gsi,
+          pst,
+          psdi,
+          totalRaw,
+          dimMeans,
+          answers,
+        }),
+      }),
+    );
+  }, [screen, gsi, gsiLabel, pst, psdi, totalRaw, answers]);
 
   return (
-    <>
-      <main className="container" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '860px', margin: '0 auto' }}>
-          <div style={{ marginBottom: '20px' }}>
-            <Link to="/assessments" className="back-link">
-              ← بازگشت به لیست آزمون‌های روانشناسی
-            </Link>
-          </div>
+    <main className="container dass21-page">
+      <div className="max-w-[860px] mx-auto">
+        <QuizBackLink />
 
-          {/* =========================================================
-              ۱. صفحه معرفی و دستورالعمل
-             ========================================================= */}
-          {screen === 'intro' && (
-            <Reveal className="dass-card glass">
-              <div className="meta-pills">
-                <span className="pill">مدت زمان: ۱۵ الی ۲۰ دقیقه</span>
-                <span className="pill">۹۰ سؤال استاندارد</span>
-                <span className="pill">چک‌لیست لئونارد دروگوتیس</span>
-                <span className="pill">۹ بعد بالینی + ۳ شاخص کلان</span>
-              </div>
-
-              <h1 className="dass-title">پرسشنامه نشانه‌های روانی (SCL-90-R)</h1>
-              <p className="dass-subtitle">
-                ابزار جامع، چندبُعدی و استاندارد جهانی برای ارزیابی و غربالگری نوع و شدت نشانه‌های روان‌شناختی در طول یک هفته گذشته
-              </p>
-
-              <div className="dass-disclaimer">
-                ⚠️ پرسشنامه SCL-90-R یک ابزار غربالگری خودگزارشی است و نمرات آن جنبه توصیفی دارند و جایگزین تشخیص قطعی روان‌پزشک یا روان‌شناس بالینی نیستند.
-              </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                  gap: '14px',
-                  margin: '22px 0',
-                }}
-              >
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '14px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>تعداد گویه‌ها</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۹۰ سؤال
-                  </div>
-                </div>
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '14px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>طیف نمره‌دهی</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۰ تا ۴ (۵ درجه‌ای)
-                  </div>
-                </div>
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '14px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>شاخص‌های کلان</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    GSI ، PST و PSDI
-                  </div>
-                </div>
-                <div
-                  style={{
-                    background: 'var(--header-bg)',
-                    padding: '14px',
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>ابعاد بالینی</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary-dark)', marginTop: '4px' }}>
-                    ۹ بُعد تشخیصی
-                  </div>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  padding: '18px 20px',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '20px',
-                }}
-              >
-                <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '10px' }}>
-                  ابعاد نه‌گانه مورد ارزیابی در پرسشنامه SCL-90-R:
+        {screen === 'intro' && (
+          <Reveal className="dass-card">
+            <QuizIntroHero
+              testKey="SCL90"
+              isLoggedIn={Boolean(user)}
+              savedDraftCount={savedDraft?.answers.filter((a) => a !== null).length || 0}
+              onResumeDraft={handleResumeDraft}
+              onDiscardDraft={clearDraft}
+            >
+              <div className="p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-2">
+                <h3 className="text-xs sm:text-sm font-extrabold text-[var(--pnh-text)] m-0">
+                  ۹ بُعد بالینی و ۳ شاخص کلان مورد ارزیابی:
                 </h3>
-                <ul style={{ paddingRight: '20px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: '1.9' }}>
-                  <li><strong>شکایات جسمانی (SOM):</strong> ناراحتی‌های قلبی، تنفسی، گوارشی، سردرد و دردهای عضلانی.</li>
-                  <li><strong>وسواس و اجبار (O-C):</strong> افکار و تکانه‌های ناخواسته و رفتارهای تکراری اجباری.</li>
-                  <li><strong>حساسیت بین‌فردی (INT):</strong> احساس حقارت، خودکم‌بینی و ناراحتی در تعامل با دیگران.</li>
-                  <li><strong>افسردگی (DEP):</strong> خلق پایین، بی‌علاقگی، فقدان انگیزه و افکار خودکشی.</li>
-                  <li><strong>اضطراب (ANX):</strong> تنش، لرزش، هراس، بی‌قراری و علائم جسمانی اضطراب.</li>
-                  <li><strong>پرخاشگری و خصومت (HOS):</strong> احساس خشم، تحریک‌پذیری، مشاجره و تهاجم.</li>
-                  <li><strong>ترس مرضی / فوبیا (PHOB):</strong> ترس نامعقول از مکان‌های باز، مسافرت، بازار و تنهایی.</li>
-                  <li><strong>افکار پارانوئیدی (PAR):</strong> سوءظن، بدبینی، ترس از سوءاستفاده و فرافکنی.</li>
-                  <li><strong>روان‌پریشی (PSY):</strong> انزوا و گوشه‌گیری تا احساس کنترل فکر توسط دیگران.</li>
-                </ul>
-              </div>
-
-              {!user && (
-                <div
-                  style={{
-                    marginBottom: '16px',
-                    padding: '12px 16px',
-                    borderRadius: '14px',
-                    background: 'var(--icon-bg)',
-                    border: '1px solid var(--border-glass)',
-                    fontSize: '14px',
-                    color: 'var(--text-primary)',
-                    textAlign: 'center',
-                  }}
-                >
-                  🔒 برای شرکت در آزمون و ذخیره نتیجه در پرونده کاربری، باید <strong>وارد حساب کاربری</strong> خود شوید.
-                </div>
-              )}
-
-              <label className="dass-consent-label">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  توضیحات و دستورالعمل آزمون را مطالعه نمودم و آماده پاسخ‌گویی دقیق به ۹۰ گویه هستم.
-                </span>
-              </label>
-
-              <button
-                type="button"
-                className="btn-primary-pill"
-                onClick={handleStart}
-                disabled={!consent}
-                style={{
-                  width: '100%',
-                  marginTop: '16px',
-                  opacity: !consent ? 0.6 : 1,
-                  cursor: !consent ? 'not-allowed' : 'pointer',
-                  fontSize: '16px',
-                  padding: '14px 28px',
-                }}
-              >
-                شروع آزمون جامع ۹۰ سؤالی SCL-90-R
-              </button>
-            </Reveal>
-          )}
-
-          {/* =========================================================
-              ۲. صفحه اجرای سؤالات
-             ========================================================= */}
-          {screen === 'quiz' && (
-            <Reveal className="dass-card glass">
-              
-              {/* نوار پیشرفت */}
-              <div style={{ marginBottom: '22px' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '8px',
-                  }}
-                >
-                  <span>
-                    سؤال <strong style={{ color: 'var(--text-primary)' }}>{currentQ.id}</strong> از ۹۰
-                  </span>
-                  <span>{Math.round(((currentIndex + 1) / SCL_QUESTIONS.length) * 100)}٪</span>
-                </div>
-                <div className="progress-bar-track" style={{ height: '8px', background: 'var(--header-bg)' }}>
-                  <div
-                    className="progress-bar-fill"
-                    style={{
-                      width: `${((currentIndex + 1) / SCL_QUESTIONS.length) * 100}%`,
-                      background: 'var(--color-primary)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* متن سؤال */}
-              <div style={{ minHeight: '260px' }}>
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '4px 12px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    marginBottom: '12px',
-                    background: 'var(--icon-bg)',
-                    color: 'var(--color-primary-dark)',
-                    border: '1px solid var(--border-glass)',
-                  }}
-                >
-                  {DIMENSIONS_INFO[currentQ.dim].name}
-                </div>
-
-                <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px' }}>
-                  طی هفته گذشته تا به امروز، این مسئله تا چه اندازه باعث ناراحتی شما شده است؟
-                </div>
-
-                <h2
-                  style={{
-                    fontSize: '19px',
-                    fontWeight: 800,
-                    color: 'var(--text-primary)',
-                    marginBottom: '22px',
-                    lineHeight: '1.7',
-                  }}
-                >
-                  {currentQ.text}
-                </h2>
-
-                {/* گزینه‌های ۵ درجه‌ای */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {SCL_OPTIONS.map((opt) => {
-                    const isSelected = answers[currentIndex] === opt.val;
-                    return (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => handleSelectOption(opt.val)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '13px 18px',
-                          borderRadius: '14px',
-                          border: isSelected
-                            ? '2px solid var(--color-primary-dark)'
-                            : '1px solid var(--border-glass)',
-                          background: isSelected ? 'var(--badge-inperson-bg)' : 'var(--header-bg)',
-                          color: 'var(--text-primary)',
-                          cursor: 'pointer',
-                          textAlign: 'right',
-                          transition: 'all 0.2s ease',
-                        }}
+                <div className="flex flex-wrap gap-1.5">
+                  {(Object.keys(DIMENSIONS_INFO) as SclDimension[])
+                    .filter((k) => k !== 'ADD')
+                    .map((k) => (
+                      <span
+                        key={k}
+                        className="px-2.5 py-1 rounded-full bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[11.5px] font-semibold text-[var(--pnh-text-muted)]"
                       >
-                        <span style={{ fontSize: '14.5px', fontWeight: isSelected ? 700 : 500 }}>
-                          {opt.label}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            padding: '3px 10px',
-                            borderRadius: '6px',
-                            background: isSelected ? 'var(--color-primary)' : 'var(--border-glass)',
-                            color: isSelected ? 'var(--bg-main)' : 'var(--text-secondary)',
-                          }}
+                        {DIMENSIONS_INFO[k].name}
+                      </span>
+                    ))}
+                </div>
+              </div>
+            </QuizIntroHero>
+
+            <label className="dass-consent-label mt-5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                توضیحات آزمون را مطالعه کردم و می‌پذیرم که SCL-90-R یک ابزار غربالگری خودگزارشی است، نه تشخیص قطعی.
+              </span>
+            </label>
+
+            <button
+              type="button"
+              className="btn-primary-pill mt-5 w-full"
+              onClick={handleStart}
+              disabled={!consent}
+            >
+              {user ? 'شروع آزمون جامع ۹۰ سؤالی SCL-90-R' : 'ورود / ثبت‌نام برای شروع آزمون'}
+            </button>
+          </Reveal>
+        )}
+
+        {screen === 'quiz' && (
+          <Reveal className="dass-card">
+            <QuizProgressStudio
+              testKey="SCL90"
+              currentIndex={currentIndex}
+              totalQuestions={SCL_QUESTIONS.length}
+              answeredCount={answeredCount}
+              sectionLabel={`بخش ${Math.min(4, Math.floor(currentIndex / 23) + 1).toLocaleString('fa-IR')} از ۴`}
+              onOpenBreak={() => setShowBreak(true)}
+            />
+
+            {showBreak ? (
+              <BreathingBreakCard
+                answeredCount={answeredCount}
+                totalQuestions={SCL_QUESTIONS.length}
+                onContinue={() => setShowBreak(false)}
+              />
+            ) : (
+              <>
+                {notice && (
+                  <Alert tone="warning" className="mb-4">
+                    {notice}
+                  </Alert>
+                )}
+
+                <div key={currentIndex} className="pnh-question-fade">
+                  <p className="text-xs font-semibold text-[var(--pnh-text-muted)] mb-2">
+                    طی هفته گذشته تا به امروز، این مسئله تا چه اندازه باعث ناراحتی شما شده است؟
+                  </p>
+                  <h2 className="question-text">{currentQ.text}</h2>
+
+                  <div className="options-group">
+                    {SCL_OPTIONS.map((opt, idx) => {
+                      const isSelected = answers[currentIndex] === opt.val;
+                      return (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          className={`option-btn ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelectOption(opt.val)}
                         >
-                          {opt.val} نمره
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* ناوبری */}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginTop: '28px',
-                  paddingTop: '20px',
-                  borderTop: '1px solid var(--border-glass)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  disabled={currentIndex === 0}
-                  className="btn-outline-pill"
-                  style={{
-                    opacity: currentIndex === 0 ? 0.4 : 1,
-                    cursor: currentIndex === 0 ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  ← سؤال قبلی
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="btn-primary-pill"
-                >
-                  {currentIndex === SCL_QUESTIONS.length - 1 ? 'مشاهده و تحلیل کارنامه' : 'سؤال بعدی →'}
-                </button>
-              </div>
-
-              {/* دسترسی سریع به ۹۰ سؤال */}
-              <div
-                style={{
-                  marginTop: '26px',
-                  padding: '16px',
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border-glass)',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '10px',
-                  }}
-                >
-                  <span>دسترسی سریع به سؤالات:</span>
-                  <span>{answeredCount} از ۹۰ پاسخ داده شده</span>
-                </div>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(30px, 1fr))',
-                    gap: '5px',
-                    maxHeight: '150px',
-                    overflowY: 'auto',
-                    padding: '4px',
-                  }}
-                >
-                  {SCL_QUESTIONS.map((q, idx) => {
-                    const isAnswered = answers[idx] !== null;
-                    const isCurrent = idx === currentIndex;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setCurrentIndex(idx)}
-                        style={{
-                          height: '28px',
-                          borderRadius: '6px',
-                          border: isCurrent
-                            ? '2px solid var(--color-primary-dark)'
-                            : '1px solid var(--border-glass)',
-                          background: isCurrent
-                            ? 'var(--color-primary-dark)'
-                            : isAnswered
-                            ? 'var(--badge-inperson-bg)'
-                            : 'var(--bg-main)',
-                          color: isCurrent
-                            ? '#ffffff'
-                            : isAnswered
-                            ? 'var(--color-primary-dark)'
-                            : 'var(--text-secondary)',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        {q.id}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </Reveal>
-          )}
-
-          {/* =========================================================
-              ۳. صفحه کارنامه و گزارش جامع بالینی
-             ========================================================= */}
-          {screen === 'result' && (
-            <Reveal className="dass-card glass">
-              
-              {/* بنر امتیاز کل GSI */}
-              <div
-                style={{
-                  borderRadius: '20px',
-                  padding: '36px 24px',
-                  textAlign: 'center',
-                  background: 'var(--header-bg)',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '28px',
-                }}
-              >
-                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  شاخص شدت کلی ناراحتی (GSI - Global Severity Index)
-                </div>
-                <div
-                  style={{
-                    fontSize: '52px',
-                    fontWeight: 900,
-                    color: 'var(--color-primary-dark)',
-                    lineHeight: '1.1',
-                    marginBottom: '8px',
-                  }}
-                >
-                  {gsi.toFixed(2)} <span style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-secondary)' }}>از ۴.۰۰</span>
-                </div>
-                <div style={{ fontSize: '19px', fontWeight: 800, color: gsiStatus.color, marginBottom: '10px' }}>
-                  {gsiStatus.level}
-                </div>
-                <div
-                  style={{
-                    display: 'inline-block',
-                    padding: '6px 18px',
-                    borderRadius: '999px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    background: gsiStatus.bg,
-                    color: gsiStatus.color,
-                  }}
-                >
-                  {gsiStatus.badge}
-                </div>
-              </div>
-
-              {/* شاخص‌های سه‌گانه کلی */}
-              <div style={{ marginBottom: '30px' }}>
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px' }}>
-                  📊 شاخص‌های سه‌گانه کلی آسیب‌شناسی روانی (Global Indices)
-                </h3>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                    gap: '14px',
-                  }}
-                >
-                  <div
-                    style={{
-                      background: 'var(--header-bg)',
-                      border: '1px solid var(--border-glass)',
-                      borderRadius: '16px',
-                      padding: '18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-primary-dark)', marginBottom: '2px' }}>
-                        شاخص شدت کلی (GSI)
-                      </div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-                        Global Severity Index
-                      </div>
-                      <div style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-primary-dark)', marginBottom: '8px' }}>
-                        {gsi.toFixed(2)}
-                      </div>
-                    </div>
-                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
-                      بهترین شاخص سطح عمق اختلالات. نقطه برش بالینی برابر با ۰.۷۰ است.
-                    </p>
-                  </div>
-
-                  <div
-                    style={{
-                      background: 'var(--header-bg)',
-                      border: '1px solid var(--border-glass)',
-                      borderRadius: '16px',
-                      padding: '18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-accent)', marginBottom: '2px' }}>
-                        تعداد نشانه‌های مثبت (PST)
-                      </div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-                        Positive Symptom Total
-                      </div>
-                      <div style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-accent)', marginBottom: '8px' }}>
-                        {pst} <span style={{ fontSize: '14px', fontWeight: 600 }}>از ۹۰</span>
-                      </div>
-                    </div>
-                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
-                      تعداد کل علائمی که با شدت ۱ تا ۴ تجربه کرده‌اید (بیانگر تنوع و گستردگی علائم).
-                    </p>
-                  </div>
-
-                  <div
-                    style={{
-                      background: 'var(--header-bg)',
-                      border: '1px solid var(--border-glass)',
-                      borderRadius: '16px',
-                      padding: '18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-primary)', marginBottom: '2px' }}>
-                        شاخص ناراحتی علائم (PSDI)
-                      </div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-                        Positive Symptom Distress
-                      </div>
-                      <div style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-primary)', marginBottom: '8px' }}>
-                        {psdi.toFixed(2)}
-                      </div>
-                    </div>
-                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
-                      میانگین خالص شدت ناراحتی در نشانه‌هایی که گزارش داده‌اید (مجموع نمرات تقسیم بر PST).
-                    </p>
+                          <span className="option-radio">
+                            {isSelected ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+                          </span>
+                          <span className="option-label">{opt.label}</span>
+                          <span className="option-scale-dots" aria-hidden="true">
+                            {SCL_OPTIONS.map((_, dotIdx) => (
+                              <span
+                                key={dotIdx}
+                                className={`option-scale-dot ${dotIdx <= idx ? 'filled' : ''}`}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              </div>
 
-              {/* پروفایل نمرات ابعاد نه‌گانه بالینی */}
-              <div style={{ marginBottom: '30px' }}>
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                  🎯 پروفایل نمرات در ابعاد نه‌گانه بالینی (Symptom Dimensions)
-                </h3>
-                <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                  نمرات بر پایه میانگین گویه‌ها (از ۰ تا ۴) محاسبه شده‌اند (میانگین بالای ۱.۵ قابل‌توجه و بالای ۲.۵ مرضی و بالینی محسوب می‌شود):
-                </p>
+                <div className="quiz-nav-row">
+                  <button
+                    type="button"
+                    className="btn-outline-pill"
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
+                  >
+                    سؤال قبلی
+                  </button>
+                  <button type="button" className="btn-primary-pill" onClick={handleNext}>
+                    {currentIndex === SCL_QUESTIONS.length - 1 ? 'مشاهده کارنامه علمی' : 'سؤال بعدی'}
+                  </button>
+                </div>
 
+                <div className="quiz-keyboard-hint">
+                  <span>کلیدهای ۱ تا ۵ برای انتخاب سریع گزینه · کلیدهای جهت‌دار برای جابه‌جایی</span>
+                </div>
+
+                <div className="mt-6 p-4 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)]">
+                  <div className="flex justify-between text-xs font-bold text-[var(--pnh-text-muted)] mb-2.5">
+                    <span>دسترسی سریع به سؤالات:</span>
+                    <span>
+                      {answeredCount.toLocaleString('fa-IR')} از ۹۰ پاسخ داده شده
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(30px,1fr))] gap-1 max-h-[150px] overflow-y-auto p-1">
+                    {SCL_QUESTIONS.map((q, idx) => {
+                      const isAnswered = answers[idx] !== null;
+                      const isCurrent = idx === currentIndex;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => setCurrentIndex(idx)}
+                          className={`h-7 rounded-[6px] text-[11px] font-bold cursor-pointer border transition-colors ${
+                            isCurrent
+                              ? 'bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] border-transparent'
+                              : isAnswered
+                                ? 'bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border-[var(--pnh-success-border)]'
+                                : 'bg-[var(--pnh-surface)] text-[var(--pnh-text-muted)] border-[var(--pnh-border)]'
+                          }`}
+                        >
+                          {q.id.toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </Reveal>
+        )}
+
+        {screen === 'result' && (
+          <Reveal className="dass-card space-y-6">
+            <QuizPrintHeader testKey="SCL90" />
+
+            <h1 className="dass-title">کارنامه جامع نشانه‌های روانی (SCL-90-R)</h1>
+            <p className="dass-subtitle">
+              سه شاخص کلان دروگوتیس (GSI, PST, PSDI)، نیمرخ ۹ بُعد بالینی و ارزیابی گویه‌های حساس هفته گذشته شما.
+            </p>
+
+            {/* 3 Global Indices */}
+            <div className="result-grid">
+              <div className="result-item">
+                <div className="result-scale-label">شاخص شدت کلی (GSI)</div>
+                <div className="result-score-text">{gsi.toFixed(2)} از ۴.۰۰</div>
                 <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                    gap: '12px',
-                  }}
+                  className={`level-badge ${
+                    gsi >= 1.5 ? 'level-extreme' : gsi >= 0.7 ? 'level-moderate' : 'level-normal'
+                  }`}
                 >
-                  {(Object.keys(DIMENSIONS_INFO) as SclDimension[]).map((dimKey) => {
-                    if (dimKey === 'ADD') return null; // جداگانه نمایش داده می‌شود
-                    const info = DIMENSIONS_INFO[dimKey];
-                    const mean = dimMeans[dimKey];
-                    const pct = Math.min(100, Math.round((mean / 4) * 100));
-
-                    let statusText = 'طبیعی (زیر ۱.۵)';
-                    let statusColor = 'var(--color-primary-dark)';
-                    let statusBg = 'var(--badge-inperson-bg)';
-
-                    if (mean >= 3.0) {
-                      statusText = 'اختلال جدی (بالای ۳)';
-                      statusColor = 'var(--status-cancelled-text)';
-                      statusBg = 'var(--status-cancelled-bg)';
-                    } else if (mean >= 2.5) {
-                      statusText = 'مرضی و بالینی (۲.۵ تا ۳)';
-                      statusColor = 'var(--status-cancelled-text)';
-                      statusBg = 'var(--status-cancelled-bg)';
-                    } else if (mean >= 1.5) {
-                      statusText = 'متوسط و قابل‌توجه';
-                      statusColor = 'var(--status-pending-text)';
-                      statusBg = 'var(--status-pending-bg)';
-                    }
-
-                    return (
-                      <div
-                        key={dimKey}
-                        style={{
-                          background: 'var(--header-bg)',
-                          border: '1px solid var(--border-glass)',
-                          borderRadius: '14px',
-                          padding: '16px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between',
-                        }}
-                      >
-                        <div>
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              marginBottom: '4px',
-                            }}
-                          >
-                            <span style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                              {info.name}
-                            </span>
-                            <span
-                              style={{
-                                fontSize: '14px',
-                                fontWeight: 800,
-                                color: mean >= 2.5 ? 'var(--status-cancelled-text)' : 'var(--color-primary-dark)',
-                              }}
-                            >
-                              {mean.toFixed(2)}
-                            </span>
-                          </div>
-                          <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-                            {info.desc}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="progress-bar-track" style={{ height: '7px', background: 'var(--bg-main)' }}>
-                            <div
-                              className="progress-bar-fill"
-                              style={{
-                                width: `${pct}%`,
-                                background:
-                                  mean >= 2.5
-                                    ? 'var(--status-cancelled-text)'
-                                    : mean >= 1.5
-                                    ? 'var(--color-accent)'
-                                    : 'var(--color-primary)',
-                              }}
-                            />
-                          </div>
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              marginTop: '8px',
-                            }}
-                          >
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                fontWeight: 700,
-                                padding: '2px 8px',
-                                borderRadius: '4px',
-                                background: statusBg,
-                                color: statusColor,
-                              }}
-                            >
-                              {statusText}
-                            </span>
-                            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-                              مجموع نمره: {dimTotals[dimKey]}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {gsiLabel}
                 </div>
               </div>
-
-              {/* گویه‌های حساس بالینی */}
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  padding: '22px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '24px',
-                }}
-              >
-                <h3 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--status-cancelled-text)', marginBottom: '8px' }}>
-                  ⚠️ ارزیابی گویه‌های حساس بالینی و تکمیلی (Critical Items)
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
-                  ۷ سؤال تکمیلی به طور اختصاصی نشانه‌های مهم بالینی در زمینه‌های خواب، اشتها، افکار مرگ و گناه را بررسی می‌کنند:
-                </p>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
-                  {CRITICAL_ITEMS_MAP.map((item) => {
-                    const val = answers[item.id - 1] ?? 0;
-                    const opt = SCL_OPTIONS.find((o) => o.val === val);
-                    const isHigh = val >= 2;
-                    return (
-                      <div
-                        key={item.id}
-                        style={{
-                          background: isHigh ? 'var(--status-cancelled-bg)' : 'var(--icon-bg)',
-                          border: isHigh ? '1px solid var(--border-glass)' : '1px solid var(--border-glass)',
-                          padding: '10px 14px',
-                          borderRadius: '10px',
-                          fontSize: '13px',
-                          color: isHigh ? 'var(--status-cancelled-text)' : 'var(--text-primary)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <div>
-                          <strong>سؤال {item.id} ({item.title}):</strong>
-                          <div style={{ fontSize: '11.5px', opacity: 0.85 }}>{item.flag}</div>
-                        </div>
-                        <span style={{ fontWeight: 800, fontSize: '12px' }}>
-                          نمره {val} ({opt?.label.split(' ')[1] || 'هیچ'})
-                        </span>
-                      </div>
-                    );
-                  })}
+              <div className="result-item">
+                <div className="result-scale-label">تعداد نشانه‌های مثبت (PST)</div>
+                <div className="result-score-text">
+                  {pst.toLocaleString('fa-IR')} از ۹۰
                 </div>
+                <span className="text-xs text-[var(--pnh-text-muted)]">تنوع و گستردگی علائم</span>
               </div>
-
-              {/* تفسیر جامع روان‌شناختی */}
-              <div
-                style={{
-                  background: 'var(--header-bg)',
-                  borderRadius: '16px',
-                  padding: '22px',
-                  border: '1px solid var(--border-glass)',
-                  marginBottom: '24px',
-                }}
-              >
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '10px' }}>
-                  🧠 تحلیل بالینی و تفسیر روان‌شناختی وضعیت شما
-                </h3>
-                <p style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: '1.85', textAlign: 'justify', margin: 0 }}>
-                  {gsiStatus.analysis}
-                </p>
+              <div className="result-item">
+                <div className="result-scale-label">شاخص شدت علائم (PSDI)</div>
+                <div className="result-score-text">{psdi.toFixed(2)} از ۴.۰۰</div>
+                <span className="text-xs text-[var(--pnh-text-muted)]">میانگین شدت علائم گزارش‌شده</span>
               </div>
+            </div>
 
-              {/* کارت تحلیل هوشمند هوش مصنوعی پناه */}
-              <div style={{ marginBottom: '24px' }}>
-                <SmartAnalysisCard
-                  testType="SCL-90-R (نشانه‌های روانی)"
-                  testResult={`شاخص کلی شدت (GSI): ${gsi} (${gsiStatus.level}). تعداد علائم مثبت (PST): ${pst} از ۹۰. میانگین ابعاد: شکایات جسمانی ${dimMeans.SOM}، وسواس ${dimMeans.OC}، حساسیت فردی ${dimMeans.INT}، افسردگی ${dimMeans.DEP}، اضطراب ${dimMeans.ANX}، پرخاشگری ${dimMeans.HOS}، فوبیا ${dimMeans.PHOB}، پارانوئید ${dimMeans.PAR}، روان‌پریشی ${dimMeans.PSY}.`}
-                  userAnswers={answers.map(
-                    (v, i) =>
-                      `${SCL_QUESTIONS[i].text}: ${v !== null ? SCL_OPTIONS[v]?.label : 'بدون پاسخ'}`
-                  )}
-                />
+            {/* Scientific Analysis Card (9-dim profile + GSI/PST/PSDI triangulation + safety alert) */}
+            <SmartAnalysisCard
+              testType="SCL90"
+              data={{
+                gsi,
+                pst,
+                psdi,
+                totalRaw,
+                dimMeans,
+                answers,
+              }}
+            />
+
+            {/* Critical & Additional Clinical Items */}
+            <div className="p-5 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] space-y-3">
+              <h3 className="text-sm sm:text-base font-extrabold text-[var(--pnh-text)] flex items-center gap-2 m-0">
+                <AlertTriangle className="w-4 h-4 text-[var(--pnh-warning)]" aria-hidden="true" />
+                <span>پایش گویه‌های حساس بالینی و تکمیلی (خواب، اشتها، گناه و ایمنی)</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {CRITICAL_ITEMS_MAP.map((item) => {
+                  const val = answers[item.id - 1] ?? 0;
+                  const isHigh = item.id === 15 ? val >= 1 : val >= 2;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3 rounded-[var(--pnh-radius-sm)] border flex items-center justify-between gap-2 text-xs ${
+                        isHigh
+                          ? 'bg-[var(--pnh-error-bg)] border-[var(--pnh-error-border)] text-[var(--pnh-error)]'
+                          : 'bg-[var(--pnh-surface)] border-[var(--pnh-border)] text-[var(--pnh-text)]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <strong className="block">
+                          سؤال {item.id.toLocaleString('fa-IR')}: {item.title}
+                        </strong>
+                        <span className="opacity-80">{item.flag}</span>
+                      </div>
+                      <span className="font-extrabold shrink-0">
+                        {val.toLocaleString('fa-IR')} از ۴
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* دکمه‌های اقدام */}
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn-primary-pill"
-                  onClick={() => window.print()}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 26px' }}
-                >
-                  🖨️ چاپ / ذخیره فایل PDF کارنامه
-                </button>
-                <button
-                  type="button"
-                  className="btn-outline-pill"
-                  onClick={handleRestart}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 26px' }}
-                >
-                  🔄 شروع مجدد آزمون
-                </button>
-              </div>
-
-            </Reveal>
-          )}
-
-        </div>
-      </main>
-    </>
+            <QuizResultFooter
+              ctaTitle="می‌خواهید این کارنامه ۹ بُعدی را با روان‌شناس بالینی پناه تحلیل کنید؟"
+              onRestart={handleRestart}
+            />
+          </Reveal>
+        )}
+      </div>
+    </main>
   );
 }
