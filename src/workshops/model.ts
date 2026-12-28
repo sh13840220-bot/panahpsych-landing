@@ -99,7 +99,11 @@ export async function rpc<T>(action: string, params: Record<string, unknown> = {
     if (result.error) throw Error(result.error);
     return result.data;
   }
-  const { data, error } = await supabase.rpc('workshop_' + action, params);
+  const request = supabase.rpc('workshop_' + action, params);
+  const { data, error } = await (['home', 'finance', 'admin'].includes(action) &&
+  typeof AbortSignal.timeout === 'function'
+    ? request.abortSignal(AbortSignal.timeout(15000))
+    : request);
   if (error) throw Error(error.message);
   return data;
 }

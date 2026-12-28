@@ -284,6 +284,17 @@
         var el = document.getElementById('pnh-boot-retry');
         if (el) el.style.display = 'flex';
       }, 10000);
+      setTimeout(function () {
+        if (!document.getElementById('pnh-boot') || location.search || location.hash ||
+            !['/', '/workshops', '/workshops/finance', '/workshops/new'].includes(location.pathname)) return;
+        try {
+          var key = 'pnh-last-boot-retry';
+          if (Date.now() - Number(sessionStorage.getItem(key)) > 120000 && navigator.onLine) {
+            sessionStorage.setItem(key, String(Date.now()));
+            location.reload();
+          }
+        } catch (_) { /* Manual retry remains available without session storage. */ }
+      }, 16000);
     </script>
     <noscript>
       <main dir="rtl" style="max-width:720px;margin:40px auto;padding:24px;font-family:Tahoma,sans-serif;line-height:1.9">

@@ -13,7 +13,8 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
-            if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/')) {
+            if (id.includes('react-router')) return 'router-vendor';
+            if (id.includes('react-dom') || id.includes('/react/')) {
               return 'react-vendor';
             }
             if (id.includes('@supabase/')) {

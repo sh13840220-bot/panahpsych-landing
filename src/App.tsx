@@ -39,6 +39,11 @@ const PsychologistDashboard = lazy(routeLoaders.PsychologistDashboard);
 const PsychologistProtectedRoute = lazy(routeLoaders.PsychologistProtectedRoute);
 
 function RouteFallback() {
+  const [slow, setSlow] = React.useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 10000);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <main
       dir="rtl"
@@ -49,6 +54,7 @@ function RouteFallback() {
       <div className="flex flex-col items-center gap-3 text-[var(--pnh-text-muted)]">
         <span className="w-7 h-7 rounded-full border-2 border-[var(--pnh-border)] border-t-[var(--pnh-primary)] animate-spin" />
         <span className="text-sm font-medium">در حال بارگذاری…</span>
+        {slow && <button type="button" onClick={() => location.reload()}>تلاش مجدد</button>}
       </div>
     </main>
   );
