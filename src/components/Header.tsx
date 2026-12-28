@@ -113,6 +113,9 @@ export const MobileMenu = React.memo(function MobileMenu({
         <NavLink to="/assessments" className={linkClass} onClick={onClose}>
           آزمون‌های روانشناسی
         </NavLink>
+        <NavLink to="/workshops" className={linkClass} onClick={onClose}>
+          کارگاه‌ها
+        </NavLink>
         <NavLink to="/surveys" className={linkClass} onClick={onClose}>
           پرسشنامه‌های دانشجویی
         </NavLink>
@@ -283,6 +286,9 @@ export const Header = React.memo(function Header() {
                 )}
               </div>
 
+              <NavLink to="/workshops" className={desktopNavClass}>
+                کارگاه‌ها
+              </NavLink>
               <NavLink to="/surveys" className={desktopNavClass}>
                 پرسشنامه‌ها
               </NavLink>

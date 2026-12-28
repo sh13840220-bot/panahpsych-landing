@@ -22,6 +22,11 @@ const DEFAULT_SEO: RouteSeoConfig = {
 
 const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
   '/': DEFAULT_SEO,
+  '/workshops': {
+    title: 'کارگاه‌های روان‌شناسی | پناه',
+    description: 'کارگاه آموزشی خود را در پناه برگزار کنید یا در کارگاه‌های روان‌شناسی ثبت‌نام کنید.',
+    canonicalPath: '/workshops',
+  },
   '/surveys': {
     title: 'پرسشنامه‌های دانشجویی | پناه',
     description: 'برای پژوهش خود پرسشنامه بسازید یا رایگان در پژوهش‌های دانشجویی شرکت کنید و پناه‌کوین بگیرید.',
@@ -314,6 +319,8 @@ export function RouteSeo() {
           canonicalPath: normalizedPath,
           noindex: true,
         }
+      : normalizedPath.startsWith('/workshops/')
+        ? { ...ROUTE_SEO_MAP['/workshops'], canonicalPath: normalizedPath, noindex:true }
       : normalizedPath.startsWith('/surveys/')
         ? { ...ROUTE_SEO_MAP['/surveys'], canonicalPath: normalizedPath, noindex:true }
         : ROUTE_SEO_MAP[normalizedPath] ?? DEFAULT_SEO;
