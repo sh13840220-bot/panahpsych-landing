@@ -167,6 +167,8 @@ export function AuthProvider({
 
     return () => {
       mounted = false;
+      // A direct link can remount during initialization (including React StrictMode).
+      if (!unsubscribeRef.current) initializedRef.current = false;
     };
   }, [pathname]);
 

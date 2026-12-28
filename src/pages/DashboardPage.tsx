@@ -321,6 +321,15 @@ export function DashboardPageView({
           )}
         </Card>
 
+        <Card variant="surface" padding="lg" className="space-y-4 text-start">
+          <h2 className="text-xl font-bold">پرسشنامه‌های دانشجویی</h2>
+          <div className="flex flex-wrap gap-2.5">
+            <Button as={Link} to="/surveys" variant="primary" size="sm">شرکت در پژوهش</Button>
+            <Button as={Link} to="/surveys/mine" variant="secondary" size="sm">پرسشنامه‌های من</Button>
+            <Button as={Link} to="/surveys/club" variant="secondary" size="sm">باشگاه کاربران و پناه‌کوین</Button>
+          </div>
+        </Card>
+
         {/* Articles Authoring Section */}
         <Card variant="surface" padding="lg" className="space-y-4 text-start">
           <div className="flex items-center gap-2.5">
