@@ -39,6 +39,7 @@ function prefetchSurveysPublicData(): void {
 
 // Centralized lazy module loaders so React.lazy and route prefetch share identical chunks.
 export const routeLoaders = {
+  Workshops: () => import('../workshops/Workshops'),
   Surveys: () => import('../surveys/Surveys'),
   DashboardPage: () => import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
   CollaborationPage: () =>
@@ -111,6 +112,7 @@ const EXACT_ROUTE_MAP: Record<string, LoaderKey[]> = {
   '/assessments/scl90': ['Scl90QuizPage'],
   '/assessments/scl-90-r': ['Scl90QuizPage'],
   '/assessments/dass-21': ['Dass21QuizPage'],
+  '/workshops': ['Workshops'],
   '/surveys': ['Surveys'],
   '/articles': ['ArticlesPage'],
   '/articles/write': ['ArticleEditorPage'],

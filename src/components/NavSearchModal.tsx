@@ -39,6 +39,11 @@ interface SearchItem {
 
 export const SEARCH_INDEX: SearchItem[] = [
   {
+    id: "workshops", title: "کارگاه‌های پناه", category: "خدمات", path: "/workshops",
+    description: "ثبت کارگاه آموزشی، معرفی مدرس و ثبت‌نام در کارگاه‌ها",
+    tags: ["مدرس", "درمانگر", "آموزش", "کمپین تبلیغاتی"],
+  },
+  {
     id: "surveys", title: "پرسشنامه‌های دانشجویی", category: "خدمات", path: "/surveys",
     description: "ساخت پرسشنامه، جمع‌آوری پاسخ و شرکت رایگان در پژوهش‌ها",
     tags: ["دانشجو", "تحقیق", "پژوهشگر", "پناه کوین"],

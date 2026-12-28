@@ -1,6 +1,10 @@
 [functions.zibal]
 verify_jwt = false
 
+# Public gateway returns. Checkout validates the bearer session in the function.
+[functions.workshop-pay]
+verify_jwt = false
+
 [functions.article-review]
 verify_jwt = false
 

@@ -114,6 +114,7 @@ export const MobileMenu = React.memo(function MobileMenu({
         <NavLink to="/assessments" className={linkClass} onClick={onClose} {...bindPrefetch('/assessments')}>
           آزمون‌های روانشناسی
         </NavLink>
+        <NavLink to="/workshops" className={linkClass} onClick={onClose} {...bindPrefetch('/workshops')}>کارگاه‌ها</NavLink>
         <NavLink to="/surveys" className={linkClass} onClick={onClose} {...bindPrefetch('/surveys')}>
           پرسشنامه‌های دانشجویی
         </NavLink>
@@ -287,6 +288,8 @@ export const Header = React.memo(function Header() {
                   </div>
                 )}
               </div>
+
+              <NavLink to="/workshops" className={desktopNavClass} {...bindPrefetch('/workshops')}>کارگاه‌ها</NavLink>
 
               <NavLink to="/surveys" className={desktopNavClass} {...bindPrefetch('/surveys')}>
                 پرسشنامه‌ها

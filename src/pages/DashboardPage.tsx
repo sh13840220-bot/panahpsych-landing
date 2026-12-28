@@ -329,6 +329,16 @@ export function DashboardPageView({
           </div>
         </Card>
 
+        <Card variant="surface" padding="lg" className="space-y-4 text-start">
+          <h2 className="text-xl font-bold">کارگاه‌های آموزشی</h2>
+          <div className="flex flex-wrap gap-2.5">
+            <Button as={Link} to="/workshops/mine" variant="primary" size="sm">کارگاه‌های من</Button>
+            <Button as={Link} to="/workshops/finance" variant="secondary" size="sm">امور مالی کارگاه‌ها</Button>
+            <Button as={Link} to="/workshops/new" variant="secondary" size="sm">ثبت کارگاه</Button>
+            <Button as={Link} to="/workshops" variant="secondary" size="sm">همهٔ کارگاه‌ها</Button>
+          </div>
+        </Card>
+
         {/* Articles Authoring Section */}
         <Card variant="surface" padding="lg" className="space-y-4 text-start">
           <div className="flex items-center gap-2.5">

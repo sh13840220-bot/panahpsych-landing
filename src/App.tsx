@@ -11,6 +11,7 @@ import { ClientsSoonPage } from './pages/ClientsSoonPage';
 import { useAuth } from './context/AuthContext';
 import { routeLoaders, scheduleIdleSectionWarmup } from './lib/routePrefetch';
 
+const Workshops = lazy(routeLoaders.Workshops);
 const Surveys = lazy(routeLoaders.Surveys);
 const DashboardPage = lazy(routeLoaders.DashboardPage);
 const CollaborationPage = lazy(routeLoaders.CollaborationPage);
@@ -108,6 +109,7 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/booking" element={<ClientsSoonPage />} />
+        <Route path="/workshops/:section?" element={<Workshops />} />
         <Route path="/surveys/:section?" element={<Surveys />} />
         <Route path="/" element={paymentReturn ? <Navigate replace to={'/booking' + search} /> : forgot ? <Navigate replace to="/auth-soon?mode=forgot" /> : <HomePage />} />
         <Route path="/collaboration" element={<CollaborationPage />} />
