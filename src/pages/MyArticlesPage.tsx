@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { BadgeCheck, Eye, Heart, PenLine, Trash2 } from 'lucide-react';
-import { Footer } from '../components/Footer';
 import { applySeo } from '../components/RouteSeo';
 import { useAuth } from '../context/AuthContext';
 import { Alert, Badge, Button, Card, Container, EmptyState, Field, Input, Skeleton, StatusPill, Textarea } from '../ui';
@@ -105,7 +104,6 @@ export function MyArticlesPage() {
           </div>
         </Container>
       </main>
-      <Footer />
     </>
   );
 }

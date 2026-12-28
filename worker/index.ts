@@ -61,7 +61,14 @@ interface ArticleItem {
   author: { slug: string; name: string; bio?: string; credentials?: string; avatar_url?: string | null };
 }
 
-async function sbRpc<T>(env: Env, fn: string, body: Record<string, unknown> = {}): Promise<T | null> {
+interface RpcResult<T> {
+  ok: boolean;
+  data: T | null;
+}
+
+const UUID_RE = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+async function sbRpcResult<T>(env: Env, fn: string, body: Record<string, unknown> = {}): Promise<RpcResult<T>> {
   try {
     const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
       method: 'POST',
@@ -71,14 +78,181 @@ async function sbRpc<T>(env: Env, fn: string, body: Record<string, unknown> = {}
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: 120, cacheEverything: false },
     });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    if (!res.ok) return { ok: false, data: null };
+    return { ok: true, data: (await res.json()) as T };
   } catch (e) {
     console.error(JSON.stringify({ message: 'supabase_rpc_failed', fn, error: String(e) }));
+    return { ok: false, data: null };
+  }
+}
+
+async function sbRpc<T>(env: Env, fn: string, body: Record<string, unknown> = {}): Promise<T | null> {
+  const res = await sbRpcResult<T>(env, fn, body);
+  return res.ok ? res.data : null;
+}
+
+function getEdgeCache(): Cache | null {
+  try {
+    return (caches as unknown as { default?: Cache }).default ?? null;
+  } catch {
     return null;
   }
+}
+
+async function cachedPublicJson<T>(
+  canonicalUrl: string,
+  ctx: ExecutionContext,
+  edgeTtl: number,
+  browserTtl: number,
+  fetcher: () => Promise<RpcResult<T>>,
+): Promise<Response> {
+  const cache = getEdgeCache();
+  const cacheKey = new Request(canonicalUrl, { method: 'GET' });
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+
+  const result = await fetcher();
+  if (!result.ok) {
+    return new Response(JSON.stringify({ error: 'upstream_unavailable' }), {
+      status: 502,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+
+  const ttl = result.data === null ? Math.min(edgeTtl, 30) : edgeTtl;
+  const maxAge = result.data === null ? Math.min(browserTtl, 15) : browserTtl;
+  const res = new Response(JSON.stringify(result.data), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${maxAge}, s-maxage=${ttl}, stale-while-revalidate=${ttl * 4}`,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+  if (cache) {
+    ctx.waitUntil(cache.put(cacheKey, res.clone()));
+  }
+  return res;
+}
+
+async function handlePublicApi(url: URL, env: Env, ctx: ExecutionContext): Promise<Response | null> {
+  const path = url.pathname.replace(/\/+$/, '');
+
+  if (path === '/api/public/display') {
+    return cachedPublicJson(
+      `${SITE}/api/public/display`,
+      ctx,
+      300,
+      60,
+      () => sbRpcResult<Record<string, string>>(env, 'panah_display', {}),
+    );
+  }
+
+  if (path === '/api/public/articles/categories') {
+    return cachedPublicJson(
+      `${SITE}/api/public/articles/categories`,
+      ctx,
+      300,
+      60,
+      () => sbRpcResult<unknown[]>(env, 'article_categories_list', {}),
+    );
+  }
+
+  if (path === '/api/public/articles') {
+    const category = (url.searchParams.get('category') || '').trim().slice(0, 80) || null;
+    const tag = (url.searchParams.get('tag') || '').trim().slice(0, 80) || null;
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 100) || null;
+    const author = (url.searchParams.get('author') || '').trim().slice(0, 80) || null;
+    const sort = url.searchParams.get('sort') === 'relevance' ? 'relevance' : 'new';
+    const rawPage = Number(url.searchParams.get('page') || 0);
+    const page = Number.isFinite(rawPage) ? Math.min(Math.max(Math.trunc(rawPage), 0), 500) : 0;
+    const rawSize = Number(url.searchParams.get('size') || 12);
+    const size = Number.isFinite(rawSize) ? Math.min(Math.max(Math.trunc(rawSize), 1), 24) : 12;
+
+    const qp = new URLSearchParams({
+      category: category || '',
+      tag: tag || '',
+      q: q || '',
+      author: author || '',
+      sort,
+      page: String(page),
+      size: String(size),
+    });
+
+    return cachedPublicJson(
+      `${SITE}/api/public/articles?${qp.toString()}`,
+      ctx,
+      q ? 30 : 120,
+      q ? 15 : 30,
+      () =>
+        sbRpcResult<{ count: number; rows: ArticleItem[] }>(env, 'articles_list', {
+          p_category: category,
+          p_tag: tag,
+          p_q: q,
+          p_author: author,
+          p_sort: sort,
+          p_page: page,
+          p_size: size,
+        }),
+    );
+  }
+
+  if (path === '/api/public/articles/author') {
+    const slug = (url.searchParams.get('slug') || '').trim().slice(0, 100);
+    if (!slug) {
+      return new Response(JSON.stringify(null), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' },
+      });
+    }
+    return cachedPublicJson(
+      `${SITE}/api/public/articles/author?slug=${encodeURIComponent(slug)}`,
+      ctx,
+      300,
+      60,
+      () => sbRpcResult<unknown>(env, 'article_author_public', { p_slug: slug }),
+    );
+  }
+
+  if (path === '/api/public/articles/item') {
+    const slug = (url.searchParams.get('slug') || '').trim().slice(0, 200);
+    if (!slug) {
+      return new Response(JSON.stringify(null), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' },
+      });
+    }
+    return cachedPublicJson(
+      `${SITE}/api/public/articles/item?slug=${encodeURIComponent(slug)}`,
+      ctx,
+      180,
+      30,
+      () => sbRpcResult<ArticleItem | null>(env, 'article_public', { p_slug: slug }),
+    );
+  }
+
+  if (path === '/api/public/surveys') {
+    const rawSid = (url.searchParams.get('sid') || '').trim();
+    const sid = UUID_RE.test(rawSid) ? rawSid : null;
+    return cachedPublicJson(
+      `${SITE}/api/public/surveys${sid ? `?sid=${encodeURIComponent(sid)}` : ''}`,
+      ctx,
+      60,
+      20,
+      () => sbRpcResult<unknown>(env, 'survey_home', { sid }),
+    );
+  }
+
+  return null;
 }
 
 function injectSeo(
@@ -94,6 +268,7 @@ function injectSeo(
     modifiedTime?: string;
     jsonLd?: object[];
     bodyHtml?: string;
+    initData?: Record<string, unknown>;
   },
 ): string {
   const img = meta.image || LOGO;
@@ -119,6 +294,9 @@ function injectSeo(
     ...(meta.jsonLd || []).map(
       (ld) => `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
     ),
+    ...(meta.initData && Object.keys(meta.initData).length > 0
+      ? [`<script id="__pnh_init__" type="application/json">${JSON.stringify(meta.initData).replace(/</g, '\\u003c')}</script>`]
+      : []),
   ].join('\n    ');
 
   let html = shell
@@ -202,12 +380,21 @@ function htmlResponse(html: string, status = 200, cache = 'public, max-age=60, s
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '/';
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return env.ASSETS.fetch(request);
+    }
+
+    if (path.startsWith('/api/public/')) {
+      const apiRes = await handlePublicApi(url, env, ctx);
+      if (apiRes) return apiRes;
+      return new Response(JSON.stringify({ error: 'not_found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
     }
 
     if (path === '/articles-soon') {
@@ -256,8 +443,14 @@ export default {
       const authorSlug = isAuthor ? decodeURIComponent(parts[2]) : null;
       const page = Math.max(0, Number(url.searchParams.get('page') || 1) - 1);
       const hasSearchFilter = Boolean(url.searchParams.get('q') || url.searchParams.get('tag'));
+      const cache = !hasSearchFilter ? getEdgeCache() : null;
+      const cacheKey = new Request(`${SITE}${path}${page > 0 ? `?page=${page + 1}` : ''}`, { method: 'GET' });
+      if (cache) {
+        const hit = await cache.match(cacheKey);
+        if (hit) return hit;
+      }
 
-      const [shell, list, authorInfo] = await Promise.all([
+      const [shell, list, cats, authorInfo] = await Promise.all([
         getShellHtml(request, env),
         sbRpc<{ count: number; rows: ArticleItem[] }>(env, 'articles_list', {
           p_category: catSlug,
@@ -265,6 +458,7 @@ export default {
           p_page: page,
           p_size: 12,
         }),
+        sbRpc<unknown[]>(env, 'article_categories_list', {}),
         authorSlug
           ? sbRpc<{ slug: string; name: string; bio: string; avatar_url: string | null }>(env, 'article_author_public', {
               p_slug: authorSlug,
@@ -304,7 +498,16 @@ export default {
         )
         .join('')}</ul></main>`;
 
-      return htmlResponse(
+      const initData: Record<string, unknown> = {};
+      if (cats) initData['article_categories'] = cats;
+      if (!hasSearchFilter && list) {
+        initData[`articles_list:${catSlug || ''}::::${authorSlug || ''}:new:${page}:12`] = list;
+      }
+      if (authorSlug && authorInfo) {
+        initData[`article_author:${authorSlug}`] = authorInfo;
+      }
+
+      const response = htmlResponse(
         injectSeo(shell, {
           title,
           description,
@@ -322,12 +525,24 @@ export default {
             },
           ],
           bodyHtml: listHtml,
+          initData,
         }),
+        200,
+        hasSearchFilter ? 'no-cache' : 'public, max-age=30, s-maxage=120, stale-while-revalidate=600',
       );
+      if (cache) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      return response;
     }
 
     if (path.startsWith('/articles/')) {
       const slug = decodeURIComponent(path.slice('/articles/'.length));
+      const cache = getEdgeCache();
+      const cacheKey = new Request(`${SITE}/articles/${encodeURIComponent(slug)}`, { method: 'GET' });
+      if (cache) {
+        const hit = await cache.match(cacheKey);
+        if (hit) return hit;
+      }
+
       const [shell, article] = await Promise.all([
         getShellHtml(request, env),
         sbRpc<ArticleItem>(env, 'article_public', { p_slug: slug }),
@@ -358,7 +573,7 @@ export default {
 
       const articleHtml = `<main dir="rtl"><article><h1>${esc(article.title)}</h1><p>${esc(article.excerpt)}</p><p>نویسنده: <a href="${SITE}/articles/author/${encodeURIComponent(article.author.slug)}">${esc(article.author.name)}</a></p>${rendered.html}${refsHtml}</article></main>`;
 
-      return htmlResponse(
+      const response = htmlResponse(
         injectSeo(shell, {
           title,
           description,
@@ -407,8 +622,15 @@ export default {
             },
           ],
           bodyHtml: articleHtml,
+          initData: {
+            [`article_public:${slug}`]: article,
+          },
         }),
+        200,
+        'public, max-age=30, s-maxage=180, stale-while-revalidate=600',
       );
+      if (cache) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      return response;
     }
 
     return env.ASSETS.fetch(request);

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Clock3, FileText } from 'lucide-react';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
+import { bindPrefetch } from '../lib/routePrefetch';
 import { Button, Card, Container, PageHeader, StatusPill } from '../ui';
 
 export interface AssessmentItem {
@@ -142,12 +142,13 @@ export function PsychologyTestsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {ASSESSMENTS.map((test, index) => (
-              <Reveal key={test.id} delay={Math.min(index * 0.04, 0.28)} className="h-full">
+              <Reveal key={test.id} delay={Math.min(index * 0.025, 0.14)} className="h-full">
                 <Card
                   variant="surface"
                   interactive
                   padding="md"
                   className="h-full flex flex-col justify-between gap-5 text-start"
+                  {...(test.link ? bindPrefetch(test.link) : {})}
                 >
                   <div className="space-y-3">
                     <div>
@@ -180,7 +181,7 @@ export function PsychologyTestsPage() {
                     </div>
 
                     {test.status === 'active' && test.link ? (
-                      <Button as={Link} to={test.link} variant="primary" size="md" fullWidth>
+                      <Button as={Link} to={test.link} variant="primary" size="md" fullWidth {...bindPrefetch(test.link)}>
                         ورود به آزمون
                       </Button>
                     ) : (
@@ -195,7 +196,6 @@ export function PsychologyTestsPage() {
           </div>
         </Container>
       </main>
-      <Footer isShort={true} />
     </>
   );
 }

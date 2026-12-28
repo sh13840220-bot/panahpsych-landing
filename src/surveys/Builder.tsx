@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { base, demo, Draft, fa, formatError, pay, Question, Rates, rpc, scale, topics } from './model';
+import { base, demo, Draft, fa, formatError, invalidateSurveyHomeCache, pay, Question, Rates, rpc, scale, topics } from './model';
 
 const stages = ['مشخصات پژوهش', 'طراحی سؤال‌ها', 'بازبینی و پرداخت'];
 const emptyQuestion = (): Question => ({ kind: 'choice', text: '', options: ['', ''] });
@@ -81,6 +81,7 @@ export function Builder({ rates }: { rates: Rates }) {
           quoted_fee: price,
         }));
       setSaved(sid);
+      invalidateSurveyHomeCache();
       await pay(sid);
     } catch (e) {
       setError(formatError(e));

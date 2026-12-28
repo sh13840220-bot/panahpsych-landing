@@ -1,5 +1,3 @@
-import { supabase, isSupabaseConfigured } from './supabase';
-
 interface SaveAssessmentResultParams {
   testType: string;
   result: string;
@@ -9,6 +7,8 @@ export async function saveAssessmentResult({
   testType,
   result,
 }: SaveAssessmentResultParams) {
+  const { supabase, isSupabaseConfigured } = await import('./supabase');
+
   if (!isSupabaseConfigured) {
     console.log('Supabase is not configured. Result not saved remotely.');
     return {

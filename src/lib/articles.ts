@@ -1,5 +1,6 @@
-// Articles data layer: thin wrappers over the Supabase RPCs in 20261219150000_articles.sql.
-import { supabase } from './supabase';
+// Articles data layer: thin wrappers over the Supabase RPCs in 20261219150000_articles.sql
+// with Cloudflare Edge-cached public reads, client SWR caching, and client-side image compression.
+import { fetchPublicCached, getCachedSync, invalidatePublicCache, setCacheValue } from './publicCache';
 
 export interface AuthorInfo { slug: string; name: string; bio?: string; credentials?: string; avatar_url?: string | null; verified: boolean }
 export interface ArticleCard {
@@ -16,7 +17,123 @@ export interface ArticleFull extends ArticleCard {
 }
 export interface Category { slug: string; name: string; description: string; count: number }
 
+export interface ArticlesListQuery {
+  category?: string;
+  tag?: string;
+  q?: string;
+  author?: string;
+  sort?: 'new' | 'relevance';
+  page?: number;
+  size?: number;
+}
+
+export function articlesListKey(q: ArticlesListQuery = {}): string {
+  const sort = q.sort || (q.q ? 'relevance' : 'new');
+  return `articles_list:${q.category || ''}:${q.tag || ''}:${q.q || ''}:${q.author || ''}:${sort}:${q.page || 0}:${q.size || 12}`;
+}
+
+export function getCachedArticleCategories(): Category[] | undefined {
+  return getCachedSync<Category[]>('article_categories', undefined, true);
+}
+
+export function fetchArticleCategories(forceRefresh = false): Promise<Category[]> {
+  return fetchPublicCached<Category[]>({
+    key: 'article_categories',
+    apiPath: '/api/public/articles/categories',
+    rpcName: 'article_categories_list',
+    rpcArgs: {},
+    ttlMs: 5 * 60_000,
+    persistSession: true,
+    forceRefresh,
+  });
+}
+
+export function getCachedArticlesList(q: ArticlesListQuery = {}): { count: number; rows: ArticleCard[] } | undefined {
+  return getCachedSync<{ count: number; rows: ArticleCard[] }>(articlesListKey(q));
+}
+
+export function fetchArticlesList(q: ArticlesListQuery = {}, forceRefresh = false): Promise<{ count: number; rows: ArticleCard[] }> {
+  const sort = q.sort || (q.q ? 'relevance' : 'new');
+  const page = q.page || 0;
+  const size = q.size || 12;
+  const params = new URLSearchParams({
+    category: q.category || '',
+    tag: q.tag || '',
+    q: q.q || '',
+    author: q.author || '',
+    sort,
+    page: String(page),
+    size: String(size),
+  });
+  return fetchPublicCached<{ count: number; rows: ArticleCard[] }>({
+    key: articlesListKey({ ...q, sort, page, size }),
+    apiPath: `/api/public/articles?${params.toString()}`,
+    rpcName: 'articles_list',
+    rpcArgs: {
+      p_category: q.category || null,
+      p_tag: q.tag || null,
+      p_q: q.q || null,
+      p_author: q.author || null,
+      p_sort: sort,
+      p_page: page,
+      p_size: size,
+    },
+    ttlMs: q.q ? 30_000 : 120_000,
+    forceRefresh,
+  });
+}
+
+export function getCachedArticleAuthor(slug: string): (AuthorInfo & { articles_count: number; total_views: number }) | undefined {
+  return getCachedSync<AuthorInfo & { articles_count: number; total_views: number }>(`article_author:${slug}`);
+}
+
+export function fetchArticleAuthor(slug: string): Promise<(AuthorInfo & { articles_count: number; total_views: number }) | null> {
+  return fetchPublicCached<(AuthorInfo & { articles_count: number; total_views: number }) | null>({
+    key: `article_author:${slug}`,
+    apiPath: `/api/public/articles/author?slug=${encodeURIComponent(slug)}`,
+    rpcName: 'article_author_public',
+    rpcArgs: { p_slug: slug },
+    ttlMs: 5 * 60_000,
+  });
+}
+
+export function getCachedArticlePublic(slug: string): ArticleFull | null | undefined {
+  return getCachedSync<ArticleFull | null>(`article_public:${slug}`);
+}
+
+export function fetchArticlePublic(slug: string, forceRefresh = false): Promise<ArticleFull | null> {
+  return fetchPublicCached<ArticleFull | null>({
+    key: `article_public:${slug}`,
+    apiPath: `/api/public/articles/item?slug=${encodeURIComponent(slug)}`,
+    rpcName: 'article_public',
+    rpcArgs: { p_slug: slug },
+    ttlMs: 180_000,
+    forceRefresh,
+  });
+}
+
+export function updateCachedArticlePublic(slug: string, article: ArticleFull | null): void {
+  setCacheValue(`article_public:${slug}`, article);
+}
+
+export function invalidateArticlesCache(): void {
+  invalidatePublicCache('articles_list:');
+  invalidatePublicCache('article_public:');
+  invalidatePublicCache('article_categories');
+}
+
+export function prefetchArticlesData(): void {
+  void fetchArticleCategories().catch(() => {});
+  void fetchArticlesList({ page: 0, size: 12 }).catch(() => {});
+}
+
+export function prefetchArticleData(slug: string): void {
+  if (!slug) return;
+  void fetchArticlePublic(slug).catch(() => {});
+}
+
 export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { supabase } = await import('./supabase');
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
   return data as T;
@@ -24,17 +141,55 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
 
 /** Fire-and-forget AI review; failures leave the item in the owner's manual queue. */
 export async function aiReview(mode: 'article' | 'comment' | 'assist', id: string) {
+  const { supabase } = await import('./supabase');
   const { data, error } = await supabase.functions.invoke('article-review', { body: { mode, id } });
   if (error) throw error;
   return data;
 }
 
+async function optimizeRasterImage(file: File): Promise<{ blob: Blob; contentType: string; ext: string }> {
+  // Skip small images or AVIF (already highly compressed)
+  if (file.size <= 200 * 1024 || file.type === 'image/avif' || typeof createImageBitmap !== 'function') {
+    const ext = file.type.split('/')[1].replace('jpeg', 'jpg');
+    return { blob: file, contentType: file.type, ext };
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('no_ctx');
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.84));
+      if (blob && blob.size > 0 && blob.size < file.size) {
+        return { blob, contentType: 'image/webp', ext: 'webp' };
+      }
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    // Fall back to original file
+  }
+  const ext = file.type.split('/')[1].replace('jpeg', 'jpg');
+  return { blob: file, contentType: file.type, ext };
+}
+
 export async function uploadArticleImage(file: File, userId: string) {
   if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) throw new Error('image_type');
   if (file.size > 3 * 1024 * 1024) throw new Error('image_size');
-  const ext = file.type.split('/')[1].replace('jpeg', 'jpg');
-  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage.from('article-images').upload(path, file, { contentType: file.type, cacheControl: '31536000' });
+  const optimized = await optimizeRasterImage(file);
+  const { supabase } = await import('./supabase');
+  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${optimized.ext}`;
+  const { error } = await supabase.storage.from('article-images').upload(path, optimized.blob, {
+    contentType: optimized.contentType,
+    cacheControl: '31536000',
+  });
   if (error) throw new Error(error.message);
   return supabase.storage.from('article-images').getPublicUrl(path).data.publicUrl;
 }

@@ -1,5 +1,3 @@
-import { supabase } from './supabase';
-
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -49,6 +47,7 @@ export async function enableWebPush(audience: 'client' | 'guest' = 'guest'): Pro
       }
       const json = subscription.toJSON();
       if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+        const { supabase } = await import('./supabase');
         await supabase.rpc('save_push_subscription', {
           p_endpoint: json.endpoint,
           p_p256dh: json.keys.p256dh,

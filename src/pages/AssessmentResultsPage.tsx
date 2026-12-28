@@ -4,7 +4,6 @@ import { CalendarDays, ClipboardList, Clock3 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Reveal } from '../components/Reveal';
-import { Footer } from '../components/Footer';
 import { Badge, Button, Card, Container, EmptyState, PageHeader, Skeleton } from '../ui';
 
 export type AssessmentResultItem = {
@@ -202,7 +201,6 @@ export function AssessmentResultsPage() {
   return (
     <>
       <AssessmentResultsView results={results} loading={loading} />
-      <Footer />
     </>
   );
 }

@@ -3,7 +3,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FlaskConical, Heart, HeartHandshake, ShieldCheck } from 'lucide-react';
 import { Reveal, StaggerGrid, StaggerItem } from '../components/Reveal';
-import { Footer } from '../components/Footer';
+import { bindPrefetch } from '../lib/routePrefetch';
 import { Button, Card, Container, Section } from '../ui';
 
 export function HomePage() {
@@ -32,7 +32,7 @@ export function HomePage() {
                   'پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.'}
               </p>
               <div className="flex justify-center">
-                <Button as={Link} to="/booking" variant="primary" size="lg">
+                <Button as={Link} to="/booking" variant="primary" size="lg" {...bindPrefetch('/booking')}>
                   رزرو نوبت مشاوره
                 </Button>
               </div>
@@ -57,7 +57,7 @@ export function HomePage() {
                     اگر روانشناس هستید و می‌خواهید به جمع درمانگران پناه بپیوندید، اینجا شروع کنید.
                   </p>
                   <div className="pt-2">
-                    <Button as={Link} to="/collaboration" variant="primary" size="md">
+                    <Button as={Link} to="/collaboration" variant="primary" size="md" {...bindPrefetch('/collaboration')}>
                       همکاری با ما
                     </Button>
                   </div>
@@ -133,7 +133,6 @@ export function HomePage() {
           </Container>
         </Section>
       </main>
-      <Footer />
     </>
   );
 }

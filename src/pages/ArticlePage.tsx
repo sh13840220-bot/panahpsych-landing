@@ -1,11 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BadgeCheck, CalendarDays, Clock, Heart, LifeBuoy, PenLine, Share2, ShieldCheck, Trash2 } from 'lucide-react';
-import { Footer } from '../components/Footer';
 import { applySeo } from '../components/RouteSeo';
 import { useAuth } from '../context/AuthContext';
 import { Alert, Badge, Button, Card, Container, EmptyState, Skeleton, Textarea } from '../ui';
-import { aiReview, type ArticleFull, CATEGORY_CTA, errorText, faDate, faNum, rpc } from '../lib/articles';
+import {
+  aiReview,
+  type ArticleFull,
+  CATEGORY_CTA,
+  errorText,
+  faDate,
+  faNum,
+  fetchArticlePublic,
+  getCachedArticlePublic,
+  rpc,
+  updateCachedArticlePublic,
+} from '../lib/articles';
 import { renderMarkdown } from '../lib/markdown';
 import { ArticleCardView } from './ArticlesPage';
 import '../styles/article.css';
@@ -16,19 +26,48 @@ export function ArticlePage() {
   const { slug = '' } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [a, setA] = useState<ArticleFull | null | undefined>(undefined);
+  const [a, setA] = useState<ArticleFull | null | undefined>(() => getCachedArticlePublic(slug));
   const [comment, setComment] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = () => rpc<ArticleFull | null>('article_public', { p_slug: slug }).then(setA).catch(() => setA(null));
+  const loadAuthed = async () => {
+    const fresh = await rpc<ArticleFull | null>('article_public', { p_slug: slug });
+    setA(fresh);
+    return fresh;
+  };
+  const load = () => (user ? loadAuthed() : fetchArticlePublic(slug, true).then(setA)).catch(() => setA(null));
+
   useEffect(() => {
-    setA(undefined);
-    load();
-    rpc('article_track_view', { p_slug: slug }).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    const cached = getCachedArticlePublic(slug);
+    if (cached !== undefined) setA(cached);
+    else setA(undefined);
+
+    // Public Edge-cached fetch renders almost instantaneously; logged-in users silently hydrate personalized state.
+    if (user) {
+      if (cached === undefined) {
+        fetchArticlePublic(slug).then((pub) => { if (active && pub !== undefined) setA((prev) => prev ?? pub); }).catch(() => {});
+      }
+      rpc<ArticleFull | null>('article_public', { p_slug: slug })
+        .then((fresh) => { if (active) setA(fresh); })
+        .catch(() => { if (active && cached === undefined) setA(null); });
+    } else {
+      fetchArticlePublic(slug)
+        .then((pub) => { if (active) setA(pub); })
+        .catch(() => { if (active && cached === undefined) setA(null); });
+    }
+    return () => { active = false; };
   }, [slug, user?.id]);
+
+  useEffect(() => {
+    if (!slug) return;
+    const timer = window.setTimeout(() => {
+      rpc('article_track_view', { p_slug: slug }).catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [slug]);
 
   const rendered = useMemo(() => renderMarkdown(a?.body || ''), [a?.body]);
   const url = `${SITE}/articles/${encodeURIComponent(slug)}`;
@@ -57,7 +96,14 @@ export function ArticlePage() {
 
   const like = async () => {
     if (!user) return requireLogin();
-    try { const r = await rpc<{ liked: boolean; likes: number }>('article_like_toggle', { p_slug: slug }); setA((x) => x && { ...x, ...r }); }
+    try {
+      const r = await rpc<{ liked: boolean; likes: number }>('article_like_toggle', { p_slug: slug });
+      setA((x) => {
+        const next = x ? { ...x, ...r } : x;
+        if (next) updateCachedArticlePublic(slug, next);
+        return next;
+      });
+    }
     catch (e) { setMsg({ tone: 'error', text: errorText(e) }); }
   };
   const share = async () => {
@@ -81,9 +127,9 @@ export function ArticlePage() {
 
   if (a === undefined) return <main className="flex-1 pt-[120px] pb-16"><Container size="md"><Skeleton className="h-10 w-3/4 mb-4" /><Skeleton className="h-72 mb-4" /><Skeleton className="h-96" /></Container></main>;
   if (!a) return (
-    <><main className="flex-1 pt-[120px] pb-16"><Container size="sm">
+    <main className="flex-1 pt-[120px] pb-16"><Container size="sm">
       <EmptyState title="مقاله پیدا نشد" description="این مقاله وجود ندارد یا هنوز منتشر نشده است." action={<Button as={Link} to="/articles">مشاهده همه مقالات</Button>} />
-    </Container></main><Footer /></>
+    </Container></main>
   );
 
   const cta = CATEGORY_CTA[a.category];
@@ -210,7 +256,6 @@ export function ArticlePage() {
           )}
         </Container>
       </main>
-      <Footer />
     </>
   );
 }

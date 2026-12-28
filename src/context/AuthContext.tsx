@@ -8,7 +8,7 @@ import React, {
 import { useLocation } from 'react-router-dom';
 import type { Session, User } from '@supabase/supabase-js';
 
-function hasStoredSupabaseSession(): boolean {
+export function hasStoredSupabaseSession(): boolean {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -109,46 +109,34 @@ export function AuthProvider({
   const [reset, setReset] = useState(resetRequested);
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Only block rendering on auth loading when a stored session or auth callback token actually exists.
+  const [loading, setLoading] = useState(() => hasStoredSupabaseSession() || hasAuthUrlParams());
   const initializedRef = useRef(false);
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (initializedRef.current) return;
 
+    const needsSessionCheck = hasStoredSupabaseSession() || hasAuthUrlParams();
     const isHome = pathname === '/' || pathname === '';
-    if (isHome && !hasStoredSupabaseSession() && !hasAuthUrlParams()) {
-      setLoading(false);
-      return;
-    }
 
-    initializedRef.current = true;
-    setLoading(true);
     let mounted = true;
+    let idleTimer: number | null = null;
+    let idleCallbackId: number | null = null;
 
-    (async () => {
+    const startAuth = async (blocking: boolean) => {
+      if (initializedRef.current || !mounted) return;
+      initializedRef.current = true;
+      if (blocking) setLoading(true);
+
       try {
         const { supabase, isSupabaseConfigured } = await import('../lib/supabase');
         if (!mounted) return;
 
         if (!isSupabaseConfigured) {
-          setLoading(false);
+          if (blocking) setLoading(false);
           return;
         }
-
-        const sessionResult = await Promise.race([
-          supabase.auth.getSession(),
-          new Promise<{ data: { session: null } }>((resolve) =>
-            window.setTimeout(() => resolve({ data: { session: null } }), 4000),
-          ),
-        ]);
-        const initialSession = sessionResult.data.session;
-
-        if (!mounted) return;
-
-        setSession(initialSession);
-        setUser(initialSession?.user ?? null);
-        setLoading(false);
 
         const {
           data: { subscription },
@@ -156,17 +144,62 @@ export function AuthProvider({
           if (event === 'PASSWORD_RECOVERY') setReset(true);
           setSession(nextSession);
           setUser(nextSession?.user ?? null);
+          setLoading(false);
         });
 
         unsubscribeRef.current = () => subscription.unsubscribe();
+
+        if (blocking) {
+          const sessionResult = await Promise.race([
+            supabase.auth.getSession(),
+            new Promise<{ data: { session: null } }>((resolve) =>
+              window.setTimeout(() => resolve({ data: { session: null } }), 3500),
+            ),
+          ]);
+          const initialSession = sessionResult.data.session;
+          if (!mounted) return;
+          setSession(initialSession);
+          setUser(initialSession?.user ?? null);
+          setLoading(false);
+        } else {
+          // Guest with no stored session: silently hydrate in case auth state changed concurrently.
+          void supabase.auth.getSession().then(({ data }) => {
+            if (!mounted || !data.session) return;
+            setSession(data.session);
+            setUser(data.session.user);
+          });
+        }
       } catch (err) {
         console.warn('Failed to initialize Supabase auth:', err);
-        if (mounted) setLoading(false);
+        if (mounted && blocking) setLoading(false);
       }
-    })();
+    };
+
+    if (needsSessionCheck) {
+      void startAuth(true);
+    } else if (!isHome) {
+      // On any non-home route, attach auth listener silently without blocking page render.
+      void startAuth(false);
+    } else {
+      // On landing page as a guest, warm auth listener after idle without impacting initial load.
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+      if (!conn?.saveData) {
+        if (typeof window.requestIdleCallback === 'function') {
+          idleCallbackId = window.requestIdleCallback(() => void startAuth(false), { timeout: 2500 });
+        } else {
+          idleTimer = window.setTimeout(() => void startAuth(false), 1800);
+        }
+      }
+    }
 
     return () => {
       mounted = false;
+      if (idleCallbackId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleCallbackId);
+      }
+      if (idleTimer !== null) {
+        window.clearTimeout(idleTimer);
+      }
       // A direct link can remount during initialization (including React StrictMode).
       if (!unsubscribeRef.current) initializedRef.current = false;
     };
