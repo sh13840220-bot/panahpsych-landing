@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, BookOpen, Eye, Heart, PenLine, Search } from 'lucide-react';
+import { BadgeCheck, BookOpen, Eye, Heart, LibraryBig, PenLine, Search } from 'lucide-react';
 import { applySeo } from '../components/RouteSeo';
 import { Badge, Button, Card, Container, EmptyState, Input, Skeleton } from '../ui';
 import {
@@ -19,10 +19,14 @@ import {
 } from '../lib/articles';
 import { prefetchRoute } from '../lib/routePrefetch';
 
+import { Artwork } from '../articles/Artwork';
+import '../styles/article.css';
+
 const SITE = 'https://panahpsych.ir';
 const PAGE_SIZE = 12;
 
 export function ArticleCardView({ a }: { a: ArticleCard; key?: React.Key }) {
+  const coverIndex = Array.from(a.slug).reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const warmArticle = () => {
     prefetchRoute('/articles/_detail');
     prefetchArticleData(a.slug);
@@ -39,8 +43,8 @@ export function ArticleCardView({ a }: { a: ArticleCard; key?: React.Key }) {
         {a.cover_url ? (
           <img src={a.cover_url} alt={a.cover_alt || a.title} loading="lazy" decoding="async" className="w-full aspect-[16/9] object-cover" />
         ) : (
-          <div className="w-full aspect-[16/9] bg-[var(--pnh-surface-muted)] flex items-center justify-center text-[var(--pnh-primary-text)]">
-            <BookOpen className="w-10 h-10" aria-hidden="true" />
+          <div className="article-fallback">
+            <Artwork motif={(['growth','horizon','bridge','balance'] as const)[coverIndex%4]} palette={(['sage','clay','dusk'] as const)[coverIndex%3]} />
           </div>
         )}
         <div className="p-5 flex flex-col gap-3 flex-1">
@@ -70,7 +74,8 @@ export function ArticlesPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const tag = params.get('tag') || '';
-  const page = Math.max(0, Number(params.get('page') || 1) - 1);
+  const requestedPage = Number(params.get('page'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage>0 ? requestedPage-1 : 0;
   const queryObj = { category, tag, q, author, page, size: PAGE_SIZE } as const;
   const [cats, setCats] = useState<Category[]>(() => getCachedArticleCategories() ?? []);
   const [data, setData] = useState<{ count: number; rows: ArticleCard[] } | null>(
@@ -81,6 +86,8 @@ export function ArticlesPage() {
   );
   const [error, setError] = useState(false);
   const [term, setTerm] = useState(q);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => { setTerm(q); }, [q]);
 
   useEffect(() => {
     let active = true;
@@ -111,14 +118,14 @@ export function ArticlesPage() {
         }
       });
     return () => { active = false; };
-  }, [category, tag, q, author, page]);
+  }, [category, tag, q, author, page, retry]);
 
   const cat = cats.find((c) => c.slug === category);
   useEffect(() => {
     const path = author ? `/articles/author/${author}` : category ? `/articles/category/${category}` : '/articles';
     const title = author ? `مقالات ${profile?.name || ''} | پناه` : cat ? `مقالات ${cat.name} | پناه` : 'مقالات روانشناسی و سلامت روان | پناه';
     const description = author ? (profile?.bio || `مقالات منتشرشده ${profile?.name || ''} در پناه`) : cat?.description
-      ? `${cat.description} — مقالات علمی و بررسی‌شده در پناه.` : 'مقالات علمی و معتبر روانشناسی و سلامت روان، نوشته متخصصان و نویسندگان پناه و بررسی‌شده توسط تحریریه علمی.';
+      ? `${cat.description} — مقالات علمی و بررسی‌شده در پناه.` : 'مقالات بررسی‌شدهٔ روانشناسی دربارهٔ سلامت روان، روابط، خانواده و خودشناسی را بخوانید و با نویسندگان و متخصصان پناه گفت‌وگو کنید.';
     applySeo({
       title, description, canonicalPath: path + (page ? `?page=${page + 1}` : ''),
       noindex: !!q || !!tag || (!!author && !profile),
@@ -154,43 +161,47 @@ export function ArticlesPage() {
               </div>
             </Card>
           ) : (
-            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-              <div className="space-y-2">
+            <header className="journal-intro">
+              <div className="space-y-3">
                 <nav aria-label="مسیر" className="text-xs text-[var(--pnh-text-muted)]">
                   <Link to="/">پناه</Link> / {cat ? <><Link to="/articles">مقالات</Link> / {cat.name}</> : 'مقالات'}
                 </nav>
                 <h1 className="text-3xl sm:text-4xl font-black text-[var(--pnh-text)]">{cat ? `مقالات ${cat.name}` : 'مقالات روانشناسی'}</h1>
                 <p className="text-[var(--pnh-text-muted)] max-w-2xl leading-relaxed">
-                  {cat?.description || 'دانش معتبر سلامت روان؛ نوشته متخصصان و نویسندگان پناه، بررسی‌شده با هوش مصنوعی و تأییدشده توسط تحریریه علمی.'}
+                  {cat?.description || 'دربارهٔ سلامت روان بخوانید، از متخصصان بپرسید و یافته‌های خود را بنویسید. همه می‌توانند رایگان بنویسند. مقاله‌ها پس از بررسی علمی و اخلاقی برای همه در دسترس‌اند.'}
                 </p>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <Button as={Link} to="/articles/write"><PenLine size={18} aria-hidden="true" />نوشتن مقاله</Button>
+                  <Button as={Link} to="/articles/mine" variant="secondary"><LibraryBig size={18} aria-hidden="true"/>مقالات من</Button>
+                </div>
               </div>
-              <Button as={Link} to="/articles/write" variant="primary"><PenLine className="w-4 h-4" aria-hidden="true" />نوشتن مقاله (رایگان)</Button>
+              <img src="/articles-garden.webp" alt="" width="840" height="560" fetchPriority="high"/>
             </header>
           )}
 
-          <form role="search" className="flex gap-2 mb-5" onSubmit={(e) => { e.preventDefault(); const p = new URLSearchParams(); if (term.trim()) p.set('q', term.trim()); setParams(p); }}>
+          <form role="search" className="flex gap-2 mb-5" onSubmit={(e) => { e.preventDefault(); const p = new URLSearchParams(params); p.delete('page'); if (term.trim()) p.set('q', term.trim()); else p.delete('q'); setParams(p); }}>
             <Input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="جستجو در مقالات…" aria-label="جستجو در مقالات" maxLength={100} />
             <Button type="submit" variant="secondary" aria-label="جستجو"><Search className="w-4 h-4" aria-hidden="true" /></Button>
           </form>
 
           {!author && cats.length > 0 && (
-            <nav aria-label="دسته‌بندی‌ها" className="flex gap-2 overflow-x-auto pb-2 mb-6">
-              <Link to="/articles"><Badge tone={!category ? 'primary' : 'neutral'}>همه</Badge></Link>
+            <nav aria-label="دسته‌بندی‌ها" className="journal-topics">
+              <Link to="/articles" aria-current={!category?'page':undefined}>همه</Link>
               {cats.filter((c) => c.count > 0 || c.slug === category).map((c) => (
-                <Link key={c.slug} to={`/articles/category/${c.slug}`}><Badge tone={c.slug === category ? 'primary' : 'neutral'}>{c.name} ({faNum(c.count)})</Badge></Link>
+                <Link key={c.slug} to={`/articles/category/${c.slug}`} aria-current={c.slug===category?'page':undefined}>{c.name} ({faNum(c.count)})</Link>
               ))}
             </nav>
           )}
           {tag && <p className="mb-4 text-sm">برچسب: <Badge tone="info">#{tag}</Badge> <Link to="/articles" className="underline ms-2">حذف فیلتر</Link></p>}
 
           {error ? (
-            <EmptyState title="بارگذاری مقالات ممکن نشد" description="اتصال اینترنت را بررسی کنید و دوباره تلاش کنید." action={<Button onClick={() => go(page)}>تلاش مجدد</Button>} />
+            <EmptyState title="بارگذاری مقالات ممکن نشد" description="اتصال اینترنت را بررسی کنید و دوباره تلاش کنید." action={<Button onClick={() => setRetry(n=>n+1)}>تلاش مجدد</Button>} />
           ) : !data ? (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{Array.from({ length: 6 }, (_, i) => <div key={i}><Skeleton className="h-80" /></div>)}</div>
           ) : data.rows.length === 0 ? (
             <EmptyState icon={<BookOpen className="w-6 h-6" />} title={q ? 'مقاله‌ای با این عبارت پیدا نشد' : 'هنوز مقاله‌ای اینجا منتشر نشده است'}
-              description="اولین نفری باشید که دانش خود را با مخاطبان پناه به اشتراک می‌گذارد. انتشار مقاله رایگان است."
-              action={<Button as={Link} to="/articles/write">نوشتن مقاله</Button>} />
+              description={q||tag?'عبارت دیگری جست‌وجو کنید یا فیلترها را بردارید.':'با یک پرسش روشن شروع کنید. دستیار پناه در نگارش، سئو و تصویرسازی همراهتان است.'}
+              action={q||tag?<Button as={Link} to="/articles">نمایش همهٔ مقالات</Button>:<Button as={Link} to="/articles/write">نوشتن مقاله</Button>} />
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{data.rows.map((a) => <ArticleCardView key={a.slug} a={a} />)}</div>
           )}

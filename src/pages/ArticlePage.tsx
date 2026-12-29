@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BadgeCheck, CalendarDays, Clock, Heart, LifeBuoy, PenLine, Share2, ShieldCheck, Trash2 } from 'lucide-react';
+import { BadgeCheck, CalendarDays, Clock, Heart, LifeBuoy, MessageCircle, PenLine, Share2, ShieldCheck, Trash2 } from 'lucide-react';
 import { applySeo } from '../components/RouteSeo';
 import { useAuth } from '../context/AuthContext';
 import { Alert, Badge, Button, Card, Container, EmptyState, Skeleton, Textarea } from '../ui';
@@ -78,6 +78,7 @@ export function ArticlePage() {
     applySeo({
       title: `${a.seo_title || a.title} | پناه`,
       description: a.meta_description || a.excerpt,
+      imageAlt: a.cover_alt || a.title,
       canonicalPath: `/articles/${encodeURIComponent(a.slug)}`,
       breadcrumbName: a.title,
       parentBreadcrumb: { name: 'مقالات روانشناسی', path: '/articles' },
@@ -154,7 +155,7 @@ export function ArticlePage() {
               </Link>
               <span className="flex items-center gap-1"><CalendarDays className="w-4 h-4" aria-hidden="true" /><time dateTime={a.published_at}>{faDate(a.published_at)}</time></span>
               <span className="flex items-center gap-1"><Clock className="w-4 h-4" aria-hidden="true" />{faNum(a.reading_minutes)} دقیقه مطالعه</span>
-              <Badge tone="success"><ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />بررسی‌شده توسط تحریریه پناه</Badge>
+              <Badge tone="success"><ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />بررسی‌شده در پناه</Badge>
             </div>
 
             {a.cover_url && <img src={a.cover_url} alt={a.cover_alt || a.title} className="mt-8 w-full rounded-[var(--pnh-radius-lg)] aspect-[16/9] object-cover" fetchPriority="high" />}
@@ -199,12 +200,13 @@ export function ArticlePage() {
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button variant={a.liked ? 'primary' : 'secondary'} onClick={like} aria-pressed={a.liked}><Heart className="w-4 h-4" aria-hidden="true" />{faNum(a.likes)} پسند</Button>
               <Button variant="secondary" onClick={share}><Share2 className="w-4 h-4" aria-hidden="true" />اشتراک‌گذاری</Button>
+              <Button as="a" href="#comments-title" variant="secondary"><MessageCircle size={16}/>گفت‌وگو دربارهٔ مقاله</Button>
               {a.is_mine && <Button as={Link} to="/articles/mine" variant="ghost"><PenLine className="w-4 h-4" aria-hidden="true" />مدیریت مقاله</Button>}
             </div>
             {msg && <Alert tone={msg.tone} className="mt-4">{msg.text}</Alert>}
 
             <p className="mt-8 text-xs text-[var(--pnh-text-muted)] leading-relaxed">
-              این مقاله صرفاً جنبه آموزشی دارد و جایگزین تشخیص و درمان تخصصی نیست. مسئولیت محتوا با نویسنده است و پس از بررسی هوشمند و تأیید تحریریه پناه منتشر شده است.
+              این مقاله جنبهٔ آموزشی دارد و جایگزین تشخیص و درمان تخصصی نیست. مسئولیت محتوا با نویسنده است.
             </p>
           </article>
 
@@ -226,10 +228,12 @@ export function ArticlePage() {
             </Link>
             {a.author.credentials && <p className="text-sm text-[var(--pnh-primary-text)] mt-1">{a.author.credentials}</p>}
             {a.author.bio && <p className="text-sm text-[var(--pnh-text-muted)] mt-2 leading-relaxed whitespace-pre-line">{a.author.bio}</p>}
+            <Link className="inline-block mt-3 underline underline-offset-4 text-sm" to={`/articles/author/${encodeURIComponent(a.author.slug)}`}>همهٔ مقاله‌های این نویسنده</Link>
           </Card>
 
           <section className="mt-10" aria-labelledby="comments-title">
-            <h2 id="comments-title" className="text-xl font-extrabold mb-4">نظرات ({faNum(a.comments.filter((c) => c.status === 'approved').length)})</h2>
+            <h2 id="comments-title" className="text-xl font-extrabold mb-2 scroll-mt-32">گفت‌وگو ({faNum(a.comments.filter((c) => c.status === 'approved').length)})</h2>
+            <p className="text-sm text-muted leading-loose mb-4">پرسشی از نویسنده دارید یا پژوهش مرتبطی می‌شناسید؟ دیدگاه خود را بدون اشاره به هویت مراجعان بنویسید.</p>
             <form onSubmit={sendComment} className="space-y-3 mb-6">
               {replyTo && <p className="text-sm">در پاسخ به یک نظر · <button type="button" className="underline" onClick={() => setReplyTo(null)}>انصراف</button></p>}
               <Textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1500} required minLength={2}

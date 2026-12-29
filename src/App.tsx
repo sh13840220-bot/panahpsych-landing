@@ -83,11 +83,12 @@ function getFooterConfig(pathname: string, search: string, hasUser: boolean): {
     path === '/tests-soon' ||
     path === '/assessments' ||
     (path.startsWith('/assessments/') && !isNeoFull);
-  return { show: true, isShort, showPushPrompt: !isSurvey };
+  const isArticleEditor = path === '/articles/write' || path.startsWith('/articles/write/');
+  return { show: true, isShort, showPushPrompt: !isSurvey && !isArticleEditor };
 }
 
 export default function App() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   const { user } = useAuth();
   const params = new URLSearchParams(search);
   const paymentReturn = params.has('zibal') || params.has('digipay');
@@ -95,6 +96,7 @@ export default function App() {
   const footer = getFooterConfig(pathname, search, Boolean(user));
 
   useEffect(() => {
+    if (pathname.startsWith('/articles/write/') && state?.savedFromEditor) return;
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [pathname]);
   useEffect(() => {
