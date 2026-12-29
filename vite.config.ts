@@ -1,14 +1,29 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { defineConfig } from 'vite';
+import { HomeHero } from './src/components/HomeHero';
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'panah-home-intro',
+        transformIndexHtml(html) {
+          return html.replace('<!--panah-home-intro-->', () =>
+            renderToStaticMarkup(createElement(HomeHero, {})),
+          );
+        },
+      },
+    ],
     build: {
       target: 'es2020',
-      assetsInlineLimit: 12288,
+      // Keep lazy illustrations and footer badges out of the initial JS bundle.
+      assetsInlineLimit: 2048,
       rollupOptions: {
         output: {
           manualChunks(id) {

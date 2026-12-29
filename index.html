@@ -18,6 +18,22 @@
       content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
     />
     <link rel="canonical" href="https://panahpsych.ir/" />
+    <script>
+      const panahHomeVisit = location.pathname === '/' && !location.search && !location.hash;
+      if (panahHomeVisit) {
+        const cover = document.createElement('link');
+        cover.rel = 'preload';
+        cover.as = 'image';
+        cover.fetchPriority = 'high';
+        if (matchMedia('(max-width: 760px)').matches) {
+          cover.href = '/landing/panah-mobile.avif';
+        } else {
+          cover.imageSrcset = '/landing/panah-small.avif 1440w, /landing/panah.avif 1680w';
+          cover.imageSizes = '100vw';
+        }
+        document.head.append(cover);
+      }
+    </script>
     <link rel="preconnect" href="https://acacyggmexbcbuggzwba.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://acacyggmexbcbuggzwba.supabase.co" />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/AbarLow-Regular.woff2" crossorigin />
@@ -99,6 +115,7 @@
       }
     </script>
     <style>
+      #pnh-boot[hidden] { display: none; }
       #pnh-boot {
         position: fixed;
         inset: 0;
@@ -108,7 +125,7 @@
         justify-content: center;
         padding: 24px;
         direction: rtl;
-        font-family: 'AbarMid', 'AbarLow', system-ui, -apple-system, Tahoma, sans-serif;
+        font-family: 'AbarLow', system-ui, -apple-system, Tahoma, sans-serif;
         background:
           radial-gradient(60% 50% at 50% 35%, rgba(125, 139, 112, 0.18), transparent 70%),
           radial-gradient(50% 45% at 80% 80%, rgba(127, 99, 74, 0.12), transparent 70%),
@@ -160,6 +177,7 @@
         animation: pnhBreathe 2.4s ease-in-out infinite;
       }
       #pnh-boot-title {
+        font-family: 'AbarMid', 'AbarLow', sans-serif;
         font-size: 22px;
         font-weight: 700;
         letter-spacing: -0.01em;
@@ -279,10 +297,26 @@
         </div>
       </div>
     </div>
+    <template id="home-intro">
+      <main class="panah-home"><!--panah-home-intro--></main>
+    </template>
     <script>
+      // Only show the public intro on a plain home visit. Leave return links and deep links alone.
+      const intro = document.getElementById('home-intro');
+      if (panahHomeVisit && intro.content.querySelector('h1')) {
+        try {
+          document.body.classList.toggle('dark-mode', localStorage.getItem('panah-theme') === 'dark');
+        } catch (_) {}
+        document.getElementById('pnh-boot').hidden = true;
+        document.getElementById('root').append(intro.content);
+      }
+      intro.remove();
       setTimeout(function () {
         var el = document.getElementById('pnh-boot-retry');
-        if (el) el.style.display = 'flex';
+        if (el) {
+          document.getElementById('pnh-boot').hidden = false;
+          el.style.display = 'flex';
+        }
       }, 10000);
       setTimeout(function () {
         if (!document.getElementById('pnh-boot') || location.search || location.hash ||

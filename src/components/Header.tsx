@@ -21,8 +21,9 @@ import { NavSearch } from './NavSearch';
 import { bindPrefetch } from '../lib/routePrefetch';
 import { cn } from '../ui/cn';
 
-import panahLogoLight from '../assets/images/panah_logo_light.webp';
-import panahLogoDark from '../assets/images/panah_logo_dark.webp';
+import panahLogoLight from '../assets/images/panah_logo_light_nav.webp';
+import panahLogoDark from '../assets/images/panah_logo_dark_nav.webp';
+import { SoundToggle } from './SoundToggle';
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -167,7 +168,7 @@ export const Header = React.memo(function Header() {
 
   const desktopNavClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'inline-flex items-center min-h-[40px] px-3.5 py-1.5 rounded-[var(--pnh-radius-pill)] text-[14.5px] font-semibold transition-colors whitespace-nowrap pnh-focus-ring',
+      'inline-flex items-center min-h-[40px] px-2 xl:px-3 py-1.5 rounded-[var(--pnh-radius-pill)] text-[14.5px] font-semibold transition-colors whitespace-nowrap pnh-focus-ring',
       isActive
         ? 'bg-[var(--pnh-surface-muted)] text-[var(--pnh-text)] font-bold'
         : 'text-[var(--pnh-text-muted)] hover:text-[var(--pnh-text)] hover:bg-[var(--pnh-surface-muted)]/60',
@@ -193,7 +194,7 @@ export const Header = React.memo(function Header() {
           )}
         >
           <nav
-            className="flex items-center justify-between gap-3 px-3 sm:px-5 py-2"
+            className="flex items-center justify-between gap-3 px-3 xl:px-5 py-2"
           >
             <Link
               to="/"
@@ -203,6 +204,8 @@ export const Header = React.memo(function Header() {
             >
               <img
                 src={currentLogo}
+                width={94}
+                height={144}
                 alt="پناه"
                 className="h-10 w-auto object-contain rounded-[10px]"
                 decoding="async"
@@ -301,6 +304,7 @@ export const Header = React.memo(function Header() {
 
             <div className="flex items-center gap-2 shrink-0">
               <NavSearch />
+              <SoundToggle />
 
               <button
                 onClick={toggleTheme}

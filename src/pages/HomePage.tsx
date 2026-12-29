@@ -1,138 +1,208 @@
+import React, { useState } from 'react';
+import { Link, useLinkClickHandler } from 'react-router-dom';
+import { ArrowDown, ArrowLeft, ChevronDown, LayoutGrid } from 'lucide-react';
 import { useDisplay } from '../SiteDisplay';
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { FlaskConical, Heart, HeartHandshake, ShieldCheck } from 'lucide-react';
-import { Reveal, StaggerGrid, StaggerItem } from '../components/Reveal';
+import { HomeHero } from '../components/HomeHero';
+import { Reveal } from '../components/Reveal';
 import { bindPrefetch } from '../lib/routePrefetch';
-import { Button, Card, Container, Section } from '../ui';
+import counseling from '../assets/landing/counseling.webp';
+import assessment from '../assets/landing/assessment.webp';
+import workshop from '../assets/landing/workshop.webp';
+import survey from '../assets/landing/survey.webp';
+import journal from '../assets/landing/journal.webp';
+import collaboration from '../assets/landing/collaboration.webp';
+import '../styles/home.css';
+
+const services = {
+  booking: {
+    title: 'نوبت مشاوره',
+    description: 'نوع جلسه، درمانگر و ساعت مناسب خود را انتخاب کنید.',
+    action: 'رزرو نوبت',
+    image: counseling,
+  },
+  assessments: {
+    title: 'آزمون‌های روان‌شناسی',
+    description: 'آزمون‌های شخصیت، اضطراب و خلق را اینجا پیدا کنید.',
+    action: 'مشاهدهٔ آزمون‌ها',
+    image: assessment,
+  },
+  workshops: {
+    title: 'کارگاه‌های آموزشی',
+    description: 'در یک کارگاه شرکت کنید یا کارگاه خودتان را برگزار کنید.',
+    action: 'دیدن کارگاه‌ها',
+    image: workshop,
+  },
+  surveys: {
+    title: 'پرسشنامه‌های دانشجویی',
+    description: 'برای پژوهشتان پرسشنامه بسازید یا به پرسش‌های دیگران پاسخ دهید.',
+    action: 'ورود به پرسشنامه‌ها',
+    image: survey,
+  },
+  articles: {
+    title: 'مجلهٔ پناه',
+    description: 'دربارهٔ سلامت روان، روابط و تجربه‌های روزمره بخوانید.',
+    action: 'خواندن مقاله‌ها',
+    image: journal,
+  },
+  collaboration: {
+    title: 'همکاری با پناه',
+    description: 'شرایط همکاری را بخوانید و برای پیوستن به جمع درمانگران درخواست دهید.',
+    action: 'راهنمای همکاری',
+    image: collaboration,
+  },
+};
+
+const shortcuts = {
+  ...services,
+  'surveys/new': {
+    title: 'ساخت پرسشنامه',
+    description: 'سؤال‌های پژوهشتان را بنویسید و تعداد پاسخ‌دهندگان را مشخص کنید.',
+    action: 'شروع ساخت',
+    image: survey,
+  },
+  'workshops/new': {
+    title: 'برگزاری کارگاه',
+    description: 'کارگاه خود را ثبت کنید و ثبت‌نام شرکت‌کنندگان را مدیریت کنید.',
+    action: 'ثبت کارگاه',
+    image: workshop,
+  },
+  'articles/write': {
+    title: 'نوشتن مقاله',
+    description: 'دربارهٔ موضوع تخصصی‌تان بنویسید و مقاله را برای بررسی بفرستید.',
+    action: 'ورود به ویرایشگر',
+    image: journal,
+  },
+};
+
+type Shortcut = keyof typeof shortcuts;
+const audiences: { label: string; links: Shortcut[] }[] = [
+  { label: 'همه', links: Object.keys(services) as Shortcut[] },
+  { label: 'مراجعان', links: ['booking', 'assessments', 'articles'] },
+  { label: 'دانشجویان', links: ['surveys/new', 'workshops', 'articles'] },
+  { label: 'درمانگران', links: ['collaboration', 'workshops/new', 'articles/write'] },
+  { label: 'اساتید', links: ['workshops/new', 'surveys', 'articles/write'] },
+];
+
+const questions = [
+  {
+    service: 'booking',
+    title: 'چطور اولین نوبتم را رزرو کنم؟',
+    answer: 'وارد حساب خود شوید یا ثبت‌نام کنید. سپس نوع مشاوره و روز جلسه را مشخص کنید تا بتوانید از بین درمانگران و ساعت‌های آزاد انتخاب کنید.',
+    path: '/booking',
+    action: 'شروع رزرو',
+  },
+  {
+    service: 'assessments',
+    title: 'نتیجهٔ آزمون را کجا ببینم؟',
+    answer: 'برای انجام آزمون وارد حساب خود شوید. بعد از پایان آزمون، نتیجه در پنل کاربری شما ذخیره می‌شود و می‌توانید دوباره آن را ببینید.',
+    path: '/assessment-results',
+    action: 'نتایج آزمون‌های من',
+  },
+  {
+    service: 'surveys',
+    title: 'چطور برای پایان‌نامه‌ام پرسشنامه بسازم؟',
+    answer: 'در بخش پرسشنامه‌های دانشجویی، تعداد سؤال‌ها و پاسخ‌دهندگان را مشخص کنید. پیش از ساخت پرسشنامه می‌توانید هزینهٔ آن را ببینید.',
+    path: '/surveys',
+    action: 'دیدن پرسشنامه‌ها و هزینه‌ها',
+  },
+  {
+    service: 'workshops',
+    title: 'برای برگزاری کارگاه از کجا شروع کنم؟',
+    answer: 'با حساب فعال درمانگری وارد شوید یا مدارکتان را برای بررسی بفرستید. پس از تأیید، می‌توانید کارگاه را ثبت و نام‌نویسی‌ها را در «کارگاه‌های من» پیگیری کنید.',
+    path: '/workshops/new',
+    action: 'ثبت کارگاه',
+  },
+];
 
 export function HomePage() {
   const display = useDisplay();
+  const [audience, setAudience] = useState(audiences[0]);
+  const available = (path: string) => {
+    const [key] = path.split('/');
+    return display[key === 'articles' ? 'articles-soon' : key] !== 'off';
+  };
+  const visible = audience.links.filter(available);
+  const book = useLinkClickHandler('/booking');
+  const assess = useLinkClickHandler('/assessments');
+
+  function explore() {
+    const section = document.getElementById('home-services');
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: 'start' });
+  }
 
   return (
-    <>
-      <main className="pt-[104px] sm:pt-[124px]">
-        {/* Hero Section */}
-        <section className="relative overflow-hidden py-12 sm:py-20">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 w-[min(780px,92vw)] h-[320px] rounded-full opacity-45 blur-3xl"
-            style={{
-              background:
-                'radial-gradient(circle, color-mix(in srgb, var(--pnh-primary) 26%, transparent) 0%, transparent 72%)',
-            }}
-          />
-          <Container className="relative text-center space-y-6">
-            <h1 className="font-[var(--pnh-font-display)] font-black text-[clamp(2rem,5.2vw,4rem)] leading-[1.35] text-[var(--pnh-text)] max-w-4xl mx-auto">
-              {display.title || 'مسیر، به پناه ختم می‌شود'}
-            </h1>
-            <div className="space-y-8">
-              <p className="text-base sm:text-lg text-[var(--pnh-text-muted)] max-w-2xl mx-auto leading-[1.9]">
-                {display.intro ||
-                  'پناه پلی است بین افرادی که به دنبال آرامش‌اند و روانشناسانی که برای کمک آماده‌اند. مسیری ساده، امن و بدون قضاوت برای پیدا کردن متخصص مناسب.'}
-              </p>
-              <div className="flex justify-center">
-                <Button as={Link} to="/booking" variant="primary" size="lg" {...bindPrefetch('/booking')}>
-                  رزرو نوبت مشاوره
-                </Button>
-              </div>
-            </div>
-          </Container>
+    <main className="panah-home">
+      <div className="home-cover">
+        <HomeHero
+          title={display.title}
+          intro={display.intro}
+          booking={{ ...bindPrefetch('/booking'), onClick: book }}
+          assessments={{ ...bindPrefetch('/assessments'), onClick: assess }}
+          showAssessments={available('assessments')}
+        />
+        <button type="button" className="home-down" onClick={explore} aria-label="رفتن به خدمات پناه">
+          <ArrowDown size={20} aria-hidden="true" />
+        </button>
+      </div>
+
+      <section id="home-services" className="home-wrap home-services" aria-labelledby="services-title" tabIndex={-1}>
+        <div className="home-bar">
+          <h2 id="services-title">خدمات پناه</h2>
+          <div className="home-audiences" role="group" aria-label="نمایش خدمات بر اساس مخاطب">
+            {audiences.map((item, index) => (
+              <button
+                key={item.label}
+                type="button"
+                aria-pressed={item === audience}
+                aria-controls="home-links"
+                onClick={() => setAudience(item)}
+              >
+                {!index && <LayoutGrid size={16} aria-hidden="true" />}
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="home-links" id="home-links" aria-live="polite">
+          {!visible.length && <p>در حال حاضر خدمتی برای این گروه در دسترس نیست.</p>}
+          {visible.map((key, index) => {
+            const item = shortcuts[key];
+            const path = '/' + key;
+            return (
+              <Reveal key={key} delay={index % 3 * 0.045}>
+                <Link to={path} className={`home-service home-${key.split('/')[0]}`} {...bindPrefetch(path)}>
+                  <div>
+                    <h3>{item.title}</h3>
+                    <p>{item.description}</p>
+                    <span>{item.action} <ArrowLeft size={17} aria-hidden="true" /></span>
+                  </div>
+                  <div className="home-art">
+                    <img src={item.image} alt="" width="320" height="320" loading="lazy" decoding="async" />
+                  </div>
+                </Link>
+              </Reveal>
+            );
+          })}
+        </div>
+      </section>
+
+      <Reveal className="home-wrap">
+        <section className="home-faq" aria-labelledby="home-faq-title">
+          <h2 id="home-faq-title">پرسش‌های رایج</h2>
+          <div>
+            {questions.filter((item) => available(item.service)).map((item) => (
+              <details key={item.path} name="home-faq">
+                <summary>{item.title}<ChevronDown size={19} aria-hidden="true" /></summary>
+                <p>{item.answer}</p>
+                <Link to={item.path} {...bindPrefetch(item.path)}>
+                  {item.action} <ArrowLeft size={16} aria-hidden="true" />
+                </Link>
+              </details>
+            ))}
+          </div>
         </section>
-
-        {/* Bento Section: Collaboration + Trust */}
-        <Section>
-          <Container>
-            <StaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6" staggerDelay={0.12}>
-              <StaggerItem className="lg:col-span-8">
-                <Card
-                  variant="glass"
-                  padding="lg"
-                  className="h-full flex flex-col justify-center gap-4 text-start"
-                >
-                  <h2 className="text-2xl sm:text-[28px] font-bold text-[var(--pnh-text)] leading-snug">
-                    می‌خواهید به جمع درمانگران پناه بپیوندید؟
-                  </h2>
-                  <p className="text-base text-[var(--pnh-text-muted)] max-w-xl leading-relaxed">
-                    اگر روانشناس هستید و می‌خواهید به جمع درمانگران پناه بپیوندید، اینجا شروع کنید.
-                  </p>
-                  <div className="pt-2">
-                    <Button as={Link} to="/collaboration" variant="primary" size="md" {...bindPrefetch('/collaboration')}>
-                      همکاری با ما
-                    </Button>
-                  </div>
-                </Card>
-              </StaggerItem>
-
-              <StaggerItem className="lg:col-span-4">
-                <Card
-                  variant="surface"
-                  padding="lg"
-                  className="h-full flex flex-col items-center justify-center text-center gap-4"
-                >
-                  <div className="w-14 h-14 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
-                    <HeartHandshake className="w-7 h-7" strokeWidth={1.6} aria-hidden="true" />
-                  </div>
-                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">همراه شما در هر قدم</h3>
-                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
-                    فضایی امن برای شنیده‌شدن، بدون قضاوت و با احترام کامل به تجربه شما.
-                  </p>
-                </Card>
-              </StaggerItem>
-            </StaggerGrid>
-          </Container>
-        </Section>
-
-        {/* Bento Section: Three Value Cards */}
-        <Section className="pb-16">
-          <Container className="space-y-10">
-            <Reveal className="text-center space-y-3">
-              <h2 className="text-2xl sm:text-[30px] font-bold text-[var(--pnh-text)]">چرا پناه؟</h2>
-              <p className="text-base text-[var(--pnh-text-muted)]">
-                سه اصلی که هرگز از آن‌ها عبور نمی‌کنیم
-              </p>
-            </Reveal>
-
-            <StaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-6" staggerDelay={0.1}>
-              <StaggerItem>
-                <Card variant="surface" interactive padding="lg" className="h-full text-start space-y-4">
-                  <div className="w-12 h-12 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
-                    <FlaskConical className="w-6 h-6" strokeWidth={1.6} aria-hidden="true" />
-                  </div>
-                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">کیفیت علمی</h3>
-                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
-                    محتوا و خدمات ما همیشه مبتنی بر شواهد علمی است.
-                  </p>
-                </Card>
-              </StaggerItem>
-
-              <StaggerItem>
-                <Card variant="surface" interactive padding="lg" className="h-full text-start space-y-4">
-                  <div className="w-12 h-12 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
-                    <Heart className="w-6 h-6" strokeWidth={1.6} aria-hidden="true" />
-                  </div>
-                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">دغدغه‌مندی</h3>
-                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
-                    ما برای دیده‌شدن کار نمی‌کنیم، برای تاثیرگذاری کار می‌کنیم.
-                  </p>
-                </Card>
-              </StaggerItem>
-
-              <StaggerItem>
-                <Card variant="surface" interactive padding="lg" className="h-full text-start space-y-4">
-                  <div className="w-12 h-12 rounded-[var(--pnh-radius-md)] bg-[var(--pnh-surface-muted)] border border-[var(--pnh-border)] text-[var(--pnh-primary-text)] flex items-center justify-center">
-                    <ShieldCheck className="w-6 h-6" strokeWidth={1.6} aria-hidden="true" />
-                  </div>
-                  <h3 className="text-xl font-bold text-[var(--pnh-text)]">امنیت روانی</h3>
-                  <p className="text-[15px] text-[var(--pnh-text-muted)] leading-relaxed">
-                    اینجا هیچ قضاوتی وجود ندارد.
-                  </p>
-                </Card>
-              </StaggerItem>
-            </StaggerGrid>
-          </Container>
-        </Section>
-      </main>
-    </>
+      </Reveal>
+    </main>
   );
 }

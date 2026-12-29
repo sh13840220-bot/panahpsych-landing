@@ -113,6 +113,7 @@ const EXACT_ROUTE_MAP: Record<string, LoaderKey[]> = {
   '/assessments/scl-90-r': ['Scl90QuizPage'],
   '/assessments/dass-21': ['Dass21QuizPage'],
   '/workshops': ['Workshops'],
+  '/workshops/new': ['Workshops'],
   '/surveys': ['Surveys'],
   '/articles': ['ArticlesPage'],
   '/articles/write': ['ArticleEditorPage'],
@@ -179,82 +180,16 @@ export function prefetchRoute(rawPath: string): void {
 }
 
 export function bindPrefetch(path: string) {
-  const trigger = () => prefetchRoute(path);
+  const trigger = () => {
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (connection?.saveData || connection?.effectiveType?.endsWith('2g')) return;
+    prefetchRoute(path);
+  };
   return {
     onMouseEnter: trigger,
     onFocus: trigger,
     onTouchStart: trigger,
   } as const;
-}
-
-let idleScheduled = false;
-
-/**
- * Gently warms the primary header section chunks and public Edge-cached lists
- * during browser idle time after first paint, respecting Save-Data / slow 2G links.
- */
-export function scheduleIdleSectionWarmup(): void {
-  if (idleScheduled || typeof window === 'undefined') return;
-  idleScheduled = true;
-
-  const conn = (navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string };
-  }).connection;
-  if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') {
-    return;
-  }
-
-  const runQueue = () => {
-    const loggedIn = hasStoredSupabaseSession();
-    const tasks: Array<() => void> = [
-      () => prefetchChunk('PsychologyTestsPage'),
-      () => prefetchChunk('CollaborationPage'),
-      () => {
-        prefetchChunk('ArticlesPage');
-        prefetchArticlesPublicData();
-      },
-      () => {
-        prefetchChunk('Surveys');
-        if (!loggedIn) prefetchSurveysPublicData();
-      },
-      () => {
-        if (loggedIn) {
-          prefetchChunk('BookingFlow');
-          prefetchChunk('DashboardPage');
-        } else {
-          prefetchChunk('AuthSoonPage');
-        }
-      },
-    ];
-
-    let idx = 0;
-    const next = () => {
-      if (idx >= tasks.length) return;
-      const fn = tasks[idx++];
-      try {
-        fn();
-      } catch {
-        // ignore prefetch errors
-      }
-      if (idx < tasks.length) {
-        if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(next, { timeout: 1500 });
-        } else {
-          window.setTimeout(next, 250);
-        }
-      }
-    };
-
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(next, { timeout: 2500 });
-    } else {
-      window.setTimeout(next, 900);
-    }
-  };
-
-  if (document.readyState === 'complete') {
-    window.setTimeout(runQueue, 600);
-  } else {
-    window.addEventListener('load', () => window.setTimeout(runQueue, 600), { once: true });
-  }
 }

@@ -1,42 +1,46 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
 export function ScrollProgress() {
-  const [progress, setProgress] = useState(0);
-  const location = useLocation();
+  const bar = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
 
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollTop = window.scrollY || document.documentElement.scrollTop;
-      const scrollHeight =
-        document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      if (scrollHeight > 0) {
-        const percent = Math.min(Math.max((scrollTop / scrollHeight) * 100, 0), 100);
-        setProgress(percent);
-      } else {
-        setProgress(0);
-      }
+    const element = bar.current;
+    if (!element) return;
+
+    // Keep scrolling off React's render path. A filter or accordion can change the page height.
+    let frame = 0;
+    function update() {
+      frame = 0;
+      const root = document.documentElement;
+      const distance = root.scrollHeight - root.clientHeight;
+      const progress = distance > 0 ? Math.min(1, Math.max(0, window.scrollY / distance)) : 0;
+      element.style.transform = `scaleX(${progress})`;
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    observer?.observe(document.body);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    schedule();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      cancelAnimationFrame(frame);
     };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    setProgress(0);
-  }, [location.pathname]);
+  }, [pathname]);
 
   return (
     <div
+      ref={bar}
       aria-hidden="true"
-      className="fixed top-0 inset-x-0 h-[3px] z-[var(--pnh-z-overlay)] pointer-events-none"
-    >
-      <div
-        className="h-full bg-[var(--pnh-primary-strong)] transition-[width] duration-100 ease-out"
-        style={{ width: `${progress}%` }}
-      />
-    </div>
+      className="fixed top-0 inset-x-0 h-[3px] z-[var(--pnh-z-overlay)] pointer-events-none origin-right bg-[var(--pnh-primary-strong)]"
+      style={{ transform: 'scaleX(0)' }}
+    />
   );
 }
