@@ -9,7 +9,7 @@ import { ScrollToTop } from './components/ScrollToTop';
 import { HomePage } from './pages/HomePage';
 import { ClientsSoonPage } from './pages/ClientsSoonPage';
 import { useAuth } from './context/AuthContext';
-import { routeLoaders } from './lib/routePrefetch';
+import { routeLoaders, scheduleIdleSectionWarmup } from './lib/routePrefetch';
 
 const Workshops = lazy(routeLoaders.Workshops);
 const Surveys = lazy(routeLoaders.Surveys);
@@ -103,6 +103,7 @@ export default function App() {
     } catch {
       // ignore
     }
+    scheduleIdleSectionWarmup();
   }, []);
 
   return (

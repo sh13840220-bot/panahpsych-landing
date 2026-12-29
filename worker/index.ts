@@ -252,6 +252,18 @@ async function handlePublicApi(url: URL, env: Env, ctx: ExecutionContext): Promi
     );
   }
 
+  if (path === '/api/public/workshops') {
+    const rawWid = (url.searchParams.get('wid') || '').trim();
+    const wid = UUID_RE.test(rawWid) ? rawWid : null;
+    return cachedPublicJson(
+      `${SITE}/api/public/workshops${wid ? `?wid=${encodeURIComponent(wid)}` : ''}`,
+      ctx,
+      60,
+      20,
+      () => sbRpcResult<unknown>(env, 'workshop_home', { wid }),
+    );
+  }
+
   return null;
 }
 

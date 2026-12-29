@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { fetchPublicCached, getCachedSync, invalidatePublicCache, setCacheValue } from '../lib/publicCache';
 
 export const base = '/workshops';
 export const labels = {
@@ -99,6 +99,7 @@ export async function rpc<T>(action: string, params: Record<string, unknown> = {
     if (result.error) throw Error(result.error);
     return result.data;
   }
+  const { supabase } = await import('../lib/supabase');
   const request = supabase.rpc('workshop_' + action, params);
   const { data, error } = await (['home', 'finance', 'admin'].includes(action) &&
   typeof AbortSignal.timeout === 'function'
@@ -106,6 +107,62 @@ export async function rpc<T>(action: string, params: Record<string, unknown> = {
     : request);
   if (error) throw Error(error.message);
   return data;
+}
+
+const authedWorkshopInFlight = new Map<string, Promise<Home>>();
+
+function workshopCacheKey(wid: string | null, userId?: string | null): string {
+  return `workshop_home:${userId ? `u:${userId}` : 'anon'}:${wid || ''}`;
+}
+
+export function getCachedWorkshopHome(wid: string | null, userId?: string | null): Home | undefined {
+  if (demo) return undefined;
+  return getCachedSync<Home>(workshopCacheKey(wid, userId));
+}
+
+export function invalidateWorkshopHomeCache(): void {
+  invalidatePublicCache('workshop_home:');
+}
+
+export async function fetchWorkshopHome(
+  wid: string | null,
+  userId?: string | null,
+  forceRefresh = false,
+): Promise<Home> {
+  if (demo) {
+    return rpc<Home>('home', { wid });
+  }
+  const key = workshopCacheKey(wid, userId);
+
+  if (!userId) {
+    return fetchPublicCached<Home>({
+      key,
+      apiPath: `/api/public/workshops${wid ? `?wid=${encodeURIComponent(wid)}` : ''}`,
+      rpcName: 'workshop_home',
+      rpcArgs: { wid },
+      ttlMs: 60_000,
+      forceRefresh,
+    });
+  }
+
+  if (!forceRefresh) {
+    const cached = getCachedSync<Home>(key, 30_000);
+    if (cached) return cached;
+  }
+
+  const active = authedWorkshopInFlight.get(key);
+  if (active) return active;
+
+  const task = rpc<Home>('home', { wid }).then((data) => {
+    setCacheValue(key, data);
+    return data;
+  });
+  authedWorkshopInFlight.set(key, task);
+  try {
+    return await task;
+  } finally {
+    authedWorkshopInFlight.delete(key);
+  }
 }
 const errors = {
   minimum_invalid: 'حدنصاب نمی‌تواند بیشتر از ظرفیت باشد.',
@@ -146,7 +203,6 @@ export function useAction() {
   }
   return { busy, error, run };
 }
-const bucket = supabase.storage.from('workshop-documents');
 export async function upload(uid: string, file: File) {
   const ext = new Map([
     ['image/jpeg', 'jpg'],
@@ -156,13 +212,18 @@ export async function upload(uid: string, file: File) {
   if (!ext || !file.size || file.size > 5242880) throw Error('document_error');
   const path = uid + '/' + crypto.randomUUID() + '.' + ext;
   if (demo) await rpc('upload', { path });
-  else if ((await bucket.upload(path, file, { upsert: false, cacheControl: '0' })).error)
-    throw Error('upload_error');
+  else {
+    const { supabase } = await import('../lib/supabase');
+    const bucket = supabase.storage.from('workshop-documents');
+    if ((await bucket.upload(path, file, { upsert: false, cacheControl: '0' })).error)
+      throw Error('upload_error');
+  }
   return path;
 }
 export async function download(path: string) {
   if (demo) throw Error('preview_document');
-  const { data, error } = await bucket.download(path);
+  const { supabase } = await import('../lib/supabase');
+  const { data, error } = await supabase.storage.from('workshop-documents').download(path);
   if (error) throw error;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(data);
@@ -172,6 +233,7 @@ export async function download(path: string) {
 }
 export async function payment(body: Record<string, unknown>) {
   if (demo) return rpc<Record<Provider, boolean> & { redirectUrl: string }>('payment', body);
+  const { supabase } = await import('../lib/supabase');
   const { data, error } = await supabase.functions.invoke('workshop-pay', { body });
   if (error) throw Error('payment_error');
   return data;

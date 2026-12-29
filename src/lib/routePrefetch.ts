@@ -37,6 +37,16 @@ function prefetchSurveysPublicData(): void {
   }).catch(() => {});
 }
 
+function prefetchWorkshopsPublicData(): void {
+  void fetchPublicCached({
+    key: 'workshop_home:anon:',
+    apiPath: '/api/public/workshops',
+    rpcName: 'workshop_home',
+    rpcArgs: { wid: null },
+    ttlMs: 60_000,
+  }).catch(() => {});
+}
+
 // Centralized lazy module loaders so React.lazy and route prefetch share identical chunks.
 export const routeLoaders = {
   Workshops: () => import('../workshops/Workshops'),
@@ -165,6 +175,14 @@ export function prefetchRoute(rawPath: string): void {
     return;
   }
 
+  if (path === '/workshops' || path.startsWith('/workshops/')) {
+    prefetchChunk('Workshops');
+    if (!hasStoredSupabaseSession()) {
+      prefetchWorkshopsPublicData();
+    }
+    return;
+  }
+
   if (path === '/surveys' || path.startsWith('/surveys/')) {
     prefetchChunk('Surveys');
     if (!hasStoredSupabaseSession()) {
@@ -176,6 +194,83 @@ export function prefetchRoute(rawPath: string): void {
   const keys = EXACT_ROUTE_MAP[path];
   if (keys) {
     for (const k of keys) prefetchChunk(k);
+  }
+}
+
+let idleWarmupScheduled = false;
+
+/**
+ * Gently warms tiny section chunks and Edge-cached public lists strictly after
+ * window.load + idle delay, so initial first-visit paint/LCP is untouched while
+ * subsequent clicks/taps (including mobile without hover) feel instant.
+ */
+export function scheduleIdleSectionWarmup(): void {
+  if (idleWarmupScheduled || typeof window === 'undefined') return;
+  idleWarmupScheduled = true;
+
+  const conn = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  if (conn?.saveData || (conn?.effectiveType && conn.effectiveType !== '4g')) {
+    return;
+  }
+
+  const runQueue = () => {
+    const loggedIn = hasStoredSupabaseSession();
+    const tasks: Array<() => void> = [
+      () => prefetchChunk('PsychologyTestsPage'),
+      () => prefetchChunk('CollaborationPage'),
+      () => {
+        prefetchChunk('ArticlesPage');
+        prefetchArticlesPublicData();
+      },
+      () => {
+        prefetchChunk('Surveys');
+        if (!loggedIn) prefetchSurveysPublicData();
+      },
+      () => {
+        prefetchChunk('Workshops');
+        if (!loggedIn) prefetchWorkshopsPublicData();
+      },
+      () => {
+        if (loggedIn) {
+          prefetchChunk('BookingFlow');
+          prefetchChunk('DashboardPage');
+        } else {
+          prefetchChunk('AuthSoonPage');
+        }
+      },
+    ];
+
+    let idx = 0;
+    const next = () => {
+      if (idx >= tasks.length) return;
+      const fn = tasks[idx++];
+      try {
+        fn();
+      } catch {
+        // ignore prefetch errors
+      }
+      if (idx < tasks.length) {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(next, { timeout: 1800 });
+        } else {
+          window.setTimeout(next, 300);
+        }
+      }
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(next, { timeout: 3000 });
+    } else {
+      window.setTimeout(next, 1000);
+    }
+  };
+
+  if (document.readyState === 'complete') {
+    window.setTimeout(runQueue, 2200);
+  } else {
+    window.addEventListener('load', () => window.setTimeout(runQueue, 2200), { once: true });
   }
 }
 
