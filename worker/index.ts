@@ -274,6 +274,7 @@ function injectSeo(
     description: string;
     canonical: string;
     image?: string | null;
+    imageAlt?: string;
     ogType?: string;
     noindex?: boolean;
     publishedTime?: string;
@@ -296,15 +297,17 @@ function injectSeo(
     `<meta property="og:description" content="${esc(meta.description)}" />`,
     `<meta property="og:url" content="${esc(meta.canonical)}" />`,
     `<meta property="og:image" content="${esc(img)}" />`,
+    `<meta property="og:image:alt" content="${esc(meta.imageAlt || meta.title)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(meta.title)}" />`,
     `<meta name="twitter:description" content="${esc(meta.description)}" />`,
     `<meta name="twitter:image" content="${esc(img)}" />`,
+    `<meta name="twitter:image:alt" content="${esc(meta.imageAlt || meta.title)}" />`,
     `<link rel="alternate" type="application/rss+xml" title="مقالات روانشناسی پناه" href="${SITE}/articles/feed.xml" />`,
     ...(meta.publishedTime ? [`<meta property="article:published_time" content="${esc(meta.publishedTime)}" />`] : []),
     ...(meta.modifiedTime ? [`<meta property="article:modified_time" content="${esc(meta.modifiedTime)}" />`] : []),
     ...(meta.jsonLd || []).map(
-      (ld) => `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
+      (ld) => `<script data-article-ld type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
     ),
     ...(meta.initData && Object.keys(meta.initData).length > 0
       ? [`<script id="__pnh_init__" type="application/json">${JSON.stringify(meta.initData).replace(/</g, '\\u003c')}</script>`]
@@ -312,14 +315,16 @@ function injectSeo(
   ].join('\n    ');
 
   let html = shell
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(meta.title)}</title>`)
-    .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${esc(meta.description)}" />`)
+    // Replace the homepage social cards instead of appending a second conflicting set.
+    .replace(/<meta\s+(?:property="og:|name="twitter:)[^>]*>/gi, '')
+    .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${esc(meta.title)}</title>`)
+    .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="description" content="${esc(meta.description)}" />`)
     .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="${robots}" />`)
-    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${esc(meta.canonical)}" />`)
-    .replace('</head>', `    ${headTags}\n  </head>`);
+    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, () => `<link rel="canonical" href="${esc(meta.canonical)}" />`)
+    .replace('</head>', () => `    ${headTags}\n  </head>`);
 
   if (meta.bodyHtml) {
-    html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, `<noscript>${meta.bodyHtml}</noscript>`);
+    html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, () => `<noscript>${meta.bodyHtml}</noscript>`);
   }
   return html;
 }
@@ -453,7 +458,8 @@ export default {
       const isAuthor = parts[1] === 'author' && parts[2];
       const catSlug = isCat ? decodeURIComponent(parts[2]) : null;
       const authorSlug = isAuthor ? decodeURIComponent(parts[2]) : null;
-      const page = Math.max(0, Number(url.searchParams.get('page') || 1) - 1);
+      const requestedPage = Number(url.searchParams.get('page'));
+      const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
       const hasSearchFilter = Boolean(url.searchParams.get('q') || url.searchParams.get('tag'));
       const cache = !hasSearchFilter ? getEdgeCache() : null;
       const cacheKey = new Request(`${SITE}${path}${page > 0 ? `?page=${page + 1}` : ''}`, { method: 'GET' });
@@ -500,20 +506,21 @@ export default {
           : 'مقالات روانشناسی و سلامت روان | پناه';
       const description = authorInfo
         ? authorInfo.bio || `مقالات منتشرشده ${authorInfo.name} در کلینیک روانشناسی پناه.`
-        : 'مقالات علمی و معتبر روانشناسی، سلامت روان، روابط، خانواده و خودشناسی؛ بررسی‌شده با هوش مصنوعی و تأییدشده توسط تحریریه علمی پناه.';
+        : 'مقالات بررسی‌شدهٔ روانشناسی دربارهٔ سلامت روان، روابط، خانواده و خودشناسی را بخوانید و با نویسندگان و متخصصان پناه گفت‌وگو کنید.';
       const canonical = `${SITE}${path}${page > 0 ? `?page=${page + 1}` : ''}`;
 
+      const next = list && (page + 1) * 12 < list.count ? `<a href="${esc(SITE + path)}?page=${page + 2}">صفحهٔ بعد</a>` : '';
       const listHtml = `<main dir="rtl"><h1>${esc(title)}</h1><p>${esc(description)}</p><ul>${rows
         .map(
           (r) =>
             `<li><a href="${SITE}/articles/${encodeURIComponent(r.slug)}">${esc(r.title)}</a> — ${esc(r.excerpt)}</li>`,
         )
-        .join('')}</ul></main>`;
+        .join('')}</ul>${next}</main>`;
 
       const initData: Record<string, unknown> = {};
       if (cats) initData['article_categories'] = cats;
       if (!hasSearchFilter && list) {
-        initData[`articles_list:${catSlug || ''}::::${authorSlug || ''}:new:${page}:12`] = list;
+        initData[`articles_list:${catSlug || ''}:::${authorSlug || ''}:new:${page}:12`] = list;
       }
       if (authorSlug && authorInfo) {
         initData[`article_author:${authorSlug}`] = authorInfo;
@@ -583,7 +590,8 @@ export default {
             .join('')}</ol></section>`
         : '';
 
-      const articleHtml = `<main dir="rtl"><article><h1>${esc(article.title)}</h1><p>${esc(article.excerpt)}</p><p>نویسنده: <a href="${SITE}/articles/author/${encodeURIComponent(article.author.slug)}">${esc(article.author.name)}</a></p>${rendered.html}${refsHtml}</article></main>`;
+      const cover = article.cover_url ? `<img src="${esc(article.cover_url)}" alt="${esc(article.cover_alt || article.title)}">` : '';
+      const articleHtml = `<main dir="rtl"><article><h1>${esc(article.title)}</h1><p>${esc(article.excerpt)}</p><p>نویسنده: <a href="${SITE}/articles/author/${encodeURIComponent(article.author.slug)}">${esc(article.author.name)}</a></p>${cover}${rendered.html}${refsHtml}</article></main>`;
 
       const response = htmlResponse(
         injectSeo(shell, {
@@ -591,6 +599,7 @@ export default {
           description,
           canonical,
           image: article.cover_url,
+          imageAlt: article.cover_alt || article.title,
           ogType: 'article',
           publishedTime: article.published_at,
           modifiedTime: article.updated_at,

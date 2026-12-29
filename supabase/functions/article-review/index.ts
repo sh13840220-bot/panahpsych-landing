@@ -45,10 +45,25 @@ const articleSchema = S('OBJECT', {
   required: ['decision', 'overall_score', 'scores', 'flags', 'summary_fa', 'suggestions_fa', 'crisis_resources_needed'],
 });
 
-const seoSchema = S('OBJECT', { properties: {
+const pointSchema = S('OBJECT', { properties: {
+  label: S('STRING'), value: S('STRING'), evidence: S('STRING'),
+}, required: ['label', 'value', 'evidence'] });
+const assistSchema = S('OBJECT', { properties: {
   titles: S('ARRAY', { items: S('STRING') }), meta_description: S('STRING'), focus_keyword: S('STRING'),
-  excerpt: S('STRING'), tags: S('ARRAY', { items: S('STRING') }), tips_fa: S('ARRAY', { items: S('STRING') }) },
-  required: ['titles', 'meta_description', 'focus_keyword', 'tags', 'tips_fa'] });
+  excerpt: S('STRING'), tags: S('ARRAY', { items: S('STRING') }), tips_fa: S('ARRAY', { items: S('STRING') }),
+  edits: S('ARRAY', { items: S('OBJECT', { properties: {
+    original: S('STRING'), replacement: S('STRING'), reason: S('STRING')
+  }, required: ['original', 'replacement', 'reason'] }) }),
+  artwork: S('OBJECT', { properties: {
+    motif: S('STRING', { enum: ['growth', 'bridge', 'balance', 'horizon'] }),
+    palette: S('STRING', { enum: ['sage', 'dusk', 'clay'] }),
+    anchor: S('STRING'), brief: S('STRING'), alt: S('STRING')
+  }, required: ['motif', 'palette', 'anchor', 'brief', 'alt'] }),
+  chart: S('OBJECT', { properties: {
+    kind: S('STRING', { enum: ['bar', 'line'] }), title: S('STRING'), unit: S('STRING'),
+    points: S('ARRAY', { items: pointSchema }), reason: S('STRING'), anchor: S('STRING'),
+  }, required: ['kind', 'title', 'unit', 'points', 'reason', 'anchor'] }),
+}, required: ['titles', 'meta_description', 'focus_keyword', 'excerpt', 'tags', 'tips_fa', 'edits', 'artwork', 'chart'] });
 
 const commentSchema = S('OBJECT', { properties: {
   decision: S('STRING', { enum: ['approve', 'review', 'reject'] }), reasons_fa: S('ARRAY', { items: S('STRING') }),
@@ -65,6 +80,12 @@ const ARTICLE_PROMPT = `تو هیئت تحریریه علمی «پناه» هس�
 - خوانایی فارسی و ساختار (تیترها، پاراگراف‌ها) و سئو.
 همه امتیازها ۰ تا ۱۰۰. decision: pass فقط اگر مقاله قابل انتشار و ایمن است؛ review اگر نیاز به نظر انسانی دارد؛ reject اگر خطای جدی علمی/ایمنی/اخلاقی یا اسپم دارد.
 تمام توضیحات به فارسی روان و محترمانه خطاب به نویسنده باشد. ${GUARD}`;
+
+const ASSIST_PROMPT = `ویراستار فارسی مجله روان‌شناسی پناه هستی. برای خواننده عمومی و متخصص، پیشنهادی مختص همین متن بده. همه فیلدهای متنی فارسی، بدون HTML، لینک و نشانه‌گذاری مارک‌داون باشند. منبع، عدد، نقل قول، تجربه شخصی یا توصیه درمانی نساز. تشخیص نده و درباره اعتبار پژوهش حکم صادر نکن.
+۱. با توجه به نیاز خواننده، سه عنوان متمایز و غیرتبلیغاتی (۳۰ تا ۵۸ نویسه)، توضیح متای دقیق (۱۱۰ تا ۱۵۵ نویسه)، عبارت جست‌وجوی طبیعی که در عنوان اول و توضیح آمده، خلاصه دو جمله‌ای (۵۰ تا ۳۲۰ نویسه) و تا شش برچسب مرتبط بنویس. دو نکته مشخص درباره ساختار، طول بخش‌ها، تیتر یا جای نیازمند منبع در tips_fa بده.
+۲. در edits حداکثر سه جمله دشوار را ساده و دقیق کن. original باید عین عبارت پیوسته و یکتای متن با همان اعداد و علائم باشد. اگر selection موجود است، همان بخش را در اولویت بگذار. در replacement اعداد، استنادها، قیدهای عدم قطعیت، نفی و لحن نویسنده را حفظ کن. دلیل کوتاه بنویس. اگر لازم نیست آرایه خالی بده.
+۳. برای تصویر، متناسب با موضوع از جوانه میان تپه‌ها (growth)، پل بین دو کرانه (bridge)، سنگ‌های متعادل (balance) و طلوع کوهستان (horizon) و یک پالت سبز، نیلی یا آجری انتخاب کن. در alt فقط تصویر انتخابی را توصیف کن. در brief ایده بصری و دلیل و محل درج را بنویس. anchor عین یک جمله کوتاه و یکتا از پاراگرافی باشد که تصویر پس از آن قرار می‌گیرد.
+۴. فقط برای داده‌های صریح، هم‌مقیاس و قابل مقایسه، نمودار میله‌ای یا برای روند زمانی نمودار خطی پیشنهاد کن. برای هر نقطه یک شاهد کوتاه عین متن در evidence و label و value عین برچسب و عدد همان شاهد بدون واحد بیاور. تاریخ، شماره ارجاع، مثال فرضی و اعداد نامرتبط داده نیستند. تبدیل یا محاسبه نکن. واحد را در unit و جمله محل درج را در anchor بیاور. اگر حداقل دو مقدار واقعی نداری points را خالی بگذار و در reason بگو چه داده و منبعی باید تهیه شود یا چرا تصویر کافی است. ${GUARD}`;
 
 async function gemini(system: string, user: string, schema: object, model = MODEL, timeout = 90000) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -87,6 +108,10 @@ async function withFallback(system: string, user: string, schema: object) {
   const article = schema === articleSchema;
   async function run(model: string, timeout: number) {
     const result = await gemini(system, user, schema, model, timeout);
+    if (!article && (!Array.isArray(result?.titles) || !result.titles.length || !result.meta_description ||
+        !Array.isArray(result.edits) || !result.artwork || !Array.isArray(result.chart?.points))) {
+      throw new SyntaxError('invalid_assist');
+    }
     if (article && (!Array.isArray(result?.flags) || !Number.isInteger(result.overall_score) ||
         !['pass', 'review', 'reject'].includes(result.decision) || !result.summary_fa ||
         !result.scores || !Array.isArray(result.suggestions_fa) ||
@@ -107,7 +132,7 @@ async function withFallback(system: string, user: string, schema: object) {
 }
 
 const clamp = (n: unknown) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
-const wrap = (o: unknown) => `<untrusted>\n${JSON.stringify(o)}\n</untrusted>`;
+const wrap = (o: unknown) => `<untrusted>\n${JSON.stringify(o).replace(/</g, '\\u003c')}\n</untrusted>`;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders(req) });
@@ -117,7 +142,7 @@ Deno.serve(async (req) => {
   const uid = auth?.user?.id;
   if (!uid) return json(req, { error: 'unauthorized' }, 401);
 
-  let body: { mode?: string; id?: string };
+  let body: { mode?: string; id?: string; selection?: string };
   try { body = await req.json(); } catch { return json(req, { error: 'bad_request' }, 400); }
   const id = String(body.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return json(req, { error: 'bad_request' }, 400);
@@ -143,7 +168,9 @@ Deno.serve(async (req) => {
     if (body.mode === 'assist') {
       const { data: input, error } = await db.rpc('article_ai_assist_input', { p_id: id, p_uid: uid });
       if (error) return json(req, { error: error.message }, error.message.includes('quota') ? 429 : 403);
-      const { result: r } = await withFallback(`تو متخصص سئوی محتوای سلامت روان فارسی هستی. برای مقاله زیر ۳ عنوان جذاب و دقیق (حداکثر ۶۰ نویسه، بدون اغراق و کلیک‌بیت)، توضیح متا (۱۲۰ تا ۱۵۵ نویسه)، کلمه کلیدی اصلی، خلاصه ۲ جمله‌ای، حداکثر ۶ برچسب و نکات بهبود سئو و خوانایی پیشنهاد بده. ${GUARD}`, wrap(input), seoSchema);
+      const selected = typeof body.selection === 'string' ? body.selection.trim().slice(0, 900) : '';
+      const selection = selected && input.content_text.includes(selected) ? selected : undefined;
+      const { result: r } = await withFallback(ASSIST_PROMPT, wrap({ ...input, selection }), assistSchema);
       return json(req, { ...r, remaining: input.remaining });
     }
     if (body.mode === 'comment') {
@@ -156,7 +183,7 @@ Deno.serve(async (req) => {
     }
     return json(req, { error: 'bad_request' }, 400);
   } catch (e) {
-    console.error('article-review', body.mode, id, String(e));
+    console.error('article-review', body.mode, e instanceof Error ? e.name : 'request_failed');
     return json(req, { outcome: 'manual', reason: 'ai_failed' }); // item stays in the manual queue
   }
 });

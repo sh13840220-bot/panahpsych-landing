@@ -7,6 +7,7 @@ interface RouteSeoConfig {
   canonicalPath: string;
   noindex?: boolean;
   breadcrumbName?: string;
+  imageAlt?: string;
   parentBreadcrumb?: { name: string; path: string };
 }
 
@@ -310,7 +311,7 @@ export function RouteSeo() {
   useEffect(() => {
     const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
     // Article detail/author/category/editor pages set their own SEO via applySeo().
-    if (normalizedPath.startsWith('/articles/')) return;
+    if (normalizedPath === '/articles' || normalizedPath.startsWith('/articles/')) return;
     const isPrivatePsychologistRoute = normalizedPath.startsWith('/ravanshenas/');
     const config: RouteSeoConfig = isPrivatePsychologistRoute
       ? {
@@ -344,6 +345,15 @@ export function applySeo(config: RouteSeoConfig, image = DEFAULT_IMAGE, extraJso
     );
     upsertCanonical(canonicalUrl);
 
+    // React takes ownership of article metadata after the server-rendered first response.
+    document.head.querySelectorAll('script[data-article-ld],meta[property^="article:"]').forEach(node => node.remove());
+    const posting = extraJsonLd as { '@type'?: string; datePublished?: string; dateModified?: string } | undefined;
+    const isPost = posting?.['@type'] === 'BlogPosting';
+    upsertMeta('property', 'og:type', isPost ? 'article' : 'website');
+    if (isPost && posting.datePublished) upsertMeta('property','article:published_time',posting.datePublished);
+    if (isPost && posting.dateModified) upsertMeta('property','article:modified_time',posting.dateModified);
+    upsertMeta('property','og:image:alt',config.imageAlt || (image === DEFAULT_IMAGE ? 'نشان پناه' : config.title));
+    upsertMeta('name','twitter:image:alt',config.imageAlt || (image === DEFAULT_IMAGE ? 'نشان پناه' : config.title));
     upsertMeta('property', 'og:title', config.title);
     upsertMeta('property', 'og:description', config.description);
     upsertMeta('property', 'og:url', canonicalUrl);

@@ -140,9 +140,10 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
 }
 
 /** Fire-and-forget AI review; failures leave the item in the owner's manual queue. */
-export async function aiReview(mode: 'article' | 'comment' | 'assist', id: string) {
+export async function aiReview(mode: 'article' | 'comment' | 'assist', id: string, selection?: string) {
   const { supabase } = await import('./supabase');
-  const { data, error } = await supabase.functions.invoke('article-review', { body: { mode, id } });
+  const { data, error } = await supabase.functions.invoke('article-review', { body: { mode, id, selection } });
+  if (mode === 'assist' && error?.context?.status === 429) throw new Error('quota_exceeded');
   if (error) throw error;
   return data;
 }
@@ -216,6 +217,8 @@ const ERRORS: Record<string, string> = {
   image_type: 'فقط تصاویر JPG، PNG، WebP یا AVIF مجاز است.',
   image_size: 'حجم تصویر باید کمتر از ۳ مگابایت باشد.',
   quota_exceeded: 'سهمیه روزانه دستیار هوشمند تمام شده است.',
+  ai_not_configured: 'دستیار هنوز فعال نشده است. می‌توانید از ابزارهای دستی استفاده کنید.',
+  ai_failed: 'دریافت پیشنهاد ممکن نشد. متن شما تغییری نکرد. دوباره تلاش کنید.',
   not_found: 'مورد درخواستی پیدا نشد.',
 };
 export const errorText = (e: unknown) => {
