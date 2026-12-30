@@ -17,14 +17,13 @@ export function HomeHero({
   assessments?: LinkEvents;
   showAssessments?: boolean;
 }) {
-  const assets = typeof document === 'undefined' ? '' : document.documentElement.dataset.assets || '';
   return (
     <section className="home-hero" aria-labelledby="home-title">
       <picture aria-hidden="true">
-        <source media="(max-width: 760px)" srcSet={assets + '/landing/panah-mobile.avif'} />
+        <source media="(max-width: 760px)" srcSet="/landing/panah-mobile.avif" />
         <img
-          src={assets + '/landing/panah.avif'}
-          srcSet={assets + '/landing/panah-small.avif 1440w, ' + assets + '/landing/panah.avif 1680w'}
+          src="/landing/panah.avif"
+          srcSet="/landing/panah-small.avif 1440w, /landing/panah.avif 1680w"
           sizes="100vw"
           width="1680"
           height="646"

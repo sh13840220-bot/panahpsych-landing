@@ -1,4 +1,3 @@
-import { assetDelivery } from './assetDelivery';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -9,13 +8,7 @@ import { HomeHero } from './src/components/HomeHero';
 
 export default defineConfig(() => {
   return {
-    experimental: {
-      renderBuiltUrl(filename, { hostType }) {
-        return hostType === 'html' ? '/' + filename : { relative: true };
-      },
-    },
     plugins: [
-      assetDelivery('panahpsych-landing', ['panahpsych.ir', 'www.panahpsych.ir'], ['CollaborationPage', 'TherapistIntake', 'ArticlesPage', 'PsychologyTestsPage']),
       react(),
       tailwindcss(),
       {
