@@ -40,7 +40,7 @@ export function PushNotificationPrompt() {
   return (
     <aside
       aria-label="فعال‌سازی اعلان‌های پناه"
-      className="fixed bottom-4 start-4 z-40 max-w-sm rounded-[var(--pnh-radius-lg)] border border-[var(--pnh-border)] bg-[var(--pnh-surface)]/95 backdrop-blur-md p-4 shadow-[var(--pnh-shadow-lg)]"
+      className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] inset-x-4 sm:bottom-[calc(24px+env(safe-area-inset-bottom))] sm:left-[calc(24px+env(safe-area-inset-left))] sm:right-auto sm:max-w-sm z-40 rounded-[var(--pnh-radius-lg)] border border-[var(--pnh-border)] bg-[var(--pnh-surface)]/95 backdrop-blur-md p-4 shadow-[var(--pnh-shadow-lg)]"
     >
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-full bg-[var(--pnh-primary)]/15 text-[var(--pnh-primary-text)] flex items-center justify-center shrink-0">

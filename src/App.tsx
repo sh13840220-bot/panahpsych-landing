@@ -6,6 +6,7 @@ import { Footer } from './components/Footer';
 import { RouteSeo } from './components/RouteSeo';
 import { ScrollProgress } from './components/ScrollProgress';
 import { ScrollToTop } from './components/ScrollToTop';
+import { FloatingSupportWidget } from './components/FloatingSupportWidget';
 import { HomePage } from './pages/HomePage';
 import { ClientsSoonPage } from './pages/ClientsSoonPage';
 import { useAuth } from './context/AuthContext';
@@ -210,6 +211,7 @@ export default function App() {
       {footer.show && <Footer isShort={footer.isShort} showPushPrompt={footer.showPushPrompt} />}
       </SiteDisplay>
       <ScrollToTop />
+      <FloatingSupportWidget />
     </>
   );
 }
