@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug, Bell } from 'lucide-react';
 import { Container } from '../ui/Layout';
 import digipayLogo from '../assets/images/digipay-logo.webp';
+import blubankLogo from '../assets/images/blubank-logo.webp';
 import telegramLogo from '../assets/images/telegram.svg';
 import baleLogo from '../assets/images/bale.svg';
 import googleLogo from '../assets/images/google-logo.svg';
@@ -335,7 +336,7 @@ export const Footer = React.memo(function Footer({
                 className="object-contain"
               />
               <img
-                src="/blubank-logo.webp"
+                src={blubankLogo}
                 alt="پرداخت با بلو"
                 width={84}
                 height={84}

@@ -15,9 +15,6 @@
 /logo.webp
   Cache-Control: public, max-age=2592000
 
-/blubank-logo.webp
-  Cache-Control: public, max-age=2592000
-
 /enamad-mark.svg
   Cache-Control: public, max-age=2592000
 
