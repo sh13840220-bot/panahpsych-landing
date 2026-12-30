@@ -239,7 +239,8 @@ export function scheduleIdleSectionWarmup(): void {
   }
 
   const runQueue = async () => {
-    if (location.pathname === '/collaboration') {
+    const startPath = location.pathname;
+    if (startPath === '/collaboration') {
       if (new URLSearchParams(location.search).get('apply') !== '1') {
         await prefetchChunk('TherapistIntake');
       }
@@ -247,27 +248,25 @@ export function scheduleIdleSectionWarmup(): void {
     }
 
     const loggedIn = hasStoredSupabaseSession();
-    const tasks: Array<() => Promise<void> | void> = [
+    const tasks: Array<() => Promise<void>> = [
       () => prefetchChunk('CollaborationPage'),
+      () => prefetchChunk('TherapistIntake'),
       () => prefetchChunk('PsychologyTestsPage'),
       () => prefetchChunk('ArticlesPage'),
-      () => prefetchArticlesPublicData(),
-      () => prefetchChunk('Surveys'),
-      () => { if (!loggedIn) prefetchSurveysPublicData(); },
       () => prefetchChunk('Workshops'),
-      () => { if (!loggedIn) prefetchWorkshopsPublicData(); },
-      () => prefetchChunk('TherapistIntake'),
+      () => prefetchChunk('Surveys'),
       () => (loggedIn ? prefetchChunk('BookingFlow') : prefetchChunk('AuthSoonPage')),
     ];
 
     for (const task of tasks) {
-      if (document.hidden) return;
+      if (document.hidden || location.pathname !== startPath) return;
       try {
         await task();
       } catch {
         // ignore transient background prefetch errors
       }
-      await new Promise((resolve) => window.setTimeout(resolve, 180));
+      if (document.hidden || location.pathname !== startPath) return;
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
     }
   };
 
