@@ -20,19 +20,6 @@
     <link rel="canonical" href="https://panahpsych.ir/" />
     <script>
       const panahHomeVisit = location.pathname === '/' && !location.search && !location.hash;
-      if (panahHomeVisit) {
-        const cover = document.createElement('link');
-        cover.rel = 'preload';
-        cover.as = 'image';
-        cover.fetchPriority = 'high';
-        if (matchMedia('(max-width: 760px)').matches) {
-          cover.href = '/landing/panah-mobile.avif';
-        } else {
-          cover.imageSrcset = '/landing/panah-small.avif 1440w, /landing/panah.avif 1680w';
-          cover.imageSizes = '100vw';
-        }
-        document.head.append(cover);
-      }
     </script>
     <link rel="preconnect" href="https://acacyggmexbcbuggzwba.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://acacyggmexbcbuggzwba.supabase.co" />
@@ -301,7 +288,8 @@
     <script>
       // Only show the public intro on a plain home visit. Leave return links and deep links alone.
       const intro = document.getElementById('home-intro');
-      if (panahHomeVisit && intro.content.querySelector('h1')) {
+      const showingHeroIntro = Boolean(panahHomeVisit && intro.content.querySelector('h1'));
+      if (showingHeroIntro) {
         try {
           document.body.classList.toggle('dark-mode', localStorage.getItem('panah-theme') === 'dark');
         } catch (_) {}
@@ -315,7 +303,7 @@
           document.getElementById('pnh-boot').hidden = false;
           el.style.display = 'flex';
         }
-      }, 10000);
+      }, showingHeroIntro ? 25000 : 18000);
     </script>
     <noscript>
       <main dir="rtl" style="max-width:720px;margin:40px auto;padding:24px;font-family:Tahoma,sans-serif;line-height:1.9">

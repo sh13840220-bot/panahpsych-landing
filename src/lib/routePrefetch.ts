@@ -2,17 +2,47 @@ import React, { lazy } from 'react';
 import { hasStoredSupabaseSession } from '../context/AuthContext';
 import { fetchPublicCached } from './publicCache';
 
-export async function withChunkRetry<T>(loader: () => Promise<T>, retries = 2): Promise<T> {
+const CHUNK_RELOAD_KEY = 'pnh_chunk_reload_at';
+const CHUNK_RELOAD_COOLDOWN_MS = 30_000;
+
+export function isChunkLoadError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Loading chunk|MIME type/i.test(
+    msg,
+  );
+}
+
+export function recoverFromStaleChunk(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+    if (Date.now() - last < CHUNK_RELOAD_COOLDOWN_MS) {
+      return false;
+    }
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    // Proceed even if sessionStorage is unavailable
+  }
+  window.location.reload();
+  return true;
+}
+
+export async function withChunkRetry<T>(loader: () => Promise<T>, retries = 3): Promise<T> {
   let lastError: unknown;
+  const delays = [450, 1100, 2200];
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       return await loader();
     } catch (err) {
       lastError = err;
       if (attempt < retries) {
-        await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 300 : 800));
+        await new Promise((resolve) => window.setTimeout(resolve, delays[attempt] ?? 2200));
       }
     }
+  }
+  if (isChunkLoadError(lastError) && recoverFromStaleChunk()) {
+    // Hold promise pending briefly while the browser reloads fresh HTML/assets
+    return new Promise<T>(() => {});
   }
   throw lastError;
 }
@@ -20,7 +50,7 @@ export async function withChunkRetry<T>(loader: () => Promise<T>, retries = 2): 
 export function lazyRoute<T extends React.ComponentType<any>>(
   loader: () => Promise<{ default: T }>,
 ) {
-  return lazy(() => withChunkRetry(loader, 2));
+  return lazy(() => withChunkRetry(loader, 3));
 }
 
 function prefetchArticlesPublicData(): void {
@@ -223,9 +253,9 @@ export function prefetchRoute(rawPath: string): void {
 let idleWarmupScheduled = false;
 
 /**
- * Sequentially warms core section chunks one-by-one strictly after window.load
- * so it never bursts parallel connections or competes with active navigation,
- * while making clicks/taps on desktop and mobile feel instant.
+ * Avoids saturating narrow connections with multi-chunk background downloads on /.
+ * Links still prefetch on intent (hover/focus/touch via bindPrefetch), and /collaboration
+ * warms only its immediate next step (TherapistIntake) after load settles.
  */
 export function scheduleIdleSectionWarmup(): void {
   if (idleWarmupScheduled || typeof window === 'undefined') return;
@@ -239,50 +269,24 @@ export function scheduleIdleSectionWarmup(): void {
   }
 
   const runQueue = async () => {
-    const startPath = location.pathname;
-    if (startPath === '/collaboration') {
-      if (new URLSearchParams(location.search).get('apply') !== '1') {
-        await prefetchChunk('TherapistIntake');
-      }
-      return;
-    }
-
-    const loggedIn = hasStoredSupabaseSession();
-    const tasks: Array<() => Promise<void>> = [
-      () => prefetchChunk('CollaborationPage'),
-      () => prefetchChunk('TherapistIntake'),
-      () => prefetchChunk('PsychologyTestsPage'),
-      () => prefetchChunk('ArticlesPage'),
-      () => prefetchChunk('Workshops'),
-      () => prefetchChunk('Surveys'),
-      () => (loggedIn ? prefetchChunk('BookingFlow') : prefetchChunk('AuthSoonPage')),
-    ];
-
-    for (const task of tasks) {
-      if (document.hidden || location.pathname !== startPath) return;
-      try {
-        await task();
-      } catch {
-        // ignore transient background prefetch errors
-      }
-      if (document.hidden || location.pathname !== startPath) return;
-      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    if (document.hidden) return;
+    if (location.pathname === '/collaboration' && new URLSearchParams(location.search).get('apply') !== '1') {
+      await prefetchChunk('TherapistIntake');
     }
   };
 
-  const delayMs = location.pathname === '/collaboration' ? 400 : 1400;
   const kick = () => {
     if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(() => void runQueue(), { timeout: 1500 });
+      window.requestIdleCallback(() => void runQueue(), { timeout: 2500 });
     } else {
-      window.setTimeout(() => void runQueue(), 300);
+      window.setTimeout(() => void runQueue(), 800);
     }
   };
 
   if (document.readyState === 'complete') {
-    window.setTimeout(kick, delayMs);
+    window.setTimeout(kick, 1000);
   } else {
-    window.addEventListener('load', () => window.setTimeout(kick, delayMs), { once: true });
+    window.addEventListener('load', () => window.setTimeout(kick, 1000), { once: true });
   }
 }
 

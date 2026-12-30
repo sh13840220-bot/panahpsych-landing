@@ -4,6 +4,7 @@
 @import "./styles/quiz.css";
 
 /* ============ Abar Font Family Definitions (Self-Hosted WOFF2 + WOFF) ============ */
+/* Consolidate bold weights (600-900) to Bold face so initial page load downloads 2 font files instead of 5+ on narrow Iranian pipes. */
 @font-face {
   font-family: 'AbarLow';
   font-style: normal;
@@ -18,8 +19,8 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/AbarLow-SemiBold.woff2') format('woff2'),
-       url('/fonts/AbarLow-SemiBold.woff') format('woff');
+  src: url('/fonts/AbarLow-Bold.woff2') format('woff2'),
+       url('/fonts/AbarLow-Bold.woff') format('woff');
 }
 
 @font-face {
@@ -36,8 +37,8 @@
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url('/fonts/AbarLow-ExtraBold.woff2') format('woff2'),
-       url('/fonts/AbarLow-ExtraBold.woff') format('woff');
+  src: url('/fonts/AbarLow-Bold.woff2') format('woff2'),
+       url('/fonts/AbarLow-Bold.woff') format('woff');
 }
 
 @font-face {
@@ -45,8 +46,8 @@
   font-style: normal;
   font-weight: 900;
   font-display: swap;
-  src: url('/fonts/AbarLow-Black.woff2') format('woff2'),
-       url('/fonts/AbarLow-Black.woff') format('woff');
+  src: url('/fonts/AbarLow-Bold.woff2') format('woff2'),
+       url('/fonts/AbarLow-Bold.woff') format('woff');
 }
 
 @font-face {
@@ -63,8 +64,8 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/AbarMid-SemiBold.woff2') format('woff2'),
-       url('/fonts/AbarMid-SemiBold.woff') format('woff');
+  src: url('/fonts/AbarMid-Bold.woff2') format('woff2'),
+       url('/fonts/AbarMid-Bold.woff') format('woff');
 }
 
 @font-face {
@@ -81,8 +82,8 @@
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url('/fonts/AbarMid-ExtraBold.woff2') format('woff2'),
-       url('/fonts/AbarMid-ExtraBold.woff') format('woff');
+  src: url('/fonts/AbarMid-Bold.woff2') format('woff2'),
+       url('/fonts/AbarMid-Bold.woff') format('woff');
 }
 
 @font-face {
@@ -90,8 +91,8 @@
   font-style: normal;
   font-weight: 900;
   font-display: swap;
-  src: url('/fonts/AbarMid-Black.woff2') format('woff2'),
-       url('/fonts/AbarMid-Black.woff') format('woff');
+  src: url('/fonts/AbarMid-Bold.woff2') format('woff2'),
+       url('/fonts/AbarMid-Bold.woff') format('woff');
 }
 
 html, body {
