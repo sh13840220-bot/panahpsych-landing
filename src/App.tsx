@@ -1,5 +1,5 @@
 import { SiteDisplay } from './SiteDisplay';
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -9,35 +9,70 @@ import { ScrollToTop } from './components/ScrollToTop';
 import { HomePage } from './pages/HomePage';
 import { ClientsSoonPage } from './pages/ClientsSoonPage';
 import { useAuth } from './context/AuthContext';
-import { routeLoaders, scheduleIdleSectionWarmup } from './lib/routePrefetch';
+import { lazyRoute, routeLoaders, scheduleIdleSectionWarmup } from './lib/routePrefetch';
 
-const Workshops = lazy(routeLoaders.Workshops);
-const Surveys = lazy(routeLoaders.Surveys);
-const DashboardPage = lazy(routeLoaders.DashboardPage);
-const CollaborationPage = lazy(routeLoaders.CollaborationPage);
-const TherapistIntake = lazy(routeLoaders.TherapistIntake);
-const PsychologyTestsPage = lazy(routeLoaders.PsychologyTestsPage);
-const Dass21QuizPage = lazy(routeLoaders.Dass21QuizPage);
-const Gad7QuizPage = lazy(routeLoaders.Gad7QuizPage);
-const RosenbergQuizPage = lazy(routeLoaders.RosenbergQuizPage);
-const Bdi2QuizPage = lazy(routeLoaders.Bdi2QuizPage);
-const MbtiQuizPage = lazy(routeLoaders.MbtiQuizPage);
-const NeoFfiQuizPage = lazy(routeLoaders.NeoFfiQuizPage);
-const CfiQuizPage = lazy(routeLoaders.CfiQuizPage);
-const BarOnQuizPage = lazy(routeLoaders.BarOnQuizPage);
-const BaiQuizPage = lazy(routeLoaders.BaiQuizPage);
-const Scl90QuizPage = lazy(routeLoaders.Scl90QuizPage);
-const NeoQuizPage = lazy(routeLoaders.NeoQuizPage);
-const ArticlesPage = lazy(routeLoaders.ArticlesPage);
-const ArticlePage = lazy(routeLoaders.ArticlePage);
-const ArticleEditorPage = lazy(routeLoaders.ArticleEditorPage);
-const MyArticlesPage = lazy(routeLoaders.MyArticlesPage);
-const AuthSoonPage = lazy(routeLoaders.AuthSoonPage);
-const AssessmentResultsPage = lazy(routeLoaders.AssessmentResultsPage);
-const PsychologistLogin = lazy(routeLoaders.PsychologistLogin);
-const PsychologistChangePassword = lazy(routeLoaders.PsychologistChangePassword);
-const PsychologistDashboard = lazy(routeLoaders.PsychologistDashboard);
-const PsychologistProtectedRoute = lazy(routeLoaders.PsychologistProtectedRoute);
+const Workshops = lazyRoute(routeLoaders.Workshops);
+const Surveys = lazyRoute(routeLoaders.Surveys);
+const DashboardPage = lazyRoute(routeLoaders.DashboardPage);
+const CollaborationPage = lazyRoute(routeLoaders.CollaborationPage);
+const TherapistIntake = lazyRoute(routeLoaders.TherapistIntake);
+const PsychologyTestsPage = lazyRoute(routeLoaders.PsychologyTestsPage);
+const Dass21QuizPage = lazyRoute(routeLoaders.Dass21QuizPage);
+const Gad7QuizPage = lazyRoute(routeLoaders.Gad7QuizPage);
+const RosenbergQuizPage = lazyRoute(routeLoaders.RosenbergQuizPage);
+const Bdi2QuizPage = lazyRoute(routeLoaders.Bdi2QuizPage);
+const MbtiQuizPage = lazyRoute(routeLoaders.MbtiQuizPage);
+const NeoFfiQuizPage = lazyRoute(routeLoaders.NeoFfiQuizPage);
+const CfiQuizPage = lazyRoute(routeLoaders.CfiQuizPage);
+const BarOnQuizPage = lazyRoute(routeLoaders.BarOnQuizPage);
+const BaiQuizPage = lazyRoute(routeLoaders.BaiQuizPage);
+const Scl90QuizPage = lazyRoute(routeLoaders.Scl90QuizPage);
+const NeoQuizPage = lazyRoute(routeLoaders.NeoQuizPage);
+const ArticlesPage = lazyRoute(routeLoaders.ArticlesPage);
+const ArticlePage = lazyRoute(routeLoaders.ArticlePage);
+const ArticleEditorPage = lazyRoute(routeLoaders.ArticleEditorPage);
+const MyArticlesPage = lazyRoute(routeLoaders.MyArticlesPage);
+const AuthSoonPage = lazyRoute(routeLoaders.AuthSoonPage);
+const AssessmentResultsPage = lazyRoute(routeLoaders.AssessmentResultsPage);
+const PsychologistLogin = lazyRoute(routeLoaders.PsychologistLogin);
+const PsychologistChangePassword = lazyRoute(routeLoaders.PsychologistChangePassword);
+const PsychologistDashboard = lazyRoute(routeLoaders.PsychologistDashboard);
+const PsychologistProtectedRoute = lazyRoute(routeLoaders.PsychologistProtectedRoute);
+
+class RouteErrorBoundary extends React.Component {
+  declare props: { children: React.ReactNode };
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main
+          dir="rtl"
+          className="min-h-[60vh] flex items-center justify-center pt-[120px] px-4"
+        >
+          <section className="max-w-md w-full rounded-[var(--pnh-radius-lg)] border border-[var(--pnh-border)] bg-[var(--pnh-surface)] p-6 text-center space-y-4">
+            <h1 className="text-lg font-bold text-[var(--pnh-text)]">
+              بارگذاری این بخش با اختلال شبکه مواجه شد
+            </h1>
+            <p className="text-sm text-[var(--pnh-text-muted)]">
+              لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.
+            </p>
+            <button
+              type="button"
+              onClick={() => location.reload()}
+              className="inline-flex items-center justify-center min-h-[42px] px-5 py-2 rounded-[var(--pnh-radius-pill)] bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] text-sm font-bold cursor-pointer"
+            >
+              تلاش مجدد
+            </button>
+          </section>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function RouteFallback() {
   const [slow, setSlow] = React.useState(false);
@@ -115,6 +150,7 @@ export default function App() {
       <ScrollProgress />
       <Header />
       <SiteDisplay>
+      <RouteErrorBoundary key={pathname + search}>
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/booking" element={<ClientsSoonPage />} />
@@ -170,6 +206,7 @@ export default function App() {
         />
       </Routes>
       </Suspense>
+      </RouteErrorBoundary>
       {footer.show && <Footer isShort={footer.isShort} showPushPrompt={footer.showPushPrompt} />}
       </SiteDisplay>
       <ScrollToTop />
