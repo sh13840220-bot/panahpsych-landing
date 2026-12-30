@@ -14,10 +14,13 @@ export function PushNotificationPrompt() {
   useEffect(() => {
     if (!isPushSupported()) return;
     if (Notification.permission !== 'default') return;
-    if (localStorage.getItem(DISMISS_KEY) === '1') return;
+    try {
+      if (localStorage.getItem(DISMISS_KEY) === '1') return;
+    } catch {
+      return;
+    }
 
-    const timer = window.setTimeout(() => setVisible(true), 4000);
-    return () => window.clearTimeout(timer);
+    setVisible(true);
   }, []);
 
   if (!visible) return null;

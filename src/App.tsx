@@ -8,9 +8,10 @@ import { ScrollProgress } from './components/ScrollProgress';
 import { ScrollToTop } from './components/ScrollToTop';
 import { FloatingSupportWidget } from './components/FloatingSupportWidget';
 import { HomePage } from './pages/HomePage';
-import { ClientsSoonPage } from './pages/ClientsSoonPage';
 import { useAuth } from './context/AuthContext';
 import { lazyRoute, routeLoaders, scheduleIdleSectionWarmup } from './lib/routePrefetch';
+
+const ClientsSoonPage = lazyRoute(routeLoaders.ClientsSoonPage);
 
 const Workshops = lazyRoute(routeLoaders.Workshops);
 const Surveys = lazyRoute(routeLoaders.Surveys);

@@ -1,5 +1,5 @@
-/* Landing typography uses the two preloaded Abar faces, including navigation and footer. */
-#root:has(> .panah-home) > :is(header, footer) :is(.font-semibold, .font-bold, .font-extrabold),
+/* Landing typography uses two Abar faces (AbarLow 400 + AbarMid 700) to avoid a 3rd font download on weak networks. */
+#root:has(> .panah-home) :is(.font-semibold, .font-bold, .font-extrabold, .font-black, strong, b),
 .panah-home :is(h1, h2, h3, summary, button, .home-kicker, .home-actions a, .home-service span, .home-faq a) {
   font-family: var(--pnh-font-display);
   font-weight: 700;

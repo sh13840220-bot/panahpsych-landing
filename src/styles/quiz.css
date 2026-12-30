@@ -539,3 +539,64 @@
     box-shadow: none !important;
   }
 }
+
+/* ============ Dark Mode Smart Analysis Overrides ============ */
+body.dark-mode .smart-analysis-container {
+  background: #68635B !important;
+  border-color: #716C64 !important;
+  color: #F8F5EF !important;
+}
+
+body.dark-mode .smart-analysis-container h2,
+body.dark-mode .smart-analysis-container h3,
+body.dark-mode .smart-analysis-container h4 {
+  color: #F8F5EF !important;
+}
+
+body.dark-mode .smart-analysis-container p,
+body.dark-mode .smart-analysis-container li,
+body.dark-mode .smart-analysis-container span {
+  color: #D8D2C8 !important;
+}
+
+body.dark-mode .smart-analysis-container > div:first-child span:first-child {
+  background: #A3B69A !important;
+  color: #47443E !important;
+}
+
+body.dark-mode .smart-analysis-container > div:first-child span:last-child {
+  background: #514E47 !important;
+  border-color: #A3B69A !important;
+  color: #A3B69A !important;
+}
+
+body.dark-mode .smart-tab-nav {
+  border-bottom-color: #716C64 !important;
+}
+
+body.dark-mode .smart-tab-nav button {
+  background: #514E47 !important;
+  color: #D8D2C8 !important;
+}
+
+body.dark-mode .smart-tab-nav button.active {
+  background: #A3B69A !important;
+  color: #47443E !important;
+}
+
+body.dark-mode .smart-recommendation-card,
+body.dark-mode .smart-exercise-section {
+  background: #514E47 !important;
+  border-color: #716C64 !important;
+  color: #F8F5EF !important;
+}
+
+body.dark-mode .smart-recommendation-card h4,
+body.dark-mode .smart-exercise-section h4 {
+  color: #F8F5EF !important;
+}
+
+body.dark-mode .smart-recommendation-card p,
+body.dark-mode .smart-exercise-section li {
+  color: #D8D2C8 !important;
+}

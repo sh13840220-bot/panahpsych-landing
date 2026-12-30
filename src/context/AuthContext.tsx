@@ -22,6 +22,21 @@ export function hasStoredSupabaseSession(): boolean {
   return false;
 }
 
+function isAuthInteractionRoute(pathname: string): boolean {
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
+  return (
+    p === '/auth-soon' ||
+    p === '/darmangar' ||
+    p === '/booking' ||
+    p === '/dashboard' ||
+    p === '/assessment-results' ||
+    p === '/articles/write' ||
+    p.startsWith('/articles/write/') ||
+    p === '/articles/mine' ||
+    p.startsWith('/ravanshenas/')
+  );
+}
+
 function hasAuthUrlParams(): boolean {
   const hash = window.location.hash;
   const search = window.location.search;
@@ -118,7 +133,7 @@ export function AuthProvider({
     if (initializedRef.current) return;
 
     const needsSessionCheck = hasStoredSupabaseSession() || hasAuthUrlParams();
-    const isHome = pathname === '/' || pathname === '';
+    const needsAuthListener = isAuthInteractionRoute(pathname);
 
     let mounted = true;
 
@@ -173,16 +188,30 @@ export function AuthProvider({
       }
     };
 
+    const onSupabaseInit = () => {
+      void startAuth(false);
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key && /^sb-.*-auth-token$/.test(event.key)) {
+        void startAuth(false);
+      }
+    };
+    window.addEventListener('pnh:supabase-init', onSupabaseInit);
+    window.addEventListener('storage', onStorage);
+
     if (needsSessionCheck) {
       void startAuth(true);
-    } else if (!isHome) {
-      // On any non-home route, attach auth listener silently without blocking page render.
+    } else if (needsAuthListener) {
+      // On auth/account routes, attach auth listener silently without blocking page render.
       void startAuth(false);
     }
-    // Logged-out guests on / skip downloading the 217KB Supabase client until navigating elsewhere.
+    // Logged-out guests on public routes (/, /articles, /collaboration, /assessments, /workshops, /surveys)
+    // skip downloading the 212KB Supabase client until an auth route or interactive action requires it.
 
     return () => {
       mounted = false;
+      window.removeEventListener('pnh:supabase-init', onSupabaseInit);
+      window.removeEventListener('storage', onStorage);
       // A direct link can remount during initialization (including React StrictMode).
       if (!unsubscribeRef.current) initializedRef.current = false;
     };
