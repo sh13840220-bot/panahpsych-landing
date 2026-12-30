@@ -1,6 +1,17 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CheckCircle2, Mail } from 'lucide-react';
 import { clearDraft, loadFiles, readDraft, saveDraft, saveFiles } from '../draft';
 import { hasStoredSupabaseSession } from '../context/AuthContext';
+
+type ReceiptView = {
+  heading: string;
+  summary: string;
+  trackingCode?: string;
+  email?: string;
+  show24hNotice: boolean;
+  showSpamNotice: boolean;
+};
 
 async function getIntakeClient() {
   const { supabase } = await import('../lib/supabase');
@@ -230,6 +241,7 @@ const banks =
     .map((v) => v.split(':'));
 
 export default function TherapistIntake() {
+  const navigate = useNavigate();
   const [s, S] = React.useState(-1);
   const [f, F] = React.useState<Record<string, string>>({});
   const [files, A] = React.useState<Record<string, File>>({});
@@ -237,10 +249,11 @@ export default function TherapistIntake() {
   const [err, E] = React.useState('');
   const [ticket, T] = React.useState('');
   const [open, O] = React.useState(false);
-  const [status, H] = React.useState('');
+  const [receiptView, setReceiptView] = React.useState<ReceiptView | null>(null);
   const [turnstileToken, setTurnstileToken] = React.useState('');
   const [turnstileReset, setTurnstileReset] = React.useState(0);
   const uid = React.useRef('');
+  const accountEmail = React.useRef('');
   const draftKey = React.useRef('');
   const [hint, hintSet] = React.useState('');
   const [ready, readySet] = React.useState(false);
@@ -262,10 +275,14 @@ export default function TherapistIntake() {
         3500,
         session.user,
       );
-      if (verified?.id && verified.email_confirmed_at && !verified.is_anonymous) return verified.id;
+      if (verified?.id && verified.email_confirmed_at && !verified.is_anonymous) {
+        accountEmail.current = (verified.email || session.user.email || '').trim();
+        return verified.id;
+      }
     } catch {
       // Stale/expired session or network blip falls back cleanly to guest intake
     }
+    accountEmail.current = '';
     return '';
   }
 
@@ -385,16 +402,28 @@ export default function TherapistIntake() {
     if (result.error || !result.data) throw Error('intake_call_failed');
     return result.data;
   }
-  function receipt(d: Record<string, unknown>) {
+  function dismissReceipt() {
+    setReceiptView(null);
+    S(-1);
+    E('');
+    window.scrollTo(0, 0);
+    navigate('/collaboration', { replace: true });
+  }
+  function receipt(d: Record<string, unknown>, isFreshSubmit = false) {
+    const registeredEmail = (f.email || accountEmail.current || '').trim();
     if (d.existing) {
       clearDraft(draftKey.current);
       draftKey.current = '';
       A({});
       F({});
       T('');
-      H(
-        'با این نشانی ایمیل قبلاً درخواست همکاری ثبت شده است. برای پیگیری وضعیت یا مشاهده دعوت‌نامه، ایمیل خود را بررسی کنید یا وارد حساب کاربری خود شوید.',
-      );
+      setReceiptView({
+        heading: 'درخواست همکاری شما قبلاً ثبت شده است',
+        summary: 'با این نشانی ایمیل قبلاً درخواست همکاری ثبت شده است.',
+        email: registeredEmail || undefined,
+        show24hNotice: true,
+        showSpamNotice: true,
+      });
       move(5);
       return true;
     }
@@ -404,18 +433,45 @@ export default function TherapistIntake() {
     A({});
     F({});
     T('');
+    const trackingCode = d.receipt.slice(0, 8).toUpperCase();
+    if (isFreshSubmit) {
+      setReceiptView({
+        heading: 'درخواست همکاری شما با موفقیت ثبت شد',
+        summary: 'اطلاعات و مدارک شما دریافت شد و در صف بررسی مدیریت پناه قرار گرفت.',
+        trackingCode,
+        email: registeredEmail || undefined,
+        show24hNotice: true,
+        showSpamNotice: true,
+      });
+      move(5);
+      return true;
+    }
+    const isPendingReview =
+      !d.approved &&
+      !d.signed &&
+      d.phase !== 'signed' &&
+      d.phase !== 'rejected' &&
+      d.phase !== 'correction' &&
+      !d.sent;
     const statusLabel = d.approved
-      ? 'تأیید نهایی شد'
+      ? 'درخواست و قرارداد همکاری شما تأیید نهایی شده است.'
       : d.signed || d.phase === 'signed'
-        ? 'قرارداد ثبت شد و در انتظار تأیید نهایی مدیریت است'
+        ? 'قرارداد ثبت شد و در انتظار تأیید نهایی مدیریت پناه است.'
         : d.phase === 'rejected'
-          ? 'پذیرفته نشد'
+          ? 'درخواست همکاری شما پذیرفته نشد. جزئیات از طریق ایمیل ثبت‌شده ارسال شده است.'
           : d.phase === 'correction'
-            ? 'نیاز به اصلاح مدارک، ایمیل را بررسی کنید'
+            ? 'درخواست شما نیاز به اصلاح مدارک دارد. لطفاً ایمیل ثبت‌شده خود را بررسی کنید.'
             : d.sent
-              ? 'دعوت‌نامه قرارداد ارسال شد، ایمیل خود را بررسی کنید'
-              : 'در انتظار بررسی مدارک توسط مدیریت پناه';
-    H(`${statusLabel} • کد پیگیری ${d.receipt.slice(0, 8).toUpperCase()}`);
+              ? 'دعوت‌نامه قرارداد به ایمیل ثبت‌شده شما ارسال شده است.'
+              : 'درخواست شما در انتظار بررسی مدارک توسط مدیریت پناه است.';
+    setReceiptView({
+      heading: isPendingReview ? 'درخواست همکاری شما در حال بررسی است' : 'وضعیت درخواست همکاری',
+      summary: statusLabel,
+      trackingCode,
+      email: registeredEmail || undefined,
+      show24hNotice: isPendingReview,
+      showSpamNotice: !d.approved,
+    });
     move(5);
     return true;
   }
@@ -437,6 +493,7 @@ export default function TherapistIntake() {
           return;
         } catch {
           uid.current = '';
+          accountEmail.current = '';
           draftKey.current = keyFor('');
         }
       }
@@ -677,7 +734,7 @@ export default function TherapistIntake() {
             },
       );
       if (s === 1 && TURNSTILE_SITE_KEY) setTurnstileReset((n) => n + 1);
-      if (receipt(d)) return;
+      if (receipt(d, s === 4)) return;
       if (d.captcha) return E('تأیید امنیتی نامعتبر یا منقضی است. لطفاً دوباره تلاش کنید.');
       if (d.fileError) {
         return E('یکی از فایل‌های پیوست نامعتبر است یا حجم آن بیش از ۲ مگابایت است. فایل‌ها را بررسی کنید.');
@@ -708,7 +765,9 @@ export default function TherapistIntake() {
   return (
     <main dir="rtl" className="min-h-screen pt-36 pb-20 px-4 text-[var(--pnh-text)]">
       <section className="mx-auto w-full min-w-0 max-w-xl rounded-[var(--pnh-radius-xl)] border border-[var(--pnh-border)] bg-[var(--pnh-surface)] shadow-[var(--pnh-shadow-sm)] p-5 sm:p-7 space-y-5 leading-8">
-        <h1 className="text-2xl font-bold text-[var(--pnh-text)]">درخواست همکاری با پناه</h1>
+        <h1 className="text-2xl font-bold text-[var(--pnh-text)]">
+          {s === 5 ? 'تأیید ثبت درخواست همکاری' : 'درخواست همکاری با پناه'}
+        </h1>
         {!ready ? (
           <p className="text-[var(--pnh-text-muted)]">در حال بررسی پیش‌نویس…</p>
         ) : s === -1 ? (
@@ -729,12 +788,63 @@ export default function TherapistIntake() {
               </button>
             ))}
           </div>
-        ) : s === 5 ? (
-          <div
-            role="status"
-            className="p-4 rounded-[var(--pnh-radius-md)] border border-[var(--pnh-success-border)] bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] font-semibold"
-          >
-            {status}
+        ) : s === 5 && receiptView ? (
+          <div role="status" aria-live="polite" className="space-y-4">
+            <div className="p-4 sm:p-5 rounded-[var(--pnh-radius-md)] border border-[var(--pnh-success-border)] bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] space-y-2">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-5 h-5 shrink-0 mt-1" aria-hidden="true" />
+                <div className="min-w-0 space-y-1">
+                  <p className="m-0 font-bold text-base leading-7">{receiptView.heading}</p>
+                  <p className="m-0 text-sm font-medium leading-7">{receiptView.summary}</p>
+                  {receiptView.trackingCode && (
+                    <p className="m-0 pt-1 text-xs sm:text-sm font-semibold">
+                      کد پیگیری:{' '}
+                      <bdi dir="ltr" className="font-mono tracking-wider">
+                        {receiptView.trackingCode}
+                      </bdi>
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {(receiptView.show24hNotice || receiptView.showSpamNotice) && (
+              <div className="p-4 sm:p-5 rounded-[var(--pnh-radius-md)] border border-[var(--pnh-warning-border)] bg-[var(--pnh-warning-bg)] text-[var(--pnh-warning)] space-y-2.5 text-sm leading-7">
+                <div className="flex items-start gap-2.5">
+                  <Mail className="w-5 h-5 shrink-0 mt-1" aria-hidden="true" />
+                  <div className="min-w-0 space-y-2">
+                    {receiptView.show24hNotice && (
+                      <p className="m-0 font-semibold">
+                        نتیجه تأیید یا رد درخواست شما حداکثر ظرف ۲۴ ساعت کاری از طریق ایمیل ثبت‌شده
+                        {receiptView.email ? (
+                          <>
+                            {' '}
+                            (<bdi dir="ltr">{receiptView.email}</bdi>)
+                          </>
+                        ) : null}{' '}
+                        اعلام خواهد شد.
+                      </p>
+                    )}
+                    {receiptView.showSpamNotice && (
+                      <p className="m-0 font-medium">
+                        لطفاً علاوه بر صندوق ورودی، پوشه <bdi dir="ltr" className="font-bold">SPAM</bdi> (هرزنامه)
+                        ایمیل خود را نیز حتماً بررسی کنید.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                onClick={dismissReceipt}
+                className={action + ' w-full sm:w-auto text-center pnh-focus-ring'}
+              >
+                متوجه شدم
+              </button>
+            </div>
           </div>
         ) : (
           <>
