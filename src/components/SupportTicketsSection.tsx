@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { MessageSquarePlus, MessagesSquare, RefreshCw, Send } from 'lucide-react';
+import { Download, Image as ImageIcon, MessageSquarePlus, MessagesSquare, RefreshCw, Send } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { SUPPORT_SECTIONS, SUPPORT_SECTION_LABELS, formatPersianBytes, isValidImageDataUrl } from '../lib/supportTicket';
 import {
   Alert,
   Button,
@@ -16,34 +17,115 @@ import {
   type BadgeTone,
 } from '../ui';
 
+export interface TicketAttachmentMeta {
+  id: string;
+  file_name?: string | null;
+  mime_type: string;
+  byte_size: number;
+}
+
 export interface TicketMessage {
   id: string;
   sender_role: 'user' | 'admin';
   body: string;
   created_at: string;
+  attachments?: TicketAttachmentMeta[];
 }
 
 export interface SupportTicket {
   id: string;
+  ticket_code?: string;
   subject: string;
   category: string;
+  source?: string;
   status: 'open' | 'answered' | 'closed';
   created_at: string;
   updated_at: string;
   messages: TicketMessage[];
 }
 
-const CATEGORIES = [
-  { value: 'general', label: 'پشتیبانی عمومی' },
-  { value: 'booking', label: 'رزرو و نوبت‌دهی' },
-  { value: 'payment', label: 'پرداخت و امور مالی' },
-  { value: 'technical', label: 'مشکل فنی' },
-  { value: 'other', label: 'سایر موارد' },
-] as const;
+const CATEGORIES = SUPPORT_SECTIONS;
+const CATEGORY_LABELS: Record<string, string> = SUPPORT_SECTION_LABELS;
 
-const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
-  CATEGORIES.map((c) => [c.value, c.label]),
-);
+function TicketAttachmentItem({ meta }: { meta: TicketAttachmentMeta }) {
+  const [dataUrl, setDataUrl] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setFailed(false);
+      try {
+        const { data, error } = await supabase.rpc('get_my_support_ticket_attachment', {
+          p_attachment_id: meta.id,
+        });
+        if (!active) return;
+        const raw =
+          data && typeof data === 'object' && 'data_url' in data
+            ? String((data as { data_url: unknown }).data_url || '')
+            : '';
+        if (error || !isValidImageDataUrl(raw)) {
+          setFailed(true);
+          return;
+        }
+        setDataUrl(raw);
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [meta.id]);
+
+  const ext = meta.mime_type === 'image/png' ? 'png' : meta.mime_type === 'image/webp' ? 'webp' : 'jpg';
+  const name = meta.file_name || `attachment.${ext}`;
+
+  if (loading) {
+    return (
+      <div className="mt-2 inline-flex items-center gap-2 rounded-[var(--pnh-radius-sm)] border border-[var(--pnh-border)] bg-[var(--pnh-surface-elevated)] px-3 py-2 text-xs text-[var(--pnh-text-muted)]">
+        <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>در حال بارگذاری تصویر پیوست…</span>
+      </div>
+    );
+  }
+  if (failed || !dataUrl) {
+    return (
+      <div className="mt-2 inline-flex items-center gap-2 rounded-[var(--pnh-radius-sm)] border border-[var(--pnh-error-border)] bg-[var(--pnh-error-bg)] px-3 py-2 text-xs text-[var(--pnh-error)]">
+        <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>نمایش تصویر پیوست ممکن نشد.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2.5 space-y-1.5">
+      <img
+        src={dataUrl}
+        alt={name}
+        className="max-h-48 max-w-full rounded-[var(--pnh-radius-sm)] border border-[var(--pnh-border)] bg-white object-contain"
+      />
+      <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--pnh-text-muted)]">
+        <span>
+          {name} · {formatPersianBytes(meta.byte_size)}
+        </span>
+        <a
+          href={dataUrl}
+          download={name}
+          className="inline-flex items-center gap-1 text-[var(--pnh-primary-text)] underline"
+        >
+          <Download className="w-3 h-3" aria-hidden="true" />
+          <span>دانلود</span>
+        </a>
+      </div>
+    </div>
+  );
+}
 
 const STATUS_META: Record<SupportTicket['status'], { label: string; tone: BadgeTone }> = {
   open: { label: 'در انتظار پاسخ', tone: 'pending' },
@@ -94,7 +176,16 @@ export function SupportTicketsSection() {
 
   useEffect(() => {
     void loadTickets();
+    const onCreated = () => void loadTickets();
+    window.addEventListener('panah:ticket-created', onCreated);
+    return () => window.removeEventListener('panah:ticket-created', onCreated);
   }, [loadTickets]);
+
+  useEffect(() => {
+    if (window.location.hash === '#support-tickets') {
+      document.getElementById('support-tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
 
   const activeTicket = tickets.find((t) => t.id === activeId) ?? null;
 
@@ -151,7 +242,7 @@ export function SupportTicketsSection() {
   }
 
   return (
-    <Card variant="glass" padding="lg" className="space-y-5">
+    <Card id="support-tickets" variant="glass" padding="lg" className="space-y-5 scroll-mt-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <MessagesSquare className="w-5 h-5 text-[var(--pnh-primary-text)]" aria-hidden="true" />
@@ -236,7 +327,10 @@ export function SupportTicketsSection() {
                   </p>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--pnh-text-muted)]">
-                  <span>{CATEGORY_LABELS[t.category] || t.category}</span>
+                  <span>
+                    {CATEGORY_LABELS[t.category] || t.category}
+                    {t.ticket_code ? ` · ${t.ticket_code}` : ''}
+                  </span>
                   <span>آخرین بروزرسانی: {formatDateTime(t.updated_at)}</span>
                 </div>
               </button>
@@ -321,9 +415,9 @@ export function SupportTicketsSection() {
         title={activeTicket?.subject ?? ''}
         description={
           activeTicket
-            ? `${CATEGORY_LABELS[activeTicket.category] || activeTicket.category} · ${
-                (STATUS_META[activeTicket.status] ?? STATUS_META.open).label
-              }`
+            ? `${CATEGORY_LABELS[activeTicket.category] || activeTicket.category}${
+                activeTicket.ticket_code ? ` · ${activeTicket.ticket_code}` : ''
+              } · ${(STATUS_META[activeTicket.status] ?? STATUS_META.open).label}`
             : undefined
         }
         closeLabel="بستن"
@@ -354,6 +448,12 @@ export function SupportTicketsSection() {
                     <p className="text-sm text-[var(--pnh-text)] whitespace-pre-wrap leading-relaxed">
                       {m.body}
                     </p>
+                    {Array.isArray(m.attachments) &&
+                      m.attachments.map((att) => (
+                        <React.Fragment key={att.id}>
+                          <TicketAttachmentItem meta={att} />
+                        </React.Fragment>
+                      ))}
                   </div>
                 );
               })}
