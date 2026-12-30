@@ -140,7 +140,6 @@ export function prefetchRoute(rawPath: string): void {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
 
   if (path === '/collaboration' && search?.includes('apply=1')) {
-    prefetchChunk('CollaborationPage');
     prefetchChunk('TherapistIntake');
     return;
   }
@@ -216,6 +215,11 @@ export function scheduleIdleSectionWarmup(): void {
   }
 
   const runQueue = () => {
+    // Avoid queuing unrelated sections and public data behind an active application.
+    if (location.pathname === '/collaboration') {
+      if (new URLSearchParams(location.search).get('apply') !== '1') prefetchChunk('TherapistIntake');
+      return;
+    }
     const loggedIn = hasStoredSupabaseSession();
     const tasks: Array<() => void> = [
       () => prefetchChunk('PsychologyTestsPage'),
@@ -244,7 +248,7 @@ export function scheduleIdleSectionWarmup(): void {
 
     let idx = 0;
     const next = () => {
-      if (idx >= tasks.length) return;
+      if (idx >= tasks.length || document.hidden || location.pathname === '/collaboration') return;
       const fn = tasks[idx++];
       try {
         fn();
@@ -253,7 +257,7 @@ export function scheduleIdleSectionWarmup(): void {
       }
       if (idx < tasks.length) {
         if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(next, { timeout: 1800 });
+          window.setTimeout(() => window.requestIdleCallback(next, { timeout: 1800 }), 750);
         } else {
           window.setTimeout(next, 300);
         }
