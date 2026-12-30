@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -11,11 +12,14 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Reveal, StaggerGrid, StaggerItem } from '../components/Reveal';
-import { bindPrefetch } from '../lib/routePrefetch';
+import { bindPrefetch, prefetchRoute } from '../lib/routePrefetch';
 import CypressTreeAchievements from '../components/CypressTreeAchievements';
 import { Badge, Button, Card, Container, Section } from '../ui';
 
 export function CollaborationPage() {
+  useEffect(() => {
+    prefetchRoute('/collaboration?apply=1');
+  }, []);
   return (
     <>
       <main className="pt-[112px] sm:pt-[132px]">
