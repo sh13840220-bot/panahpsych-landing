@@ -121,8 +121,6 @@ export function AuthProvider({
     const isHome = pathname === '/' || pathname === '';
 
     let mounted = true;
-    let idleTimer: number | null = null;
-    let idleCallbackId: number | null = null;
 
     const startAuth = async (blocking: boolean) => {
       if (initializedRef.current || !mounted) return;
@@ -180,26 +178,11 @@ export function AuthProvider({
     } else if (!isHome) {
       // On any non-home route, attach auth listener silently without blocking page render.
       void startAuth(false);
-    } else {
-      // On landing page as a guest, warm auth listener after idle without impacting initial load.
-      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-      if (!conn?.saveData) {
-        if (typeof window.requestIdleCallback === 'function') {
-          idleCallbackId = window.requestIdleCallback(() => void startAuth(false), { timeout: 2500 });
-        } else {
-          idleTimer = window.setTimeout(() => void startAuth(false), 1800);
-        }
-      }
     }
+    // Logged-out guests on / skip downloading the 217KB Supabase client until navigating elsewhere.
 
     return () => {
       mounted = false;
-      if (idleCallbackId !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleCallbackId);
-      }
-      if (idleTimer !== null) {
-        window.clearTimeout(idleTimer);
-      }
       // A direct link can remount during initialization (including React StrictMode).
       if (!unsubscribeRef.current) initializedRef.current = false;
     };

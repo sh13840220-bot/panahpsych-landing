@@ -380,10 +380,48 @@ ${items.join('\n')}
 </rss>`;
 }
 
+interface ShellBundle {
+  html: string;
+  version: string;
+}
+
+let cachedShellPromise: Promise<ShellBundle> | null = null;
+
+function extractBuildVersion(html: string): string {
+  const match = html.match(/\/assets\/(index-[A-Za-z0-9_-]+\.js)/);
+  return match ? match[1] : 'v1';
+}
+
+async function getShellBundle(request: Request, env: Env): Promise<ShellBundle> {
+  if (!cachedShellPromise) {
+    const shellReq = new Request(new URL('/index.html', request.url), { method: 'GET' });
+    cachedShellPromise = env.ASSETS.fetch(shellReq)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`shell_fetch_${res.status}`);
+        const html = await res.text();
+        return { html, version: extractBuildVersion(html) };
+      })
+      .catch((err) => {
+        cachedShellPromise = null;
+        throw err;
+      });
+  }
+  return cachedShellPromise;
+}
+
 async function getShellHtml(request: Request, env: Env): Promise<string> {
-  const shellReq = new Request(new URL('/index.html', request.url), { method: 'GET' });
-  const res = await env.ASSETS.fetch(shellReq);
-  return await res.text();
+  return (await getShellBundle(request, env)).html;
+}
+
+const STATIC_EXT_RE = /\.(?:js|mjs|cjs|css|map|woff2?|ttf|otf|eot|png|jpe?g|webp|avif|gif|svg|ico|json|xml|txt|webmanifest|pdf|mp3|mp4|webm)$/i;
+
+function isStaticAssetPath(path: string): boolean {
+  return (
+    path.startsWith('/assets/') ||
+    path.startsWith('/fonts/') ||
+    path.startsWith('/landing/') ||
+    STATIC_EXT_RE.test(path)
+  );
 }
 
 function htmlResponse(html: string, status = 200, cache = 'public, max-age=60, s-maxage=300'): Response {
@@ -461,15 +499,19 @@ export default {
       const requestedPage = Number(url.searchParams.get('page'));
       const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
       const hasSearchFilter = Boolean(url.searchParams.get('q') || url.searchParams.get('tag'));
+      const shellBundle = await getShellBundle(request, env);
       const cache = !hasSearchFilter ? getEdgeCache() : null;
-      const cacheKey = new Request(`${SITE}${path}${page > 0 ? `?page=${page + 1}` : ''}`, { method: 'GET' });
+      const cacheKey = new Request(
+        `${SITE}${path}?v=${encodeURIComponent(shellBundle.version)}${page > 0 ? `&page=${page + 1}` : ''}`,
+        { method: 'GET' },
+      );
       if (cache) {
         const hit = await cache.match(cacheKey);
         if (hit) return hit;
       }
 
-      const [shell, list, cats, authorInfo] = await Promise.all([
-        getShellHtml(request, env),
+      const shell = shellBundle.html;
+      const [list, cats, authorInfo] = await Promise.all([
         sbRpc<{ count: number; rows: ArticleItem[] }>(env, 'articles_list', {
           p_category: catSlug,
           p_author: authorSlug,
@@ -555,17 +597,19 @@ export default {
 
     if (path.startsWith('/articles/')) {
       const slug = decodeURIComponent(path.slice('/articles/'.length));
+      const shellBundle = await getShellBundle(request, env);
       const cache = getEdgeCache();
-      const cacheKey = new Request(`${SITE}/articles/${encodeURIComponent(slug)}`, { method: 'GET' });
+      const cacheKey = new Request(
+        `${SITE}/articles/${encodeURIComponent(slug)}?v=${encodeURIComponent(shellBundle.version)}`,
+        { method: 'GET' },
+      );
       if (cache) {
         const hit = await cache.match(cacheKey);
         if (hit) return hit;
       }
 
-      const [shell, article] = await Promise.all([
-        getShellHtml(request, env),
-        sbRpc<ArticleItem>(env, 'article_public', { p_slug: slug }),
-      ]);
+      const shell = shellBundle.html;
+      const article = await sbRpc<ArticleItem>(env, 'article_public', { p_slug: slug });
 
       if (!article) {
         return htmlResponse(
@@ -654,6 +698,24 @@ export default {
       return response;
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    if (assetRes.status !== 404) {
+      return assetRes;
+    }
+
+    // Never return index.html (with immutable cache headers) for missing/stale static files.
+    if (isStaticAssetPath(path)) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+
+    const shell = await getShellHtml(request, env);
+    return htmlResponse(shell, 200, 'public, max-age=0, must-revalidate');
   },
 } satisfies ExportedHandler<Env>;
