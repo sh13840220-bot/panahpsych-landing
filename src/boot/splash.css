@@ -3,13 +3,13 @@
   font-family: AbarMid;
   font-weight: 700;
   font-display: swap;
-  src: url('/fonts/AbarMid-Bold.woff2') format('woff2');
+  src: url('/fonts/AbarMid-Bold.woff2?v=2') format('woff2');
 }
 @font-face {
   font-family: AbarLow;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/AbarLow-Regular.woff2') format('woff2');
+  src: url('/fonts/AbarLow-Regular.woff2?v=2') format('woff2');
 }
 
 html.pnh-booting { overflow: hidden; }
