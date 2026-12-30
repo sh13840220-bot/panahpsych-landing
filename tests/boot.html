@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Panah startup checks</title>
+<style>
+  body { font: 15px/1.5 system-ui; }
+  iframe { width: min(100%, 860px); height: 510px; border: 0; }
+  pre { white-space: pre-wrap; }
+</style>
+<pre id="results">Testing the built application…</pre>
+<iframe title="Panah" id="page"></iframe>
+<script type="module">
+  const results = document.querySelector('#results');
+  const frame = document.querySelector('#page');
+  const doc = () => frame.contentDocument;
+  const get = selector => doc()?.querySelector(selector);
+  const splash = () => get('#pnh-boot');
+  const visible = element => element?.getClientRects().length && getComputedStyle(element).visibility === 'visible';
+  const retry = () => get('#pnh-boot-retry');
+  const state = name => visible(splash()) && splash().dataset.state === name;
+  const ready = () => splash()?.hidden && !get('#root').inert && visible(get('#root header')) && visible(get('#root main'));
+  const report = text => results.textContent += '\n' + text;
+  const setFault = async mode => {
+    const response = await fetch('/fault?mode=' + mode, { method: 'POST' });
+    if (!response.ok) throw new Error('Fault setup failed');
+  };
+  function check(condition, label) {
+    if (!condition) throw new Error(label);
+  }
+  async function waitFor(test, label, limit = 5000) {
+    const start = performance.now();
+    while (!test()) {
+      check(performance.now() - start < limit, label);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  async function resetFrame() {
+    // Tear down the previous ThemeProvider before choosing the next test's theme.
+    frame.src = 'about:blank';
+    await waitFor(() => doc()?.URL === 'about:blank', 'Could not reset the page');
+  }
+  async function openPage(fault, path) {
+    await resetFrame();
+    localStorage.setItem('panah-theme', fault === 'css' ? 'dark' : 'light');
+    await setFault(fault);
+    const before = doc();
+    frame.src = path;
+    await waitFor(() => doc() !== before && splash(), 'New document missing');
+  }
+  const savedTheme = localStorage.getItem('panah-theme');
+  try {
+    await openPage('hold', '/');
+    await waitFor(() => state('load'), 'Missing initial loader');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    check(!get('#root header'), 'Entry already rendered');
+    check(get('#root').inert && !visible(get('#root h1')), 'Static home leaked through the loader');
+    check(visible(get('.pn-loading h2')) && visible(get('.pn-logo')) && visible(get('.pn-cottage')), 'Missing artwork or text');
+    check(!visible(retry()), 'Premature retry');
+    report('PASS  Home, before JS, CSS and fonts are released');
+    await waitFor(() => state('slow') && visible(retry()), 'Missing slow state', 12000);
+    check(visible(get('.pn-slow')) && !visible(get('.pn-error')), 'Delay mistaken for a failure');
+    report('PASS  Slow after 10 seconds');
+    await setFault('');
+    await waitFor(ready, 'Late success did not reveal the homepage');
+    report('PASS  Automatic recovery after delayed downloads');
+
+    await openPage('hold-route', '/assessments');
+    await waitFor(() => get('[data-route-pending]'), 'React did not start the lazy route');
+    check(state('load') && get('#root').inert && !visible(get('#root header')), 'Early reveal of pending route');
+    await setFault('');
+    await waitFor(ready, 'Initial route never became visible');
+    report('PASS  Splash stays until the first lazy page renders');
+
+    for (const fault of ['entry', 'css', 'throw', 'route']) {
+      const path = fault === 'entry' ? '/' : '/assessments?sample=1#example';
+      frame.style.width = fault === 'css' ? '320px' : 'min(100%, 860px)';
+      await openPage(fault, path);
+      await waitFor(() => state('error') && visible(retry()), fault + ' did not show an error', 9500);
+      check(visible(get('.pn-error')) && !visible(get('.pn-loading')), 'Incorrect error copy');
+      check(doc().body.classList.contains('dark-mode') === (fault === 'css'), 'Wrong initial theme');
+      check([...doc().querySelectorAll('button')].filter(visible).length === 1, 'Multiple retry buttons');
+      check(retry().getBoundingClientRect().height >= 44, 'Retry too small');
+      check(doc().documentElement.scrollWidth <= doc().documentElement.clientWidth, 'Horizontal overflow');
+      let failed = doc();
+      const url = failed.URL;
+      if (fault === 'entry') {
+        retry().click();
+        await waitFor(() => doc() !== failed && state('error') && visible(retry()), 'Second failure lost retry');
+        failed = doc();
+        report('PASS  Retry stays available when the connection still fails');
+      }
+      await setFault('');
+      retry().click();
+      await waitFor(() => doc() !== failed && ready(), fault + ' retry did not load the requested page');
+      check(doc().URL === url, 'Lost URL on retry');
+      check(!visible(retry()) && !get('[data-route-pending]'), 'Retry did not finish');
+      report('PASS  ' + fault + ' failure → retry → ready, same URL');
+    }
+    await resetFrame();
+    report('All startup checks passed.');
+  } catch (error) {
+    report('FAIL  ' + error.message);
+    throw error;
+  } finally {
+    if (savedTheme == null) localStorage.removeItem('panah-theme');
+    else localStorage.setItem('panah-theme', savedTheme);
+    await setFault('');
+  }
+</script>

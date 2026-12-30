@@ -1,0 +1,218 @@
+/* Inlined by Vite. The first paint must not depend on the main stylesheet or web fonts. */
+@font-face {
+  font-family: AbarMid;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/AbarMid-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: AbarLow;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/AbarLow-Regular.woff2') format('woff2');
+}
+
+html.pnh-booting { overflow: hidden; }
+.pnh-booting #root { visibility: hidden; }
+#pnh-boot[hidden],
+#pnh-boot:not([data-state="load"]) .pn-loading,
+#pnh-boot:not([data-state="slow"]) .pn-slow,
+#pnh-boot:not([data-state="error"]) .pn-error,
+#pnh-boot[data-state="load"] #pnh-boot-retry { display: none; }
+
+#pnh-boot {
+  --paper: #E2E4DD;
+  --sky: #efefe6;
+  --light: #f8f6ea;
+  --ink: #20301e;
+  --hint: #4e554c;
+  --green: #7d8b70;
+  --green-deep: #4f5b45;
+  --clay: #7f634a;
+  --btn-fill: #20301e;
+  --btn-type: #f3f4f0;
+  --dawn: #ffdeb189;
+  --sun: #f3b976;
+  --water: #e2e4da;
+  --mountain: #b6b9a7;
+  --ridge: #98a590;
+  --land: #97a383;
+  --bank: #74886b;
+  --grass: #596e52;
+  --bark: #475c40;
+  --branch: #304631;
+  --path: #e8d2a8;
+  --house: #f1dfbf;
+  --roof: #a26b4a;
+  --glass: #fac475;
+  --glint: #faf8eb;
+  --birds: #68725e;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 40px 18px clamp(115px, 18vw, 162px);
+  background:
+    radial-gradient(ellipse 42% 38% at 20% 79%, var(--dawn), transparent 90%),
+    radial-gradient(ellipse 67% 72% at 50% 40%, var(--light), transparent 95%),
+    linear-gradient(172deg, var(--paper), var(--sky) 61%, var(--paper));
+  text-align: center;
+  color: var(--ink);
+  font: 400 16px/1.85 AbarLow, Tahoma, Arial, sans-serif;
+}
+.dark-mode #pnh-boot {
+  --paper: #47443E;
+  --sky: #3e403c;
+  --light: #514e47;
+  --ink: #f8f5ef;
+  --hint: #ebe6de;
+  --green: #a3b69a;
+  --green-deep: #d3ddd0;
+  --clay: #b69472;
+  --btn-fill: #b69472;
+  --btn-type: #20301e;
+  --dawn: #e6caaa15;
+  --sun: #ffebc5;
+  --water: #656960;
+  --mountain: #65665f;
+  --ridge: #50564b;
+  --land: #41493d;
+  --bank: #343d34;
+  --grass: #293329;
+  --bark: #273326;
+  --branch: #1e291d;
+  --path: #9e8e74;
+  --house: #a69780;
+  --roof: #735340;
+  --glass: #ffcf82;
+  --glint: #dad9c5;
+  --birds: #cbc6b4;
+}
+
+#pnh-boot .pn-scenery { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
+#pnh-boot .pn-scenery svg { display: block; position: absolute; bottom: 0; left: 0; }
+#pnh-boot .pn-horizon { width: 100%; height: clamp(144px, 25vw, 250px); }
+#pnh-boot .pn-cottage { width: clamp(310px, 55vw, 530px); height: auto; }
+#pnh-boot .pn-stars { width: 100%; height: 100%; opacity: 0; }
+.dark-mode #pnh-boot .pn-stars { opacity: .64; }
+
+#pnh-boot .pn-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 392px;
+}
+#pnh-boot .pn-logo {
+  position: relative;
+  width: 28px;
+  height: 71px;
+  margin-bottom: 18px;
+  background: url(data:image/webp;base64,__LOGO_light__) left center / auto 100% no-repeat;
+}
+.dark-mode #pnh-boot .pn-logo { background-image: url(data:image/webp;base64,__LOGO_dark__); }
+#pnh-boot .pn-logo::before {
+  content: '';
+  position: absolute;
+  inset: -22% -115%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--green) 12%, transparent), transparent);
+}
+#pnh-boot[data-state="load"] .pn-logo {
+  width: 42px;
+  height: 104px;
+  margin-bottom: 22px;
+  animation: pn-air 4.2s ease-in-out infinite;
+}
+#pnh-boot h2 {
+  color: inherit;
+  font: 700 clamp(21px, 3.2vw, 25px)/1.55 AbarMid, AbarLow, Tahoma, sans-serif;
+  margin: 0;
+  text-wrap: balance;
+  letter-spacing: normal;
+}
+#pnh-boot .pn-name { position: relative; display: inline-block; color: var(--green-deep); }
+#pnh-boot .pn-name::after {
+  content: '';
+  position: absolute;
+  height: .22em;
+  bottom: -.05em;
+  inset-inline: -8%;
+  border-top: 1.75px solid var(--clay);
+  border-radius: 50%;
+  transform: rotate(-5deg);
+}
+#pnh-boot p { margin: 5px 0 0; color: var(--hint); font: inherit; font-size: 15px; text-wrap: balance; }
+#pnh-boot .pn-access { display: block; color: var(--hint); font-size: 14px; margin-top: 18px; }
+#pnh-boot .pn-beats { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; height: 12px; }
+#pnh-boot .pn-beats i {
+  width: 7px;
+  height: 7px;
+  background: var(--green-deep);
+  display: block;
+  border-radius: 50%;
+  animation: pn-beat 1.65s ease-in-out infinite both;
+}
+#pnh-boot .pn-beats i:nth-child(2) { animation-delay: .19s; background: var(--green); }
+#pnh-boot .pn-beats i:last-child { animation-delay: .38s; background: var(--clay); }
+#pnh-boot-retry {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  background: var(--btn-fill);
+  color: var(--btn-type);
+  font: 700 16px/1.6 AbarMid, AbarLow, Tahoma, sans-serif;
+  cursor: pointer;
+  border: 0;
+  border-radius: 100px;
+  padding: 10px 24px;
+  min-height: 48px;
+  min-width: 152px;
+  margin-top: 22px;
+  box-shadow: 0 6px 16px -6px #20301e40;
+  transition: transform .18s ease, background .18s ease;
+}
+#pnh-boot-retry:hover { background: color-mix(in srgb, var(--btn-fill) 91%, var(--btn-type)); }
+#pnh-boot-retry:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+#pnh-boot-retry:active { transform: scale(.975); }
+#pnh-boot [role="status"] > div { animation: pn-appear .32s ease-out both; }
+@keyframes pn-appear { from { opacity: .55; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes pn-air { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-3px); } }
+@keyframes pn-beat { 0%, 65%, 100% { transform: scale(.84); opacity: .43; } 32% { transform: scale(1.13); opacity: 1; } }
+
+@media (max-width: 510px) {
+  #pnh-boot { padding: 42px 12px 130px; }
+  #pnh-boot .pn-scenery .pn-cottage { left: -22px; }
+  #pnh-boot p { font-size: 14px; }
+  #pnh-boot[data-state="load"] .pn-logo { height: 95px; width: 38px; }
+  #pnh-boot h2 { font-size: 20px; }
+}
+@media (max-width: 375px) {
+  #pnh-boot .pn-scenery .pn-cottage { left: -35px; width: 290px; }
+}
+@media (max-height: 470px) {
+  #pnh-boot { padding-block: 16px 70px; }
+  #pnh-boot .pn-horizon { height: 105px; }
+  #pnh-boot .pn-scenery .pn-cottage { width: 234px; left: 0; }
+  #pnh-boot[data-state] .pn-logo { height: 60px; width: 24px; margin-bottom: 10px; }
+  #pnh-boot-retry { margin-top: 14px; }
+}
+@media (max-height: 310px) {
+  #pnh-boot { padding-block: 12px; }
+  #pnh-boot .pn-scenery { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #pnh-boot .pn-access { position: absolute; overflow: hidden; clip-path: inset(50%); white-space: nowrap; width: 1px; height: 1px; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pnh-boot * { animation: none !important; transition: none !important; }
+  #pnh-boot .pn-beats { display: none; }
+}

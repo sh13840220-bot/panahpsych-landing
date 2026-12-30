@@ -46,6 +46,11 @@ class RouteErrorBoundary extends React.Component {
   static getDerivedStateFromError() {
     return { hasError: true };
   }
+  componentDidCatch() {
+    if (document.documentElement.classList.contains('pnh-booting')) {
+      window.dispatchEvent(new Event('panah:boot-error'));
+    }
+  }
   render() {
     if (this.state.hasError) {
       return (
@@ -84,6 +89,7 @@ function RouteFallback() {
   return (
     <main
       dir="rtl"
+      data-route-pending=""
       className="min-h-[60vh] flex items-center justify-center pt-[120px] px-4"
       aria-busy="true"
       aria-live="polite"
