@@ -1,26 +1,37 @@
 import { Terms } from './Finance';
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { BadgeCheck, Clock3, ArrowLeft, Minus, Plus, FileCheck2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { BadgeCheck, Clock3, ArrowLeft, Minus, Plus, FileCheck2, RotateCcw } from 'lucide-react';
+import {
+  getJalaliMonthLength,
+  JALALI_MONTHS,
+  jalaliToIsoDate,
+  toPersianDigits,
+} from '../lib/clientProfile';
 import {
   adTotal,
   Ads,
   base,
   Channel,
   channels,
+  clearWorkshopDraft,
   date,
   digits,
   download,
   fa,
   Field,
+  getTehranJalaliToday,
   Home,
   keys,
   labels,
+  loadWorkshopDraft,
   money,
   Queue,
   rpc,
+  saveWorkshopDraft,
   upload,
   useAction,
+  WorkshopDraft,
 } from './model';
 
 export function Application({ uid, home }: { uid: string; home: Home }) {
@@ -170,39 +181,165 @@ function Promotions({ ads, setAds }: { ads: Ads; setAds: (ads: Ads) => void }) {
 
 export function Builder({ home }: { home: Home }) {
   const navigate = useNavigate();
-  const [requestId] = useState(() => crypto.randomUUID());
-  const [visits, setVisits] = useState(home.balance >= 5);
-  const [online, setOnline] = useState(true);
-  const [ads, setAds] = useState<Ads>({});
-  const [start, setStart] = useState('');
-  const [price, setPrice] = useState('0');
+  const routeLocation = useLocation();
+  const today = useMemo(() => getTehranJalaliToday(), []);
+  const initialDraft = useMemo(() => {
+    const state = routeLocation.state as { prefill?: Partial<WorkshopDraft> } | null;
+    const source = state?.prefill ?? loadWorkshopDraft();
+    return source ?? {};
+  }, [routeLocation.state]);
+
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [title, setTitle] = useState(initialDraft.title ?? '');
+  const [description, setDescription] = useState(initialDraft.description ?? '');
+  const [startYear, setStartYear] = useState(initialDraft.startYear ?? String(today.jy));
+  const [startMonth, setStartMonth] = useState(initialDraft.startMonth ?? '');
+  const [startDay, setStartDay] = useState(initialDraft.startDay ?? '');
+  const [startTime, setStartTime] = useState(initialDraft.startTime ?? '18:00');
+  const [minutes, setMinutes] = useState(initialDraft.minutes ?? '90');
+  const [lessons, setLessons] = useState(initialDraft.lessons ?? '1');
+  const [minimum, setMinimum] = useState(initialDraft.minimum ?? '1');
+  const [capacity, setCapacity] = useState(initialDraft.capacity ?? '20');
+  const [price, setPrice] = useState(initialDraft.price ?? '0');
+  const [online, setOnline] = useState(initialDraft.online ?? true);
+  const [location, setLocation] = useState(initialDraft.location ?? '');
+  const [fields, setFields] = useState<Field[]>(() => {
+    const saved = Array.isArray(initialDraft.fields)
+      ? initialDraft.fields.filter((f): f is Field => f in labels)
+      : [];
+    return Array.from(new Set<Field>(['full_name', ...saved]));
+  });
+  const [ads, setAds] = useState<Ads>(() => (initialDraft.ads ? { ...initialDraft.ads } : {}));
+  const [visits, setVisits] = useState(() =>
+    home.balance >= 5 ? (initialDraft.visits ?? true) : false,
+  );
   const { busy, run, error } = useAction();
+
+  const yearOptions = useMemo(() => {
+    const years = [today.jy, today.jy + 1, today.jy + 2];
+    const selected = Number(startYear);
+    if (Number.isInteger(selected) && selected >= 1400 && selected <= 1450 && !years.includes(selected)) {
+      years.unshift(selected);
+      years.sort((a, b) => a - b);
+    }
+    return years;
+  }, [today.jy, startYear]);
+
+  const maxDay = useMemo(() => {
+    const y = Number(startYear) || today.jy;
+    const m = Number(startMonth) || 1;
+    return getJalaliMonthLength(y, m);
+  }, [startYear, startMonth, today.jy]);
+
+  useEffect(() => {
+    if (startDay && Number(startDay) > maxDay) {
+      setStartDay(String(maxDay));
+    }
+  }, [maxDay, startDay]);
+
+  useEffect(() => {
+    saveWorkshopDraft({
+      title,
+      description,
+      startYear,
+      startMonth,
+      startDay,
+      startTime,
+      minutes,
+      lessons,
+      minimum,
+      capacity,
+      price,
+      online,
+      location,
+      fields,
+      ads,
+      visits,
+    });
+  }, [
+    title,
+    description,
+    startYear,
+    startMonth,
+    startDay,
+    startTime,
+    minutes,
+    lessons,
+    minimum,
+    capacity,
+    price,
+    online,
+    location,
+    fields,
+    ads,
+    visits,
+  ]);
+
   const fee = visits ? 0 : 200000;
   const total = fee + adTotal(ads);
-  const time = start && new Date(start + ':00+03:30');
+  const isoDate =
+    startYear && startMonth && startDay
+      ? jalaliToIsoDate(Number(startYear), Number(startMonth), Number(startDay))
+      : null;
+  const time =
+    isoDate && /^\d{2}:\d{2}$/.test(startTime) ? new Date(`${isoDate}T${startTime}:00+03:30`) : null;
+  const timeIsValid = Boolean(time && Number.isFinite(+time));
+  const timeIsPast = Boolean(timeIsValid && time && +time <= Date.now());
+  const hasDraft = Boolean(
+    title || description || location || startMonth || startDay || Object.keys(ads).length > 0,
+  );
+
+  function resetForm() {
+    clearWorkshopDraft();
+    setRequestId(crypto.randomUUID());
+    setTitle('');
+    setDescription('');
+    setStartYear(String(today.jy));
+    setStartMonth('');
+    setStartDay('');
+    setStartTime('18:00');
+    setMinutes('90');
+    setLessons('1');
+    setMinimum('1');
+    setCapacity('20');
+    setPrice('0');
+    setOnline(true);
+    setLocation('');
+    setFields(['full_name']);
+    setAds({});
+    setVisits(home.balance >= 5);
+  }
+
+  function toggleField(field: Field) {
+    if (field === 'full_name') return;
+    setFields((prev) =>
+      prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field],
+    );
+  }
+
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
     void run(async () => {
       if (!time || !Number.isFinite(+time) || +time <= Date.now()) throw Error('invalid_event');
-      if (Number(f.get('minimum')) > Number(f.get('capacity'))) throw Error('minimum_invalid');
+      if (Number(minimum) > Number(capacity)) throw Error('minimum_invalid');
       if (Number(price) > 200000000) throw Error('price_limit');
       const draft = {
-        title: f.get('title'),
-        description: f.get('description'),
+        title,
+        description,
         starts: time.toISOString(),
         price: Number(price),
-        lessons: Number(f.get('lessons')),
-        minimum: Number(f.get('minimum')),
-        minutes: Number(f.get('minutes')),
-        capacity: Number(f.get('capacity')),
+        lessons: Number(lessons),
+        minimum: Number(minimum),
+        minutes: Number(minutes),
+        capacity: Number(capacity),
         online,
-        location: f.get('location'),
-        fields: ['full_name', ...f.getAll('fields')],
+        location,
+        fields: Array.from(new Set<Field>(['full_name', ...fields])),
         ads,
         method: visits ? 'visits' : 'paid',
       };
       const wid = await rpc<string>('create', { request_id: requestId, draft, quoted: total });
+      if (!total) clearWorkshopDraft();
       navigate(base + '/' + wid, { replace: true });
     });
   }
@@ -210,7 +347,14 @@ export function Builder({ home }: { home: Home }) {
     <form className="wk-split" onSubmit={submit}>
       <div className="wk-stack">
         <section className="wk-panel wk-stack">
-          <h1>ثبت کارگاه آموزشی</h1>
+          <div className="wk-line">
+            <h1>ثبت کارگاه آموزشی</h1>
+            {hasDraft && (
+              <button type="button" className="wk-btn" onClick={resetForm}>
+                <RotateCcw /> پاک کردن فرم
+              </button>
+            )}
+          </div>
           <span className="wk-inline">
             <BadgeCheck />
             {home.teacher} · مدرس تأییدشده
@@ -223,6 +367,8 @@ export function Builder({ home }: { home: Home }) {
               required
               minLength={3}
               maxLength={120}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
             />
           </label>
           <label>
@@ -234,36 +380,132 @@ export function Builder({ home }: { home: Home }) {
               required
               minLength={10}
               maxLength={3000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
             />
           </label>
           <div className="wk-grid">
-            <label>
-              زمان شروع به وقت تهران (میلادی)
-              <input
-                type="datetime-local"
-                dir="ltr"
-                name="starts"
-                required
-                value={start}
-                onChange={(e) => setStart(e.target.value)}
-              />
-              {time && Number.isFinite(+time) && <small>{date(time.toISOString())}</small>}
-            </label>
+            <div className="wk-date-field">
+              <span className="wk-date-label">زمان شروع به وقت تهران (شمسی)</span>
+              <div className="wk-date-row">
+                <label>
+                  روز
+                  <select
+                    name="start_day"
+                    aria-label="روز شروع (شمسی)"
+                    required
+                    value={startDay}
+                    onChange={(e) => setStartDay(e.target.value)}
+                  >
+                    <option value="">انتخاب روز</option>
+                    {Array.from({ length: maxDay }, (_, i) => i + 1).map((d) => (
+                      <option key={d} value={String(d)}>
+                        {toPersianDigits(d)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  ماه
+                  <select
+                    name="start_month"
+                    aria-label="ماه شروع (شمسی)"
+                    required
+                    value={startMonth}
+                    onChange={(e) => setStartMonth(e.target.value)}
+                  >
+                    <option value="">انتخاب ماه</option>
+                    {JALALI_MONTHS.map((label, idx) => (
+                      <option key={label} value={String(idx + 1)}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  سال
+                  <select
+                    name="start_year"
+                    aria-label="سال شروع (شمسی)"
+                    required
+                    value={startYear}
+                    onChange={(e) => setStartYear(e.target.value)}
+                  >
+                    {yearOptions.map((y) => (
+                      <option key={y} value={String(y)}>
+                        {toPersianDigits(y)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  ساعت
+                  <input
+                    type="time"
+                    dir="ltr"
+                    name="start_time"
+                    aria-label="ساعت شروع به وقت تهران"
+                    required
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                  />
+                </label>
+              </div>
+              {timeIsValid && time && (
+                <small role={timeIsPast ? 'alert' : undefined}>
+                  {timeIsPast
+                    ? 'زمان انتخاب‌شده گذشته است؛ تاریخ و ساعت آینده را انتخاب کنید.'
+                    : `${date(time.toISOString())} به وقت تهران`}
+                </small>
+              )}
+            </div>
             <label>
               مدت به دقیقه
-              <input name="minutes" type="number" defaultValue="90" min="15" max="1440" required />
+              <input
+                name="minutes"
+                type="number"
+                min="15"
+                max="1440"
+                required
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+              />
             </label>
             <label>
               تعداد جلسات هفتگی
-              <input name="lessons" type="number" defaultValue="1" min="1" max="52" required />
+              <input
+                name="lessons"
+                type="number"
+                min="1"
+                max="52"
+                required
+                value={lessons}
+                onChange={(e) => setLessons(e.target.value)}
+              />
             </label>
             <label>
               حدنصاب ثبت‌نام
-              <input name="minimum" type="number" defaultValue="1" min="1" max="1000" required />
+              <input
+                name="minimum"
+                type="number"
+                min="1"
+                max="1000"
+                required
+                value={minimum}
+                onChange={(e) => setMinimum(e.target.value)}
+              />
             </label>
             <label>
               ظرفیت به نفر
-              <input name="capacity" type="number" defaultValue="20" required min="1" max="1000" />
+              <input
+                name="capacity"
+                type="number"
+                required
+                min="1"
+                max="1000"
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+              />
             </label>
             <label>
               شهریهٔ هر نفر به تومان
@@ -281,7 +523,15 @@ export function Builder({ home }: { home: Home }) {
           <div className="wk-actions">
             {[true, false].map((flag) => (
               <label key={String(flag)} className="wk-check">
-                <input type="radio" name="mode" checked={online === flag} onChange={() => setOnline(flag)} />
+                <input
+                  type="radio"
+                  name="mode"
+                  checked={online === flag}
+                  onChange={() => {
+                    setOnline(flag);
+                    setLocation('');
+                  }}
+                />
                 {flag ? 'آنلاین' : 'حضوری'}
               </label>
             ))}
@@ -297,6 +547,8 @@ export function Builder({ home }: { home: Home }) {
               minLength={5}
               maxLength={500}
               required
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
             />
             <small>
               فقط پس از ثبت‌نام قطعی در اختیار شرکت‌کنندگان قرار می‌گیرد. برای کارگاه حضوری شهر را در معرفی هم
@@ -318,7 +570,8 @@ export function Builder({ home }: { home: Home }) {
                   name="fields"
                   value={field}
                   disabled={field === 'full_name'}
-                  defaultChecked={field === 'full_name'}
+                  checked={fields.includes(field)}
+                  onChange={() => toggleField(field)}
                 />
                 {labels[field]}
               </label>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isoDateToJalali } from '../lib/clientProfile';
 import { fetchPublicCached, getCachedSync, invalidatePublicCache, setCacheValue } from '../lib/publicCache';
 
 export const base = '/workshops';
@@ -237,4 +238,116 @@ export async function payment(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('workshop-pay', { body });
   if (error) throw Error('payment_error');
   return data;
+}
+
+export type WorkshopDraft = {
+  title: string;
+  description: string;
+  startYear: string;
+  startMonth: string;
+  startDay: string;
+  startTime: string;
+  minutes: string;
+  lessons: string;
+  minimum: string;
+  capacity: string;
+  price: string;
+  online: boolean;
+  location: string;
+  fields: Field[];
+  ads: Ads;
+  visits: boolean;
+};
+
+const DRAFT_KEY = 'panah:workshop:builder-draft:v1';
+
+export function getTehranJalaliToday(): { jy: number; jm: number; jd: number } {
+  const tehranIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  return isoDateToJalali(tehranIso) || { jy: 1405, jm: 1, jd: 1 };
+}
+
+export function isoToTehranJalaliParts(iso: string): {
+  startYear: string;
+  startMonth: string;
+  startDay: string;
+  startTime: string;
+} | null {
+  const d = new Date(iso);
+  if (!Number.isFinite(+d)) return null;
+  const datePart = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+  const timePart = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tehran',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(d)
+    .replace(/^24:/, '00:');
+  const j = isoDateToJalali(datePart);
+  if (!j) return null;
+  return {
+    startYear: String(j.jy),
+    startMonth: String(j.jm),
+    startDay: String(j.jd),
+    startTime: timePart,
+  };
+}
+
+export function workshopToDraft(w: Workshop): WorkshopDraft {
+  const parts = isoToTehranJalaliParts(w.starts);
+  return {
+    title: w.title,
+    description: w.description,
+    startYear: parts?.startYear || String(getTehranJalaliToday().jy),
+    startMonth: parts?.startMonth || '',
+    startDay: parts?.startDay || '',
+    startTime: parts?.startTime || '18:00',
+    minutes: String(w.minutes),
+    lessons: String(w.lessons),
+    minimum: String(w.minimum),
+    capacity: String(w.capacity),
+    price: String(w.price),
+    online: w.online,
+    location: w.location || '',
+    fields: Array.from(new Set<Field>(['full_name', ...w.fields])),
+    ads: w.ads ? { ...w.ads } : {},
+    visits: Boolean(w.visits),
+  };
+}
+
+export function saveWorkshopDraft(draft: WorkshopDraft): void {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignore storage errors (private mode / quota).
+  }
+}
+
+export function loadWorkshopDraft(): Partial<WorkshopDraft> | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<WorkshopDraft>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearWorkshopDraft(): void {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
 }

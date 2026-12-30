@@ -281,7 +281,7 @@ function Page({ section, uid }: { section: string; uid: string; key?: string }) 
 
   useEffect(() => {
     let live = true;
-    const force = version > 0;
+    const force = version > 0 || new URLSearchParams(location.search).has('payment');
     const needsSpecificWid = Boolean(wid && !home?.events.some((e) => e.id === wid));
     if (needsSpecificWid) setWidPending(true);
 

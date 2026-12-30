@@ -12,6 +12,7 @@ let serve,
   response,
   request,
   verifications = 0,
+  trackSeq = 56788,
   invalidDestination = false;
 const keys = ['ZIBAL_ENABLED', 'ZIBAL_IP_READY', 'WORKSHOP_ZIBAL_ENABLED', 'WORKSHOP_DIGIPAY_ENABLED'];
 const settings = {
@@ -29,11 +30,15 @@ const client = {
     try {
       const names = {
         workshop_lookup: ['provider', 'ref'],
-        workshop_checkout: ['oid', 'buyer', 'provider'],
-        workshop_ticket: ['oid', 'provider', 'ref', 'destination'],
+        workshop_checkout: ['oid', 'buyer', 'provider', 'retry'],
+        workshop_ticket: ['oid', 'provider', 'ref', 'destination', 'attempt_id'],
+        workshop_cancel_attempt: ['oid', 'provider', 'ref'],
         workshop_finish: ['oid', 'provider', 'tracking', 'paid'],
       }[fn];
-      return { data: await call('service', fn, ...names.map((k) => args[k])) };
+      const vals = names
+        .map((k) => args[k])
+        .filter((v, i) => v !== undefined || i < names.length - 1);
+      return { data: await call('service', fn, ...vals) };
     } catch (error) {
       return { error };
     }
@@ -45,7 +50,7 @@ const mock = async (url, options) => {
     request = JSON.parse(options.body);
     return Response.json(
       url.endsWith('/request')
-        ? { result: 100, trackId: 56789 }
+        ? { result: 100, trackId: ++trackSeq }
         : {
             result: { status: 0 },
             redirectUrl: invalidDestination ? 'https://example.net' : 'https://app.mydigipay.com/test',
@@ -93,30 +98,32 @@ for (const provider of ['zibal', 'digipay']) {
     invalidDestination = false;
   }
   const redirect = (await (await post(body)).json()).redirectUrl;
-  assert.equal(redirect, z ? 'https://gateway.zibal.ir/start/56789' : 'https://app.mydigipay.com/test');
+  const expectedTrack = String(trackSeq);
+  assert.equal(redirect, z ? 'https://gateway.zibal.ir/start/' + expectedTrack : 'https://app.mydigipay.com/test');
   assert.equal(request.amount, 2000000);
   assert.equal(request.callbackUrl, root + '/' + provider);
-  assert.equal(request[z ? 'orderId' : 'providerId'], oid);
+  const attemptId = request[z ? 'orderId' : 'providerId'];
+  assert.match(attemptId, /^[a-f0-9-]{36}$/i);
   assert.equal((await (await post(body)).json()).redirectUrl, redirect);
   const returned = async () => {
     const req = z
-      ? new Request(root + '/zibal?trackId=56789&success=1')
+      ? new Request(root + '/zibal?trackId=' + expectedTrack + '&success=1')
       : new Request(root + '/digipay', {
           method: 'POST',
-          body: new URLSearchParams({ providerId: oid, trackingCode: 'ABC', type: '11' }),
+          body: new URLSearchParams({ providerId: attemptId, trackingCode: 'ABC', type: '11' }),
         });
     return (await serve(req)).headers.get('location');
   };
   response = z
-    ? { status: 1, result: 100, amount: 1, orderId: oid }
-    : { result: { status: 0 }, amount: 1, providerId: oid, trackingCode: 'ABC' };
+    ? { status: 1, result: 100, amount: 1, orderId: attemptId }
+    : { result: { status: 0 }, amount: 1, providerId: attemptId, trackingCode: 'ABC' };
   assert.match(await returned(), /unknown/);
   response.amount = 2000000;
   const key = z ? 'orderId' : 'providerId';
   response[key] = crypto.randomUUID();
   assert.match(await returned(), /unknown/);
   assert.equal(await event(null, wid), undefined);
-  response[key] = oid;
+  response[key] = attemptId;
   if (!z) {
     response.trackingCode = 'other';
     assert.match(await returned(), /unknown/);
@@ -129,5 +136,77 @@ for (const provider of ['zibal', 'digipay']) {
   assert.equal(verifications, before);
   assert.equal((await post(body)).status, 409);
 }
+
+// Cancel on Zibal -> retry with Zibal gets a new trackId -> cancel again -> switch to DigiPay -> confirm!
+{
+  const wid = await create(teacher, { method: 'paid' }, 200000);
+  const oid = (await event(teacher, wid)).order.id;
+  user = teacher;
+
+  // Attempt 1: Zibal
+  const firstRedirect = (await (await post({ oid, provider: 'zibal' })).json()).redirectUrl;
+  const firstTrack = String(trackSeq);
+  assert.equal(firstRedirect, 'https://gateway.zibal.ir/start/' + firstTrack);
+
+  // User cancels on Zibal (success=0)
+  const cancelLoc = (
+    await serve(new Request(root + '/zibal?trackId=' + firstTrack + '&success=0'))
+  ).headers.get('location');
+  assert.match(cancelLoc, new RegExp(`/workshops/${wid}\\?payment=cancelled$`));
+  assert.equal((await event(teacher, wid)).order.gateway, null);
+
+  // Attempt 2: Retry with Zibal -> gets a brand new trackId!
+  const retryRedirect = (await (await post({ oid, provider: 'zibal', retry: true })).json()).redirectUrl;
+  const secondTrack = String(trackSeq);
+  assert.notEqual(secondTrack, firstTrack);
+  assert.equal(retryRedirect, 'https://gateway.zibal.ir/start/' + secondTrack);
+
+  // User presses Back (no callback) and switches to DigiPay with retry: true!
+  const dpRes = await post({ oid, provider: 'digipay', phone: '09123456789', retry: true });
+  assert.equal(dpRes.status, 200);
+  const firstDpAttempt = request.providerId;
+  assert.equal((await dpRes.json()).redirectUrl, 'https://app.mydigipay.com/test');
+
+  // User cancels on DigiPay (result=FAILURE)
+  const dpCancelLoc = (
+    await serve(
+      new Request(root + '/digipay', {
+        method: 'POST',
+        body: new URLSearchParams({ providerId: firstDpAttempt, result: 'FAILURE' }),
+      }),
+    )
+  ).headers.get('location');
+  assert.match(dpCancelLoc, new RegExp(`/workshops/${wid}\\?payment=cancelled$`));
+  assert.equal((await event(teacher, wid)).order.gateway, null);
+
+  // Retry DigiPay -> gets a brand new unique providerId and confirms!
+  const dpRetryRes = await post({ oid, provider: 'digipay', phone: '09123456789', retry: true });
+  assert.equal(dpRetryRes.status, 200);
+  const secondDpAttempt = request.providerId;
+  assert.notEqual(secondDpAttempt, firstDpAttempt);
+
+  response = {
+    result: { status: 0 },
+    amount: 2000000,
+    providerId: secondDpAttempt,
+    trackingCode: 'DP-RETRY-OK',
+  };
+  const dpConfirmLoc = (
+    await serve(
+      new Request(root + '/digipay', {
+        method: 'POST',
+        body: new URLSearchParams({
+          providerId: secondDpAttempt,
+          trackingCode: 'DP-RETRY-OK',
+          type: '11',
+          result: 'SUCCESS',
+        }),
+      }),
+    )
+  ).headers.get('location');
+  assert.match(dpConfirmLoc, new RegExp(`/workshops/${wid}\\?payment=confirmed$`));
+  assert.equal((await event(null, wid)).published, true);
+}
+
 await db.close();
 console.log('Workshop gateway simulations passed');

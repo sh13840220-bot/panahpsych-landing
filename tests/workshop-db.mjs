@@ -35,6 +35,7 @@ export async function workshops() {
   `);
   await db.exec(readFileSync('supabase/migrations/202612280002_workshops.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/202612280003_workshop_finance.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/202612300001_workshop_payment_retry.sql', 'utf8'));
   const create = (u, changes = {}, fee = 0, id = crypto.randomUUID()) =>
     call(u, 'workshop_create', id, JSON.stringify({ ...draft, ...changes }), fee);
   const event = async (u, id) => (await call(u, 'workshop_home', id)).events[0];

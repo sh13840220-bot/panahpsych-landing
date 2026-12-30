@@ -78,21 +78,21 @@ async function digipay(path: string, body: object) {
     Agent: 'WEB',
   });
 }
-async function requestTicket(provider: Provider, oid: string, amount: number, phone: string) {
+async function requestTicket(provider: Provider, attemptId: string, amount: number, phone: string) {
   const callbackUrl =
     production && provider === 'zibal' ? site + '/workshop-zibal-return' : callback + provider;
   if (provider === 'zibal') {
-    const r = await zibal('request', { orderId: oid, amount, callbackUrl });
+    const r = await zibal('request', { orderId: attemptId, amount, callbackUrl });
     if (r.result !== 100 || !Number.isSafeInteger(Number(r.trackId)) || !/^[1-9]\d*$/.test(String(r.trackId)))
       throw Error('ticket');
     return { ref: String(r.trackId), destination: 'https://gateway.zibal.ir/start/' + r.trackId };
   }
   const r = await digipay('tickets/business?type=11', {
-    providerId: oid,
+    providerId: attemptId,
     amount,
     cellNumber: phone,
     basketDetailsDto: {
-      basketId: oid.replaceAll('-', '').slice(0, 30),
+      basketId: attemptId.replaceAll('-', '').slice(0, 30),
       items: [{ productCode: 'workshop', brand: 'Panah', productType: 3, count: 1 }],
     },
     callbackUrl,
@@ -107,7 +107,7 @@ async function requestTicket(provider: Provider, oid: string, amount: number, ph
   )
     throw Error('ticket');
   // DigiPay returns providerId on callbacks, including responses without a ticket field.
-  return { ref: String(r.ticket || oid), destination: dest.href };
+  return { ref: String(r.ticket || attemptId), destination: dest.href };
 }
 async function returned(req: Request, provider: Provider) {
   let wid = 'mine';
@@ -128,29 +128,45 @@ async function returned(req: Request, provider: Provider) {
     if (!o) return back('unknown');
     wid = o.wid;
     if (o.outcome) return back(o.outcome);
+    const expectedId = o.attempt_id || o.id;
     let tracking = ref;
     if (z) {
-      if (params.get('success') !== '1') return back('cancelled');
+      if (params.get('success') !== '1') {
+        await db.rpc('workshop_cancel_attempt', { oid: o.id, provider: 'zibal', ref });
+        return back('cancelled');
+      }
       const args = { trackId: Number(ref) };
       let r = await zibal('verify', args);
       if (r.result === 201) r = await zibal('inquiry', args);
-      if (r.result !== 100 || r.status !== 1 || Number(r.amount) !== o.amount || r.orderId !== o.id)
+      if (
+        r.result !== 100 ||
+        r.status !== 1 ||
+        Number(r.amount) !== o.amount ||
+        (r.orderId !== expectedId && r.orderId !== o.id)
+      )
         return back('unknown');
     } else {
+      const result = params.get('result');
+      if (result && result !== 'SUCCESS') {
+        await db.rpc('workshop_cancel_attempt', { oid: o.id, provider: 'digipay', ref });
+        return back('cancelled');
+      }
       const type = params.get('type') || '';
       tracking = params.get('trackingCode') || '';
       if (
         !['11', '5', '13', '24'].includes(type) ||
-        (params.has('result') && params.get('result') !== 'SUCCESS') ||
         !/^[a-zA-Z0-9_-]{1,100}$/.test(tracking) ||
         (params.has('amount') && Number(params.get('amount')) !== o.amount)
       )
         return back('unknown');
-      const r = await digipay('purchases/verify?type=' + type, { providerId: o.id, trackingCode: tracking });
+      const r = await digipay('purchases/verify?type=' + type, {
+        providerId: expectedId,
+        trackingCode: tracking,
+      });
       if (
         r.result?.status !== 0 ||
         Number(r.amount) !== o.amount ||
-        r.providerId !== o.id ||
+        r.providerId !== expectedId ||
         String(r.trackingCode) !== tracking
       )
         return back('unknown');
@@ -173,7 +189,7 @@ Deno.serve(async (req: Request) => {
   if (segment === 'zibal' || segment === 'digipay') return returned(req, segment);
   if (req.method !== 'POST') return json({}, 405);
   try {
-    const { check, oid, provider, phone } = await req.json();
+    const { check, oid, provider, phone, retry } = await req.json();
     if (check === true) return json(ready);
     if (provider !== 'zibal' && provider !== 'digipay') return json({}, 400);
     if (!ready[provider as Provider]) return json({}, 503);
@@ -184,17 +200,34 @@ Deno.serve(async (req: Request) => {
       data: { user },
     } = await db.auth.getUser(token);
     if (!user) return json({}, 401);
-    const { data: o } = await db.rpc('workshop_checkout', { oid, provider, buyer: user.id });
+    const { data: o } = await db.rpc('workshop_checkout', {
+      oid,
+      provider,
+      buyer: user.id,
+      retry: retry === true,
+    });
     if (!o) return json({}, 409);
     if (!o.fresh) return o.url ? json({ redirectUrl: o.url }) : json({}, 409);
+    const attemptId = o.attempt_id || oid;
     let ticket;
     try {
-      ticket = await requestTicket(provider, oid, o.amount, phone);
+      ticket = await requestTicket(provider, attemptId, o.amount, phone);
     } catch {
-      await db.rpc('workshop_ticket', { oid, provider, ref: null, destination: null });
+      await db.rpc('workshop_ticket', {
+        oid,
+        provider,
+        ref: null,
+        destination: null,
+        attempt_id: attemptId,
+      });
       return json({}, 502);
     }
-    const { error } = await db.rpc('workshop_ticket', { oid, provider, ...ticket });
+    const { error } = await db.rpc('workshop_ticket', {
+      oid,
+      provider,
+      ...ticket,
+      attempt_id: attemptId,
+    });
     return error ? json({}, 409) : json({ redirectUrl: ticket.destination });
   } catch {
     return json({}, 500);

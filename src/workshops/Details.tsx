@@ -1,9 +1,10 @@
 import { Finance, Terms } from './Finance';
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CalendarDays, Clock3, Users, MapPin, Video, CheckCircle2, ExternalLink } from 'lucide-react';
 import {
   base,
+  clearWorkshopDraft,
   date,
   demo,
   digits,
@@ -14,8 +15,10 @@ import {
   payment,
   Provider,
   rpc,
+  saveWorkshopDraft,
   useAction,
   Workshop,
+  workshopToDraft,
 } from './model';
 import { AdList } from './Builder';
 
@@ -35,18 +38,33 @@ export function Login({ path }: { path: string }) {
   );
 }
 
-function Checkout({ order, refresh }: { order: Order; refresh: () => void }) {
+function Checkout({
+  order,
+  cancelled,
+  refresh,
+}: {
+  order: Order;
+  cancelled: boolean;
+  refresh: () => void;
+}) {
   const [ready, setReady] = useState<Record<Provider, boolean>>();
   const [phone, setPhone] = useState('');
   const [provider, setProvider] = useState<Provider>(order.gateway || 'zibal');
   const { run, busy, error } = useAction();
+  const isRetry = Boolean(order.gateway || cancelled);
+
   useEffect(() => {
     let live = true;
     payment({ check: true })
       .then((data) => {
         if (!live) return;
         setReady(data);
-        if (!order.gateway && !data.zibal && data.digipay) setProvider('digipay');
+        setProvider((current) => {
+          if (data[current]) return current;
+          if (data.zibal) return 'zibal';
+          if (data.digipay) return 'digipay';
+          return current;
+        });
       })
       .catch(() => {
         if (live) setReady({ zibal: false, digipay: false });
@@ -68,6 +86,7 @@ function Checkout({ order, refresh }: { order: Order; refresh: () => void }) {
           const result = await payment({
             oid: order.id,
             provider,
+            ...(isRetry ? { retry: true } : {}),
             ...(provider === 'digipay' ? { phone } : {}),
           });
           if (demo) {
@@ -92,7 +111,7 @@ function Checkout({ order, refresh }: { order: Order; refresh: () => void }) {
             type="radio"
             name="gateway"
             checked={key === provider}
-            disabled={!ready?.[key] || !!order.gateway}
+            disabled={!ready?.[key]}
             onChange={() => setProvider(key)}
           />
           {key === 'zibal' ? 'زیبال' : 'دیجی‌پی'}
@@ -115,7 +134,15 @@ function Checkout({ order, refresh }: { order: Order; refresh: () => void }) {
       )}
       {error && <p role="alert">{error}</p>}
       <button className="wk-btn solid" disabled={busy || !ready?.[provider]}>
-        {demo ? 'پرداخت آزمایشی' : busy ? 'در حال اتصال…' : 'اتصال به درگاه'}
+        {demo
+          ? 'پرداخت آزمایشی'
+          : busy
+            ? 'در حال اتصال…'
+            : isRetry && provider === 'zibal'
+              ? 'تلاش مجدد با زیبال'
+              : provider === 'digipay'
+                ? 'پرداخت با دیجی‌پی'
+                : 'پرداخت با زیبال'}
         <ExternalLink />
       </button>
       <button type="button" className="wk-btn" onClick={refresh}>
@@ -176,10 +203,23 @@ function Enroll({ w, member, refresh }: { w: Workshop; member: boolean; refresh:
 }
 
 export function Details({ w, member, refresh }: { w: Workshop; member: boolean; refresh: () => void }) {
+  const navigate = useNavigate();
   const status = w.order?.status;
   const returned = new URLSearchParams(location.search).get('payment');
   const [retry, setRetry] = useState(false);
   const uncertain = returned === 'unknown' || (status === 'expired' && !!w.order.gateway);
+
+  useEffect(() => {
+    if (w.mine && status === 'confirmed') {
+      clearWorkshopDraft();
+    }
+  }, [w.mine, status]);
+
+  function editDraft() {
+    const prefill = workshopToDraft(w);
+    saveWorkshopDraft(prefill);
+    navigate(base + '/new', { state: { prefill } });
+  }
   return (
     <div className="wk-split">
       <div className="wk-stack">
@@ -298,9 +338,9 @@ export function Details({ w, member, refresh }: { w: Workshop; member: boolean; 
           <>
             <p>مهلت پرداخت تمام شد.</p>
             {w.mine ? (
-              <Link className="wk-btn" to={base + '/new'}>
-                ثبت کارگاه جدید
-              </Link>
+              <button type="button" className="wk-btn" onClick={editDraft}>
+                ثبت مجدد با همین اطلاعات
+              </button>
             ) : (
               Date.parse(w.starts) > Date.now() && <Enroll w={w} member={member} refresh={refresh} />
             )}
@@ -310,11 +350,18 @@ export function Details({ w, member, refresh }: { w: Workshop; member: boolean; 
             {returned && !retry && (
               <p role="alert">
                 {returned === 'cancelled'
-                  ? 'پرداخت لغو شد.'
+                  ? w.mine
+                    ? 'پرداخت لغو شد. اطلاعات کارگاه شما حفظ شده است؛ می‌توانید دوباره با زیبال تلاش کنید یا درگاه را به دیجی‌پی تغییر دهید.'
+                    : 'پرداخت لغو شد. می‌توانید دوباره با زیبال تلاش کنید یا درگاه را به دیجی‌پی تغییر دهید.'
                   : 'پرداخت هنوز تأیید نشده است. در صورت کسر وجه، دوباره پرداخت نکنید.'}
               </p>
             )}
-            <Checkout order={w.order} refresh={refresh} />
+            <Checkout order={w.order} cancelled={returned === 'cancelled'} refresh={refresh} />
+            {w.mine && !w.published && (
+              <button type="button" className="wk-btn" onClick={editDraft}>
+                ویرایش اطلاعات و ثبت مجدد
+              </button>
+            )}
           </>
         ) : (
           <Enroll w={w} member={member} refresh={refresh} />
