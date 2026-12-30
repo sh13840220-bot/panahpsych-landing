@@ -15,6 +15,7 @@ const Workshops = lazy(routeLoaders.Workshops);
 const Surveys = lazy(routeLoaders.Surveys);
 const DashboardPage = lazy(routeLoaders.DashboardPage);
 const CollaborationPage = lazy(routeLoaders.CollaborationPage);
+const TherapistIntake = lazy(routeLoaders.TherapistIntake);
 const PsychologyTestsPage = lazy(routeLoaders.PsychologyTestsPage);
 const Dass21QuizPage = lazy(routeLoaders.Dass21QuizPage);
 const Gad7QuizPage = lazy(routeLoaders.Gad7QuizPage);
@@ -120,7 +121,7 @@ export default function App() {
         <Route path="/workshops/:section?" element={<Workshops />} />
         <Route path="/surveys/:section?" element={<Surveys />} />
         <Route path="/" element={paymentReturn ? <Navigate replace to={'/booking' + search} /> : forgot ? <Navigate replace to="/auth-soon?mode=forgot" /> : <HomePage />} />
-        <Route path="/collaboration" element={<CollaborationPage />} />
+        <Route path="/collaboration" element={params.get('apply') === '1' ? <TherapistIntake /> : <CollaborationPage />} />
         <Route path="/tests-soon" element={<PsychologyTestsPage />} />
         <Route path="/assessments" element={<PsychologyTestsPage />} />
         <Route path="/assessments/gad-7" element={<Gad7QuizPage />} />

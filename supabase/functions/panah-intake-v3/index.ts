@@ -1,10 +1,8 @@
-// Synced with deployed panah-intake-v3 (v10) + md/abroad license file preservation + IP rate limiting + Turnstile siteverify.
 const env = (k: string) => Deno.env.get(k) || '';
 const clean = (v: unknown) =>
   String(v ?? '')
     .replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 15))
     .replace(/[ -]/g, '');
-const base = 'https://napi.jibit.ir/ide/v1/';
 const headers = {
   'access-control-allow-origin': 'https://panahpsych.ir',
   'access-control-allow-headers':
@@ -54,238 +52,9 @@ async function verifyTurnstile(token: unknown, remoteIp: string): Promise<boolea
   }
 }
 
-async function jibitFetchOnce(path: string, init: RequestInit, timeoutMs: number, rawProxyUrl?: string) {
-  let client: Deno.HttpClient | undefined;
-  try {
-    if (rawProxyUrl) {
-      const u = new URL(rawProxyUrl);
-      const proxy: { url: string; basicAuth?: { username: string; password: string } } = {
-        url: `${u.protocol}//${u.hostname}:${u.port || '80'}`,
-      };
-      if (u.username || u.password) {
-        proxy.basicAuth = {
-          username: decodeURIComponent(u.username),
-          password: decodeURIComponent(u.password),
-        };
-      }
-      client = Deno.createHttpClient({ proxy });
-    }
-    const res = await fetch(base + path, {
-      ...init,
-      redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
-      ...(client ? { client } : {}),
-    });
-    if (!res.ok) console.warn('jibit_http', path.split('?')[0], res.status);
-    return res;
-  } finally {
-    client?.close();
-  }
-}
-
-async function jibitFetch(path: string, init: RequestInit, timeoutMs: number) {
-  const relayUrl = (env('JIBIT_RELAY_URL') || env('ZIBAL_RELAY_URL')).replace(/\/+$/, '');
-  const relaySecret = env('JIBIT_RELAY_SECRET') || env('ZIBAL_RELAY_SECRET');
-  if (/^https?:\/\//i.test(relayUrl) && relaySecret) {
-    const relayHeaders = new Headers(init.headers);
-    relayHeaders.set('x-relay-secret', relaySecret);
-    const res = await fetch(`${relayUrl}/jibit/${path}`, {
-      ...init,
-      headers: relayHeaders,
-      redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) console.warn('jibit_relay_http', path.split('?')[0], res.status);
-    return res;
-  }
-  const proxies = [
-    ...new Set(
-      [env('JIBIT_PROXY_URL'), env('JIBIT_PROXY_BACKUP_URL')]
-        .map((p) => p.replace(/[\[\]\s]/g, ''))
-        .filter((p) => /^https?:\/\//i.test(p)),
-    ),
-  ];
-  if (proxies.length === 0) return await jibitFetchOnce(path, init, timeoutMs);
-  let lastRes: Response | undefined;
-  let lastErr: unknown;
-  for (const proxyUrl of proxies) {
-    try {
-      const res = await jibitFetchOnce(path, init, timeoutMs, proxyUrl);
-      if (res.status !== 403) return res;
-      lastRes = res;
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  if (lastRes) return lastRes;
-  throw lastErr;
-}
-
-async function registry(f: Record<string, string>) {
-  const read = async (path: string) => {
-    const res = await fetch('https://my.pcoiran.ir' + path, {
-      signal: AbortSignal.timeout(10000),
-      redirect: 'error',
-    });
-    if (!res.ok) throw Error();
-    return (await res.text()).replace(/<!--[\s\S]*?-->/g, '');
-  };
-  const norm = (s: string) =>
-    s
-      .trim()
-      .replace(/^دکتر\s+/, '')
-      .replace(/ي/g, 'ی')
-      .replace(/ك/g, 'ک')
-      .replace(/[\s\u200c]/g, '');
-  const list = await read('/member/?mem_id=' + f.member + '&submit=1');
-  if (!list.includes('name="mem_id"')) throw Error();
-  const paths = new Set(
-    [...list.matchAll(/href="(\/member\/(\d+)\/[a-f0-9-]+\/)"/gi)]
-      .filter((m) => m[2] === f.member)
-      .map((m) => m[1]),
-  );
-  if (paths.size !== 1) return { عضویت: 'عضویت یکتا پیدا نشد' };
-  const html = await read([...paths][0]);
-  const name = html.match(/<title>\s*([^<|]+)\s*\|\s*PCOIRAN\s*<\/title>/i)?.[1];
-  if (!name) throw Error();
-  if (norm(name) !== norm(f.name)) return { عضویت: 'نام متقاضی با عضو مطابقت ندارد' };
-  const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map((t) => {
-    const fields: Record<string, string> = {};
-    for (const row of t[1].matchAll(/<th\b[^>]*>([^<]+)<\/th>\s*<td\b[^>]*>([\s\S]*?)<\/td>/gi)) {
-      const k = row[1].trim();
-      fields[k] = k in fields ? '' : row[2].replace(/<[^>]+>/g, '').trim();
-    }
-    return fields;
-  });
-  const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {
-    timeZone: 'Asia/Tehran',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const today = ['year', 'month', 'day'].map((k) => parts.find((p) => p.type === k)?.value).join('/');
-  function status(rows: Record<string, string>[], kind: string, id: string) {
-    const matches = rows.filter((t) => clean(t['شماره ' + kind]) === id);
-    if (matches.length !== 1) return 'شماره در پرونده متقاضی تأیید نشد';
-    const row = matches[0];
-    const state = row['وضعیت ' + kind];
-    const date = clean(row['تاریخ اعتبار']);
-    if (state !== 'فعال') {
-      return state?.includes('منقضی')
-        ? 'منقضی شده'
-        : /باطل|ابطال|لغو/.test(state || '')
-          ? 'باطل شده'
-          : 'وضعیت فعال تأیید نشد';
-    }
-    if (!/^1[34]\d{2}\/(0[1-9]|1[012])\/(0[1-9]|[12]\d|3[01])$/.test(date)) return 'تاریخ اعتبار نامشخص';
-    return date < today ? 'منقضی شده' : ok;
-  }
-  return { عضویت: status(tables, 'عضویت', f.member), پروانه: status(tables, 'پروانه', f.license) };
-}
-
 const url = env('SUPABASE_URL');
 const key = env('SUPABASE_SERVICE_ROLE_KEY');
 const respond = (o: unknown) => Response.json(o, { headers });
-const pending = 'پاسخ سرویس دریافت نشد';
-const ok = 'مطابق';
-const bad = 'عدم تطابق';
-
-async function verify(f: Record<string, string>, stage: number) {
-  const result: Record<string, string> = {};
-  if (f.role === 'abroad') return { بررسی: 'دستی' };
-  if (stage === 3) {
-    if (f.role === 'md') return { پروانه: 'بررسی دستی' };
-    try {
-      return await registry(f);
-    } catch {
-      return { نظام: 'پاسخ سامانه نظام دریافت نشد. دوباره تلاش کنید.' };
-    }
-  }
-  const labels = stage === 1 ? ['هویت', 'موبایل'] : ['کارت', 'شبا'];
-  for (const k of labels) result[k] = pending;
-  if (stage === 1) result['هویت'] = 'پس از تأیید موبایل بررسی می‌شود';
-  function failure(code: string, msg: string) {
-    console.warn('intake-provider', code);
-    for (const k of labels) if (result[k] === pending) result[k] = msg;
-    return result;
-  }
-  let phase = 'token';
-  try {
-    const apiKey = env('JIBIT_API_KEY');
-    const secretKey = env('JIBIT_SECRET_KEY');
-    if (!apiKey || !secretKey) return failure('config', 'تنظیمات استعلام پناه تکمیل نشده است');
-    const token = await jibitFetch(
-      'tokens/generate',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ apiKey, secretKey }),
-      },
-      15000,
-    );
-    if (!token.ok) return failure('token_' + token.status, 'دریافت مجوز استعلام از جیبیت انجام نشد');
-    phase = 'token_body';
-    const { accessToken } = await token.json();
-    if (!accessToken) return failure('token_format', 'پاسخ مجوز جیبیت قابل بررسی نبود');
-    phase = 'matching';
-    const nationalCode = f.national;
-    const birthDate = f.birth.replaceAll('/', '');
-    async function call(label: string, params: Record<string, string>, identity = false) {
-      result[label] = pending;
-      const r = await jibitFetch(
-        'services/' + (identity ? 'identity/similarity' : 'matching') + '?' + new URLSearchParams(params),
-        { headers: { authorization: 'Bearer ' + accessToken } },
-        12000,
-      );
-      if (!r.ok) {
-        console.warn('intake-provider', label, r.status);
-        result[label] =
-          r.status === 429
-            ? 'سقف درخواست سرویس پر شده است'
-            : r.status === 401 || r.status === 403
-              ? 'سرویس اجازه استعلام نداد'
-              : r.status === 422
-                ? 'سرویس ورودی استعلام را نپذیرفت، شماره و کد ملی را بررسی کنید'
-                : 'سرویس استعلام با خطا پاسخ داد';
-        return;
-      }
-      phase = 'matching_body';
-      const x = await r.json();
-      result[label] = 'پاسخ سرویس قابل تشخیص نبود';
-      if (identity) {
-        if (typeof x.fullNameSimilarityPercentage === 'number') {
-          result[label] = x.fullNameSimilarityPercentage === 100 ? ok : bad;
-        }
-      } else if (typeof x.matched === 'boolean') {
-        result[label] = x.matched ? ok : bad;
-      }
-    }
-    if (stage === 1) {
-      await call('موبایل', { nationalCode, mobileNumber: f.mobile });
-      if (result['موبایل'] === ok) await call('هویت', { nationalCode, birthDate, fullName: f.name }, true);
-    } else {
-      await Promise.allSettled([
-        call('کارت', { nationalCode, birthDate, cardNumber: f.card }),
-        call('شبا', { nationalCode, birthDate, iban: f.iban }),
-      ]);
-    }
-  } catch (err) {
-    const timeout = err instanceof Error && ['TimeoutError', 'AbortError'].includes(err.name);
-    const tokenPhase = phase.startsWith('token');
-    return failure(
-      phase + (timeout ? '_timeout' : '_error'),
-      timeout
-        ? tokenPhase
-          ? 'مهلت اتصال پناه برای دریافت مجوز جیبیت تمام شد'
-          : 'زمان پاسخ استعلام جیبیت تمام شد'
-        : tokenPhase
-          ? 'ارتباط پناه برای دریافت مجوز جیبیت ناموفق بود'
-          : 'پاسخ استعلام جیبیت دریافت نشد',
-    );
-  }
-  return result;
-}
-
 function pick(x: Record<string, string>, stage: number, requireEmail = false) {
   const { role } = x;
   const email = String(x.email || '').trim().toLowerCase();
@@ -382,7 +151,7 @@ Deno.serve(async (req: Request) => {
     const f = pick(b.identity || {}, stage, !accountId);
     if (!f) return respond({ invalid: true });
 
-    if (b.action === 'check') {
+    if (b.action === 'advance' || b.action === 'check') {
       if (!accountId && stage === 1) {
         const captchaOk = await verifyTurnstile(b.turnstileToken, clientIp);
         if (!captchaOk) return respond({ captcha: true });
@@ -395,16 +164,13 @@ Deno.serve(async (req: Request) => {
         ip_hash: ipHash,
       });
       if (!start.attempt) return respond(start);
-      const result = await verify(f, stage);
-      if (Object.values(result).some((v) => ![ok, 'دستی', 'بررسی دستی'].includes(v as string))) {
-        return respond({ result });
-      }
+      // A stage ticket only binds the submitted fields. Approval belongs to the owner.
       const saved = await rpc('checked', {
         identity: f,
         attempt: start.attempt,
-        result: { ...start.prior, stage, ...result },
+        result: { stage, review: 'manual_pending' },
       });
-      return respond({ ...saved, result });
+      return respond(saved);
     }
     if (
       !['city', 'subject', 'years', 'university', 'specialty', 'mode', 'fee', 'region'].every(

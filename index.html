@@ -19,6 +19,7 @@
     />
     <link rel="canonical" href="https://panahpsych.ir/" />
     <script>
+      const panahImages = location.hostname === 'panahpsych.ir' ? 'https://panahpsych-landing.sh13840220.workers.dev' : '';
       const panahHomeVisit = location.pathname === '/' && !location.search && !location.hash;
       if (panahHomeVisit) {
         const cover = document.createElement('link');
@@ -26,9 +27,9 @@
         cover.as = 'image';
         cover.fetchPriority = 'high';
         if (matchMedia('(max-width: 760px)').matches) {
-          cover.href = '/landing/panah-mobile.avif';
+          cover.href = panahImages + '/landing/panah-mobile.avif';
         } else {
-          cover.imageSrcset = '/landing/panah-small.avif 1440w, /landing/panah.avif 1680w';
+          cover.imageSrcset = panahImages + '/landing/panah-small.avif 1440w, ' + panahImages + '/landing/panah.avif 1680w';
           cover.imageSizes = '100vw';
         }
         document.head.append(cover);
@@ -36,8 +37,6 @@
     </script>
     <link rel="preconnect" href="https://acacyggmexbcbuggzwba.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://acacyggmexbcbuggzwba.supabase.co" />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/AbarLow-Regular.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/AbarMid-Bold.woff2" crossorigin />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
@@ -308,6 +307,13 @@
           document.body.classList.toggle('dark-mode', localStorage.getItem('panah-theme') === 'dark');
         } catch (_) {}
         document.getElementById('pnh-boot').hidden = true;
+        if (panahImages) {
+          intro.content.querySelectorAll('picture [srcset]').forEach(node => {
+            node.srcset = node.srcset.replaceAll('/landing/', panahImages + '/landing/');
+          });
+          const image = intro.content.querySelector('picture img');
+          if (image) image.src = panahImages + '/landing/panah.avif';
+        }
         document.getElementById('root').append(intro.content);
       }
       intro.remove();
@@ -318,17 +324,6 @@
           el.style.display = 'flex';
         }
       }, 10000);
-      setTimeout(function () {
-        if (!document.getElementById('pnh-boot') || location.search || location.hash ||
-            !['/', '/workshops', '/workshops/finance', '/workshops/new'].includes(location.pathname)) return;
-        try {
-          var key = 'pnh-last-boot-retry';
-          if (Date.now() - Number(sessionStorage.getItem(key)) > 120000 && navigator.onLine) {
-            sessionStorage.setItem(key, String(Date.now()));
-            location.reload();
-          }
-        } catch (_) { /* Manual retry remains available without session storage. */ }
-      }, 16000);
     </script>
     <noscript>
       <main dir="rtl" style="max-width:720px;margin:40px auto;padding:24px;font-family:Tahoma,sans-serif;line-height:1.9">

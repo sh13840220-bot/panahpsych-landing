@@ -1,5 +1,4 @@
-import React, { Suspense, lazy } from 'react';
-import { Link, useSearchParams as useIntakeParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   BookOpen,
   Check,
@@ -12,21 +11,11 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Reveal, StaggerGrid, StaggerItem } from '../components/Reveal';
-import { bindPrefetch, routeLoaders } from '../lib/routePrefetch';
+import { bindPrefetch } from '../lib/routePrefetch';
 import CypressTreeAchievements from '../components/CypressTreeAchievements';
 import { Badge, Button, Card, Container, Section } from '../ui';
 
-const TherapistIntake = lazy(routeLoaders.TherapistIntake);
-
 export function CollaborationPage() {
-  const [params]=useIntakeParams()
-  if (params.get('apply') === '1') {
-    return (
-      <Suspense fallback={<main dir="rtl" className="min-h-[60vh] flex items-center justify-center pt-[120px] px-4 text-sm text-[var(--pnh-text-muted)]">در حال بارگذاری فرم همکاری…</main>}>
-        <TherapistIntake />
-      </Suspense>
-    );
-  }
   return (
     <>
       <main className="pt-[112px] sm:pt-[132px]">
@@ -52,6 +41,11 @@ export function CollaborationPage() {
               </p>
             </Reveal>
 
+            <div className="flex justify-center">
+              <Button as={Link} to="/collaboration?apply=1" {...bindPrefetch('/collaboration?apply=1')} variant="primary" size="lg">
+                ثبت درخواست همکاری
+              </Button>
+            </div>
             <Reveal delay={0.2} className="pt-3">
               <div className="max-w-xl mx-auto px-6 py-4 rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-surface)] border border-[var(--pnh-border)] border-s-4 border-s-[var(--pnh-primary-strong)] shadow-[var(--pnh-shadow-sm)] text-base sm:text-lg font-medium text-[var(--pnh-text)]">
                 «هر مراجعه، فرصتی برای تغییر یک زندگی است.»

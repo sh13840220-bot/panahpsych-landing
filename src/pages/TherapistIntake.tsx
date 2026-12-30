@@ -217,7 +217,6 @@ export default function TherapistIntake() {
   const [ticket, T] = React.useState('');
   const [open, O] = React.useState(false);
   const [status, H] = React.useState('');
-  const [summary, R] = React.useState('');
   const [turnstileToken, setTurnstileToken] = React.useState('');
   const [turnstileReset, setTurnstileReset] = React.useState(0);
   const uid = React.useRef('');
@@ -263,7 +262,6 @@ export default function TherapistIntake() {
         F(d.f);
         A(restoredDocs);
         T(d.ticket || '');
-        R(d.summary || '');
         S(d.s);
         hintSet(
           missing.length
@@ -301,11 +299,11 @@ export default function TherapistIntake() {
   React.useLayoutEffect(() => {
     if (!ready || s < 1 || s > 4 || !draftKey.current) return;
     try {
-      saveDraft(draftKey.current, { s, f, ticket, summary, labels: Object.keys(files) });
+      saveDraft(draftKey.current, { s, f, ticket, labels: Object.keys(files) });
     } catch {
       warn();
     }
-  }, [ready, s, f, ticket, summary, files]);
+  }, [ready, s, f, ticket, files]);
 
   React.useEffect(() => {
     let active = true;
@@ -374,15 +372,9 @@ export default function TherapistIntake() {
           ? 'پذیرفته نشد'
           : d.phase === 'correction'
             ? 'نیاز به اصلاح مدارک، ایمیل را بررسی کنید'
-            : d.gateway === 'verified'
-              ? 'احراز هویت بایومتریک تأیید شد؛ قرارداد آماده ثبت است'
-              : d.gateway === 'payment_pending'
-                ? 'مرحله تصویر انجام شد؛ در انتظار تکمیل پرداخت احراز هویت در جیبیت'
-                : d.gateway === 'pending'
-                  ? 'در انتظار تکمیل احراز هویت بایومتریک در جیبیت'
-                  : d.sent
-                    ? 'دعوت‌نامه قرارداد ارسال شد، ایمیل خود را بررسی کنید'
-                    : 'در انتظار بررسی مدارک';
+            : d.sent
+              ? 'دعوت‌نامه قرارداد ارسال شد، ایمیل خود را بررسی کنید'
+              : 'در انتظار بررسی مدارک توسط مدیریت پناه';
     H(`${statusLabel} • کد پیگیری ${d.receipt.slice(0, 8).toUpperCase()}`);
     move(5);
     return true;
@@ -393,7 +385,6 @@ export default function TherapistIntake() {
     F({ role });
     A({});
     T('');
-    R('');
     E('');
     B(true);
     try {
@@ -638,7 +629,7 @@ export default function TherapistIntake() {
               files: Object.fromEntries(await Promise.all(docs.map(async (k) => [k, await readDoc(files[k])]))),
             }
           : {
-              action: 'check',
+              action: 'advance',
               stage: s,
               identity: f,
               ticket,
@@ -653,7 +644,7 @@ export default function TherapistIntake() {
       }
       if (d.expired) {
         move(1);
-        return E('اعتبار بررسی قبلی تمام شده. اطلاعات را دوباره تأیید کنید.');
+        return E('مهلت تکمیل فرم تمام شده است. دوباره از مرحله اول شروع کنید.');
       }
       if (d.limit || d.ipLimit) return E('سقف تلاش امروز تکمیل شده. فردا دوباره تلاش کنید.');
       if (d.invalid) {
@@ -665,12 +656,8 @@ export default function TherapistIntake() {
               : 'نام، ایمیل، شماره‌ها و اطلاعات واردشده را بررسی کنید.',
         );
       }
-      const report = Object.entries(d.result || {})
-        .map(([k, v]) => k + ' — ' + v)
-        .join(' • ');
-      if (!d.ticket) return E(report || 'ثبت انجام نشد. مدارک و اطلاعات را بررسی کنید.');
+      if (!d.ticket) return E('ثبت مرحله انجام نشد. اطلاعات را بررسی و دوباره تلاش کنید.');
       T(d.ticket);
-      R(report);
       move(abroad && s === 1 ? 3 : s + 1);
     } catch {
       E('پاسخ سامانه دریافت نشد. دوباره تلاش کنید.');
@@ -738,7 +725,6 @@ export default function TherapistIntake() {
                       F({});
                       A({});
                       T('');
-                      R('');
                       hintSet('');
                       move(-1);
                     }
@@ -747,14 +733,6 @@ export default function TherapistIntake() {
                   پاک کردن پیش‌نویس
                 </button>
               </div>
-            )}
-            {summary && (
-              <p
-                role="status"
-                className="p-3 rounded-[var(--pnh-radius-sm)] border border-[var(--pnh-success-border)] bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] text-sm font-medium"
-              >
-                {summary}
-              </p>
             )}
             <form onSubmit={submit}>
               <fieldset
@@ -809,7 +787,7 @@ export default function TherapistIntake() {
                         {field('national', 'کد ملی ۱۰ رقمی', '[0-9]{10}')}
                         {upload('تصویر کارت ملی')}
                         <p className="text-sm text-[var(--pnh-text-muted)]">
-                          هویت، مالکیت موبایل و اطلاعات بانکی{!md && '، عضویت و اعتبار پروانه'} استعلام می‌شود.
+                          اطلاعات و مدارک شما پس از ثبت درخواست، توسط مدیریت پناه بررسی می‌شود.
                         </p>
                       </>
                     )}
@@ -839,7 +817,7 @@ export default function TherapistIntake() {
                         {field('member', 'شماره عضویت نظام روان‌شناسی', '[0-9]{1,10}')}
                         {field('license', 'شماره پروانه اشتغال', '[0-9]{1,16}')}
                         <p className="text-xs text-[var(--pnh-text-muted)] leading-6">
-                          شماره عضویت، شماره پروانه و تاریخ اعتبار به‌صورت خودکار از سامانه سازمان نظام روان‌شناسی استعلام می‌شود (نیازی به بارگذاری فایل پروانه نیست).
+                          شماره عضویت و شماره پروانه را مطابق مدارک خود وارد کنید. مدیریت پناه آن‌ها را بررسی می‌کند.
                         </p>
                       </>
                     )}
@@ -888,7 +866,7 @@ export default function TherapistIntake() {
                     <label className="flex items-start gap-2.5 text-sm text-[var(--pnh-text)] cursor-pointer">
                       <input type="checkbox" required className="mt-1.5 shrink-0" />
                       <span>
-                        صحت اطلاعات و ارسال مدارک برای بررسی پناه را تأیید می‌کنم. هزینه احتمالی خدمات بر عهده متقاضی است.
+                        صحت اطلاعات و ارسال مدارک برای بررسی پناه را تأیید می‌کنم.
                       </span>
                     </label>
                   </>
@@ -898,7 +876,6 @@ export default function TherapistIntake() {
                     type="button"
                     className="rounded-[var(--pnh-radius-pill)] border border-[var(--pnh-border)] bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text)] px-4 py-2.5 text-sm font-medium cursor-pointer hover:border-[var(--pnh-primary-strong)]"
                     onClick={() => {
-                      R('');
                       move(s === 1 ? -1 : 1);
                     }}
                   >
@@ -906,12 +883,10 @@ export default function TherapistIntake() {
                   </button>
                   <button type="submit" className={action}>
                     {busy
-                      ? 'در حال بررسی…'
+                      ? 'در حال ثبت…'
                       : s === 4
                         ? 'ثبت درخواست'
-                        : abroad || (s === 3 && md)
-                          ? 'ادامه'
-                          : 'استعلام و ادامه'}
+                        : 'ادامه'}
                   </button>
                 </div>
               </fieldset>
