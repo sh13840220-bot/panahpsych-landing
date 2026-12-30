@@ -101,6 +101,8 @@ function prefetchWorkshopsPublicData(): void {
 
 // Centralized lazy module loaders so React.lazy and route prefetch share identical chunks.
 export const routeLoaders = {
+  ClientsSoonPage: () =>
+    import('../pages/ClientsSoonPage').then((m) => ({ default: m.ClientsSoonPage })),
   Workshops: () => import('../workshops/Workshops'),
   Surveys: () => import('../surveys/Surveys'),
   DashboardPage: () => import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
@@ -199,6 +201,7 @@ export function prefetchRoute(rawPath: string): void {
   }
 
   if (path === '/booking') {
+    prefetchChunk('ClientsSoonPage');
     if (hasStoredSupabaseSession()) {
       prefetchChunk('BookingFlow');
     } else {

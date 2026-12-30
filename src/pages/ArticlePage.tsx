@@ -64,7 +64,15 @@ export function ArticlePage() {
   useEffect(() => {
     if (!slug) return;
     const timer = window.setTimeout(() => {
-      rpc('article_track_view', { p_slug: slug }).catch(() => {});
+      // Use same-origin Cloudflare Worker endpoint so guest article reads never download supabase-vendor (212KB)
+      // or stall on cross-origin CORS preflights over weak connections / VPNs.
+      fetch('/api/public/articles/view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug }),
+        credentials: 'omit',
+        keepalive: true,
+      }).catch(() => {});
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [slug]);

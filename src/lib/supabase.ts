@@ -17,4 +17,8 @@ export const supabase = createClient(
   supabasePublishableKey
 );
 
+if (typeof window !== 'undefined') {
+  window.dispatchEvent(new Event('pnh:supabase-init'));
+}
+
 

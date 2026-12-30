@@ -20,6 +20,7 @@ import {
   TestEmblemIcon,
 } from './AssessmentArt';
 import { Alert } from '../ui';
+import '../styles/quiz.css';
 
 /* ============================================================================
    Shared Calming Quiz Workspace Primitives

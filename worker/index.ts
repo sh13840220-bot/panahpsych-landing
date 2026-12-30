@@ -68,7 +68,12 @@ interface RpcResult<T> {
 
 const UUID_RE = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
-async function sbRpcResult<T>(env: Env, fn: string, body: Record<string, unknown> = {}): Promise<RpcResult<T>> {
+async function sbRpcResult<T>(
+  env: Env,
+  fn: string,
+  body: Record<string, unknown> = {},
+  timeoutMs = 8000,
+): Promise<RpcResult<T>> {
   try {
     const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
       method: 'POST',
@@ -78,7 +83,7 @@ async function sbRpcResult<T>(env: Env, fn: string, body: Record<string, unknown
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
       cf: { cacheTtl: 120, cacheEverything: false },
     });
     if (!res.ok) return { ok: false, data: null };
@@ -89,8 +94,13 @@ async function sbRpcResult<T>(env: Env, fn: string, body: Record<string, unknown
   }
 }
 
-async function sbRpc<T>(env: Env, fn: string, body: Record<string, unknown> = {}): Promise<T | null> {
-  const res = await sbRpcResult<T>(env, fn, body);
+async function sbRpc<T>(
+  env: Env,
+  fn: string,
+  body: Record<string, unknown> = {},
+  timeoutMs = 8000,
+): Promise<T | null> {
+  const res = await sbRpcResult<T>(env, fn, body, timeoutMs);
   return res.ok ? res.data : null;
 }
 
@@ -439,6 +449,22 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '/';
 
+    if (request.method === 'POST' && path === '/api/public/articles/view') {
+      try {
+        const body = (await request.json().catch(() => null)) as { slug?: unknown } | null;
+        const slug = typeof body?.slug === 'string' ? body.slug.trim().slice(0, 200) : '';
+        if (slug) {
+          ctx.waitUntil(sbRpc(env, 'article_track_view', { p_slug: slug }, 5000));
+        }
+      } catch {
+        // Ignore malformed view beacon payload
+      }
+      return new Response(null, {
+        status: 204,
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    }
+
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return env.ASSETS.fetch(request);
     }
@@ -512,17 +538,25 @@ export default {
 
       const shell = shellBundle.html;
       const [list, cats, authorInfo] = await Promise.all([
-        sbRpc<{ count: number; rows: ArticleItem[] }>(env, 'articles_list', {
-          p_category: catSlug,
-          p_author: authorSlug,
-          p_page: page,
-          p_size: 12,
-        }),
-        sbRpc<unknown[]>(env, 'article_categories_list', {}),
+        sbRpc<{ count: number; rows: ArticleItem[] }>(
+          env,
+          'articles_list',
+          {
+            p_category: catSlug,
+            p_author: authorSlug,
+            p_page: page,
+            p_size: 12,
+          },
+          4000,
+        ),
+        sbRpc<unknown[]>(env, 'article_categories_list', {}, 4000),
         authorSlug
-          ? sbRpc<{ slug: string; name: string; bio: string; avatar_url: string | null }>(env, 'article_author_public', {
-              p_slug: authorSlug,
-            })
+          ? sbRpc<{ slug: string; name: string; bio: string; avatar_url: string | null }>(
+              env,
+              'article_author_public',
+              { p_slug: authorSlug },
+              4000,
+            )
           : Promise.resolve(null),
       ]);
 
@@ -609,7 +643,7 @@ export default {
       }
 
       const shell = shellBundle.html;
-      const article = await sbRpc<ArticleItem>(env, 'article_public', { p_slug: slug });
+      const article = await sbRpc<ArticleItem>(env, 'article_public', { p_slug: slug }, 4000);
 
       if (!article) {
         return htmlResponse(

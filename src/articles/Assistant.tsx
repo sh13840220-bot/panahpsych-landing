@@ -52,7 +52,7 @@ export function AssistMenu({ open, disabled }: { open: (name: AssistTab) => void
   return (
     <section className="studio-advisor studio-box">
       <div className="studio-advisor-heading">
-        <img src="/articles-garden.webp" alt="" width="140" height="94" />
+        <img src="/articles-garden.avif" alt="" width="140" height="94" loading="lazy" decoding="async" />
         <h2>
           <Sparkles size={20} />
           دستیار هوشمند

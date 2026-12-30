@@ -5,12 +5,12 @@ import { useDisplay } from '../SiteDisplay';
 import { HomeHero } from '../components/HomeHero';
 import { Reveal } from '../components/Reveal';
 import { bindPrefetch } from '../lib/routePrefetch';
-import counseling from '../assets/landing/counseling.webp';
-import assessment from '../assets/landing/assessment.webp';
-import workshop from '../assets/landing/workshop.webp';
-import survey from '../assets/landing/survey.webp';
-import journal from '../assets/landing/journal.webp';
-import collaboration from '../assets/landing/collaboration.webp';
+import counseling from '../assets/landing/counseling.avif';
+import assessment from '../assets/landing/assessment.avif';
+import workshop from '../assets/landing/workshop.avif';
+import survey from '../assets/landing/survey.avif';
+import journal from '../assets/landing/journal.avif';
+import collaboration from '../assets/landing/collaboration.avif';
 import '../styles/home.css';
 
 const services = {

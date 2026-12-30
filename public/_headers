@@ -7,18 +7,30 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /landing/*
-  Cache-Control: public, max-age=604800
-
-/*.webp
   Cache-Control: public, max-age=2592000
 
-/*.png
+/articles-garden.avif
   Cache-Control: public, max-age=2592000
 
-/*.svg
+/logo.webp
   Cache-Control: public, max-age=2592000
 
-/*.ico
+/blubank-logo.webp
+  Cache-Control: public, max-age=2592000
+
+/enamad-mark.svg
+  Cache-Control: public, max-age=2592000
+
+/zibal-mark.svg
+  Cache-Control: public, max-age=2592000
+
+/favicon.ico
+  Cache-Control: public, max-age=2592000
+
+/favicon-48x48.png
+  Cache-Control: public, max-age=2592000
+
+/favicon-192x192.png
   Cache-Control: public, max-age=2592000
 
 /index.html

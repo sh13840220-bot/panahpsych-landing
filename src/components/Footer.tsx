@@ -1,10 +1,10 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { Instagram, Facebook, AtSign, MessageCircle, Mail, Youtube, Linkedin, Bug, Bell } from 'lucide-react';
-import { Container } from '../ui';
+import { Container } from '../ui/Layout';
 import digipayLogo from '../assets/images/digipay-logo.webp';
-import telegramLogo from '../assets/images/telegram.webp';
+import telegramLogo from '../assets/images/telegram.svg';
 import baleLogo from '../assets/images/bale.svg';
-import googleLogo from '../assets/images/google-logo.png';
+import googleLogo from '../assets/images/google-logo.svg';
 
 const BugReportModal = lazy(() =>
   import('./BugReportModal').then((m) => ({ default: m.BugReportModal })),
@@ -29,17 +29,58 @@ interface FooterProps {
 }
 
 let cachedSealLoaded = false;
+let cachedZibalLoaded = false;
+const PUSH_DISMISS_KEY = 'panah_push_prompt_dismissed';
 
 export const Footer = React.memo(function Footer({
   showCollabNote = false,
   isShort = false,
   showPushPrompt = true,
 }: FooterProps) {
+  const trustStripRef = useRef<HTMLDivElement | null>(null);
+  const [trustInView, setTrustInView] = React.useState(false);
   const [sealLoaded, setSealLoaded] = React.useState(cachedSealLoaded);
+  const [zibalLoaded, setZibalLoaded] = React.useState(cachedZibalLoaded);
   const [bugOpen, setBugOpen] = React.useState(false);
+  const [shouldLoadPushPrompt, setShouldLoadPushPrompt] = React.useState(false);
   const [pushState, setPushState] = React.useState<'idle' | 'granted' | 'denied'>(() =>
     isPushSupported() && Notification.permission === 'granted' ? 'granted' : 'idle',
   );
+
+  // Defer remote Iranian trust badges (eNAMAD / Zibal) until the footer nears the viewport so
+  // initial loads and foreign VPN connections never stall on geo-restricted third-party hosts.
+  useEffect(() => {
+    if (trustInView) return;
+    const el = trustStripRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setTrustInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setTrustInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [trustInView]);
+
+  // Only download the lazy PushNotificationPrompt chunk when the user is actually eligible and after load settles.
+  useEffect(() => {
+    if (!showPushPrompt || shouldLoadPushPrompt) return;
+    if (!isPushSupported() || Notification.permission !== 'default') return;
+    try {
+      if (localStorage.getItem(PUSH_DISMISS_KEY) === '1') return;
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => setShouldLoadPushPrompt(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [showPushPrompt, shouldLoadPushPrompt]);
 
   async function handleEnablePush() {
     const { enableWebPush } = await import('../lib/webPush');
@@ -282,7 +323,7 @@ export const Footer = React.memo(function Footer({
           </div>
 
           {/* Payment & Trust Seals (light-backed strip for consistent contrast in dark mode) */}
-          <div className="pt-6 border-t border-[var(--pnh-divider)] flex justify-center">
+          <div ref={trustStripRef} className="pt-6 border-t border-[var(--pnh-divider)] flex justify-center">
             <div className="inline-flex flex-wrap items-center justify-center gap-4 px-5 py-3 rounded-[var(--pnh-radius-lg)] bg-[#F3F4F0] border border-[#C5CBC3] shadow-[var(--pnh-shadow-sm)]">
               <img
                 src={digipayLogo}
@@ -302,42 +343,74 @@ export const Footer = React.memo(function Footer({
                 decoding="async"
                 className="object-contain"
               />
-              <img
-                src="https://zibal.ir/trust/assets/1.png"
-                alt="پرداخت با زیبال"
-                width={84}
-                height={84}
-                loading="lazy"
-                decoding="async"
-                className="object-contain"
-              />
+              <span style={{ position: 'relative', display: 'grid', placeItems: 'center', minWidth: 84, minHeight: 84 }}>
+                {trustInView && (
+                  <img
+                    src="https://zibal.ir/trust/assets/1.png"
+                    alt="پرداخت با زیبال"
+                    width={84}
+                    height={84}
+                    decoding="async"
+                    className="object-contain"
+                    onLoad={(event) => {
+                      const ok = event.currentTarget.naturalWidth > 1;
+                      cachedZibalLoaded = ok;
+                      setZibalLoaded(ok);
+                    }}
+                    onError={() => {
+                      cachedZibalLoaded = false;
+                      setZibalLoaded(false);
+                    }}
+                    style={
+                      zibalLoaded
+                        ? { display: 'block' }
+                        : { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }
+                    }
+                  />
+                )}
+                {!zibalLoaded && (
+                  <img
+                    src="/zibal-mark.svg"
+                    width={66}
+                    height={66}
+                    loading="lazy"
+                    decoding="async"
+                    alt="پرداخت با زیبال"
+                  />
+                )}
+              </span>
               <a
                 referrerPolicy="origin"
                 target="_blank"
                 aria-label="استعلام ای‌نماد پناه"
                 rel="noopener"
-                style={{ display: 'grid', placeItems: 'center', minWidth: 84, minHeight: 84 }}
+                style={{ position: 'relative', display: 'grid', placeItems: 'center', minWidth: 84, minHeight: 84 }}
                 href="https://trustseal.enamad.ir/?id=770273&Code=1PHIsuWZnE85xB0P3zWWHGs8VEmTCh3x"
               >
-                <img
-                  referrerPolicy="origin"
-                  src="https://trustseal.enamad.ir/logo.aspx?id=770273&Code=1PHIsuWZnE85xB0P3zWWHGs8VEmTCh3x"
-                  alt="نماد اعتماد الکترونیکی"
-                  width={84}
-                  height={84}
-                  loading="lazy"
-                  decoding="async"
-                  onLoad={(event) => {
-                    const ok = event.currentTarget.naturalWidth > 1;
-                    cachedSealLoaded = ok;
-                    setSealLoaded(ok);
-                  }}
-                  onError={() => {
-                    cachedSealLoaded = false;
-                    setSealLoaded(false);
-                  }}
-                  style={{ cursor: 'pointer', display: sealLoaded ? 'block' : 'none' }}
-                />
+                {trustInView && (
+                  <img
+                    referrerPolicy="origin"
+                    src="https://trustseal.enamad.ir/logo.aspx?id=770273&Code=1PHIsuWZnE85xB0P3zWWHGs8VEmTCh3x"
+                    alt="نماد اعتماد الکترونیکی"
+                    width={84}
+                    height={84}
+                    decoding="async"
+                    onLoad={(event) => {
+                      const ok = event.currentTarget.naturalWidth > 1;
+                      cachedSealLoaded = ok;
+                      setSealLoaded(ok);
+                    }}
+                    onError={() => {
+                      cachedSealLoaded = false;
+                      setSealLoaded(false);
+                    }}
+                    style={
+                      sealLoaded
+                        ? { cursor: 'pointer', display: 'block' }
+                        : { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }
+                    }
+                  />
+                )}
                 {!sealLoaded && (
                   <img
                     src="/enamad-mark.svg"
@@ -358,9 +431,11 @@ export const Footer = React.memo(function Footer({
           <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
         </Suspense>
       )}
-      <Suspense fallback={null}>
-        {showPushPrompt && <PushNotificationPrompt />}
-      </Suspense>
+      {shouldLoadPushPrompt && (
+        <Suspense fallback={null}>
+          <PushNotificationPrompt />
+        </Suspense>
+      )}
     </>
   );
 });
