@@ -197,11 +197,34 @@ export function prefetchRoute(rawPath: string): void {
 }
 
 let idleWarmupScheduled = false;
+let fontsPrefetched = false;
+
+function prefetchSecondaryFonts(): void {
+  if (fontsPrefetched || typeof document === 'undefined') return;
+  fontsPrefetched = true;
+  const fonts = [
+    '/fonts/AbarLow-SemiBold.woff2',
+    '/fonts/AbarLow-ExtraBold.woff2',
+    '/fonts/AbarLow-Black.woff2',
+    '/fonts/AbarMid-ExtraBold.woff2',
+    '/fonts/AbarMid-Black.woff2',
+  ];
+  for (const href of fonts) {
+    if (document.head.querySelector(`link[href="${href}"]`)) continue;
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.as = 'font';
+    link.type = 'font/woff2';
+    link.crossOrigin = 'anonymous';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+}
 
 /**
- * Gently warms tiny section chunks and Edge-cached public lists strictly after
- * window.load + idle delay, so initial first-visit paint/LCP is untouched while
- * subsequent clicks/taps (including mobile without hover) feel instant.
+ * Gently warms section chunks, Edge-cached public lists, and secondary font weights
+ * strictly after window.load + short idle delay so first-visit paint/LCP stays fast
+ * while clicking or tapping any section (desktop or mobile) feels instant.
  */
 export function scheduleIdleSectionWarmup(): void {
   if (idleWarmupScheduled || typeof window === 'undefined') return;
@@ -210,20 +233,23 @@ export function scheduleIdleSectionWarmup(): void {
   const conn = (navigator as Navigator & {
     connection?: { saveData?: boolean; effectiveType?: string };
   }).connection;
-  if (conn?.saveData || (conn?.effectiveType && conn.effectiveType !== '4g')) {
+  if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') {
     return;
   }
 
   const runQueue = () => {
-    // Avoid queuing unrelated sections and public data behind an active application.
     if (location.pathname === '/collaboration') {
-      if (new URLSearchParams(location.search).get('apply') !== '1') prefetchChunk('TherapistIntake');
+      if (new URLSearchParams(location.search).get('apply') !== '1') {
+        prefetchChunk('TherapistIntake');
+      }
+      prefetchSecondaryFonts();
       return;
     }
+
     const loggedIn = hasStoredSupabaseSession();
     const tasks: Array<() => void> = [
-      () => prefetchChunk('PsychologyTestsPage'),
       () => prefetchChunk('CollaborationPage'),
+      () => prefetchChunk('PsychologyTestsPage'),
       () => {
         prefetchChunk('ArticlesPage');
         prefetchArticlesPublicData();
@@ -237,6 +263,7 @@ export function scheduleIdleSectionWarmup(): void {
         if (!loggedIn) prefetchWorkshopsPublicData();
       },
       () => {
+        prefetchChunk('TherapistIntake');
         if (loggedIn) {
           prefetchChunk('BookingFlow');
           prefetchChunk('DashboardPage');
@@ -244,11 +271,12 @@ export function scheduleIdleSectionWarmup(): void {
           prefetchChunk('AuthSoonPage');
         }
       },
+      () => prefetchSecondaryFonts(),
     ];
 
     let idx = 0;
     const next = () => {
-      if (idx >= tasks.length || document.hidden || location.pathname === '/collaboration') return;
+      if (idx >= tasks.length || document.hidden) return;
       const fn = tasks[idx++];
       try {
         fn();
@@ -257,24 +285,25 @@ export function scheduleIdleSectionWarmup(): void {
       }
       if (idx < tasks.length) {
         if (typeof window.requestIdleCallback === 'function') {
-          window.setTimeout(() => window.requestIdleCallback(next, { timeout: 1800 }), 750);
+          window.setTimeout(() => window.requestIdleCallback(next, { timeout: 900 }), 140);
         } else {
-          window.setTimeout(next, 300);
+          window.setTimeout(next, 140);
         }
       }
     };
 
     if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(next, { timeout: 3000 });
+      window.requestIdleCallback(next, { timeout: 1200 });
     } else {
-      window.setTimeout(next, 1000);
+      window.setTimeout(next, 350);
     }
   };
 
+  const delayMs = location.pathname === '/collaboration' ? 300 : 850;
   if (document.readyState === 'complete') {
-    window.setTimeout(runQueue, 2200);
+    window.setTimeout(runQueue, delayMs);
   } else {
-    window.addEventListener('load', () => window.setTimeout(runQueue, 2200), { once: true });
+    window.addEventListener('load', () => window.setTimeout(runQueue, delayMs), { once: true });
   }
 }
 

@@ -1,6 +1,27 @@
 import React from 'react';
 import { clearDraft, loadFiles, readDraft, saveDraft, saveFiles } from '../draft';
-import { supabase as intakeClient } from '../lib/supabase';
+import { hasStoredSupabaseSession } from '../context/AuthContext';
+
+async function getIntakeClient() {
+  const { supabase } = await import('../lib/supabase');
+  return supabase;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = window.setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      () => {
+        window.clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
 const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim() || '';
 
 const readDoc = (file: File) =>
@@ -227,23 +248,30 @@ export default function TherapistIntake() {
   const warn = () => hintSet('ذخیره موقت کامل نشد. این صفحه را باز نگه دارید.');
 
   async function resolveConfirmedUserId(): Promise<string> {
-    const {
-      data: { session },
-    } = await intakeClient.auth.getSession();
-    if (!session?.user?.email_confirmed_at || session.user.is_anonymous) return '';
+    if (!hasStoredSupabaseSession()) return '';
     try {
-      const {
-        data: { user },
-      } = await intakeClient.auth.getUser();
-      if (user?.id && user.email_confirmed_at && !user.is_anonymous) return user.id;
+      const intakeClient = await getIntakeClient();
+      const sessionRes = await withTimeout(intakeClient.auth.getSession(), 3000, {
+        data: { session: null },
+        error: null,
+      } as Awaited<ReturnType<typeof intakeClient.auth.getSession>>);
+      const session = sessionRes.data?.session;
+      if (!session?.user?.email_confirmed_at || session.user.is_anonymous) return '';
+      const verified = await withTimeout(
+        intakeClient.auth.getUser().then(({ data }) => data.user),
+        3500,
+        session.user,
+      );
+      if (verified?.id && verified.email_confirmed_at && !verified.is_anonymous) return verified.id;
     } catch {
-      // Stale/expired session falls back cleanly to guest intake
+      // Stale/expired session or network blip falls back cleanly to guest intake
     }
     return '';
   }
 
   React.useEffect(() => {
     let active = true;
+    let unsubscribe: (() => void) | null = null;
     const role = new URLSearchParams(location.search).get('role');
     async function restore() {
       const confirmedId = await resolveConfirmedUserId();
@@ -272,6 +300,24 @@ export default function TherapistIntake() {
         await start(role);
       }
       if (active) readySet(true);
+
+      if (hasStoredSupabaseSession()) {
+        const intakeClient = await getIntakeClient();
+        if (!active) return;
+        const {
+          data: { subscription },
+        } = intakeClient.auth.onAuthStateChange((event, session) => {
+          if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
+          const nextId =
+            session?.user?.email_confirmed_at && !session.user.is_anonymous ? session.user.id : '';
+          if (draftKey.current && uid.current !== nextId) {
+            clearDraft(draftKey.current);
+            draftKey.current = '';
+            location.reload();
+          }
+        });
+        unsubscribe = () => subscription.unsubscribe();
+      }
     }
     void restore().catch(() => {
       if (active) {
@@ -279,20 +325,9 @@ export default function TherapistIntake() {
         warn();
       }
     });
-    const {
-      data: { subscription },
-    } = intakeClient.auth.onAuthStateChange((_, session) => {
-      const nextId =
-        session?.user?.email_confirmed_at && !session.user.is_anonymous ? session.user.id : '';
-      if (draftKey.current && uid.current !== nextId) {
-        clearDraft(draftKey.current);
-        draftKey.current = '';
-        location.reload();
-      }
-    });
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, []);
 
@@ -340,10 +375,15 @@ export default function TherapistIntake() {
     O(false);
     window.scrollTo(0, 0);
   }
-  async function call(body: Record<string, unknown>) {
-    const { data, error } = await intakeClient.functions.invoke('panah-intake-v3', { body });
-    if (error || !data) throw Error('intake_call_failed');
-    return data;
+  async function call(body: Record<string, unknown>, timeoutMs = 20000) {
+    const intakeClient = await getIntakeClient();
+    const invokePromise = intakeClient.functions.invoke('panah-intake-v3', { body });
+    const result = await withTimeout(invokePromise, timeoutMs, {
+      data: null,
+      error: new Error('intake_timeout'),
+    } as Awaited<typeof invokePromise>);
+    if (result.error || !result.data) throw Error('intake_call_failed');
+    return result.data;
   }
   function receipt(d: Record<string, unknown>) {
     if (d.existing) {
@@ -393,7 +433,7 @@ export default function TherapistIntake() {
       draftKey.current = keyFor(uid.current);
       if (confirmedId) {
         try {
-          if (!receipt(await call({ action: 'status' }))) move(1);
+          if (!receipt(await call({ action: 'status' }, 6000))) move(1);
           return;
         } catch {
           uid.current = '';

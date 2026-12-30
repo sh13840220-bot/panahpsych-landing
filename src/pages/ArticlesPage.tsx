@@ -175,7 +175,7 @@ export function ArticlesPage() {
                   <Button as={Link} to="/articles/mine" variant="secondary"><LibraryBig size={18} aria-hidden="true"/>مقالات من</Button>
                 </div>
               </div>
-              <img src="/articles-garden.webp" alt="" width="840" height="560" fetchPriority="high"/>
+              <img src="/articles-garden.webp" alt="" width="840" height="560" decoding="async" fetchPriority="high"/>
             </header>
           )}
 
