@@ -1,5 +1,27 @@
+import React, { lazy } from 'react';
 import { hasStoredSupabaseSession } from '../context/AuthContext';
 import { fetchPublicCached } from './publicCache';
+
+export async function withChunkRetry<T>(loader: () => Promise<T>, retries = 2): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await loader();
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 300 : 800));
+      }
+    }
+  }
+  throw lastError;
+}
+
+export function lazyRoute<T extends React.ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+) {
+  return lazy(() => withChunkRetry(loader, 2));
+}
 
 function prefetchArticlesPublicData(): void {
   void fetchPublicCached({
@@ -93,12 +115,14 @@ type LoaderKey = keyof typeof routeLoaders;
 
 const warmedLoaders = new Set<LoaderKey>();
 
-export function prefetchChunk(key: LoaderKey): void {
-  if (warmedLoaders.has(key)) return;
+export function prefetchChunk(key: LoaderKey): Promise<void> {
+  if (warmedLoaders.has(key)) return Promise.resolve();
   warmedLoaders.add(key);
-  routeLoaders[key]().catch(() => {
-    warmedLoaders.delete(key);
-  });
+  return routeLoaders[key]()
+    .then(() => undefined)
+    .catch(() => {
+      warmedLoaders.delete(key);
+    });
 }
 
 const EXACT_ROUTE_MAP: Record<string, LoaderKey[]> = {
@@ -197,34 +221,11 @@ export function prefetchRoute(rawPath: string): void {
 }
 
 let idleWarmupScheduled = false;
-let fontsPrefetched = false;
-
-function prefetchSecondaryFonts(): void {
-  if (fontsPrefetched || typeof document === 'undefined') return;
-  fontsPrefetched = true;
-  const fonts = [
-    '/fonts/AbarLow-SemiBold.woff2',
-    '/fonts/AbarLow-ExtraBold.woff2',
-    '/fonts/AbarLow-Black.woff2',
-    '/fonts/AbarMid-ExtraBold.woff2',
-    '/fonts/AbarMid-Black.woff2',
-  ];
-  for (const href of fonts) {
-    if (document.head.querySelector(`link[href="${href}"]`)) continue;
-    const link = document.createElement('link');
-    link.rel = 'prefetch';
-    link.as = 'font';
-    link.type = 'font/woff2';
-    link.crossOrigin = 'anonymous';
-    link.href = href;
-    document.head.appendChild(link);
-  }
-}
 
 /**
- * Gently warms section chunks, Edge-cached public lists, and secondary font weights
- * strictly after window.load + short idle delay so first-visit paint/LCP stays fast
- * while clicking or tapping any section (desktop or mobile) feels instant.
+ * Sequentially warms core section chunks one-by-one strictly after window.load
+ * so it never bursts parallel connections or competes with active navigation,
+ * while making clicks/taps on desktop and mobile feel instant.
  */
 export function scheduleIdleSectionWarmup(): void {
   if (idleWarmupScheduled || typeof window === 'undefined') return;
@@ -237,73 +238,52 @@ export function scheduleIdleSectionWarmup(): void {
     return;
   }
 
-  const runQueue = () => {
+  const runQueue = async () => {
     if (location.pathname === '/collaboration') {
       if (new URLSearchParams(location.search).get('apply') !== '1') {
-        prefetchChunk('TherapistIntake');
+        await prefetchChunk('TherapistIntake');
       }
-      prefetchSecondaryFonts();
       return;
     }
 
     const loggedIn = hasStoredSupabaseSession();
-    const tasks: Array<() => void> = [
+    const tasks: Array<() => Promise<void> | void> = [
       () => prefetchChunk('CollaborationPage'),
       () => prefetchChunk('PsychologyTestsPage'),
-      () => {
-        prefetchChunk('ArticlesPage');
-        prefetchArticlesPublicData();
-      },
-      () => {
-        prefetchChunk('Surveys');
-        if (!loggedIn) prefetchSurveysPublicData();
-      },
-      () => {
-        prefetchChunk('Workshops');
-        if (!loggedIn) prefetchWorkshopsPublicData();
-      },
-      () => {
-        prefetchChunk('TherapistIntake');
-        if (loggedIn) {
-          prefetchChunk('BookingFlow');
-          prefetchChunk('DashboardPage');
-        } else {
-          prefetchChunk('AuthSoonPage');
-        }
-      },
-      () => prefetchSecondaryFonts(),
+      () => prefetchChunk('ArticlesPage'),
+      () => prefetchArticlesPublicData(),
+      () => prefetchChunk('Surveys'),
+      () => { if (!loggedIn) prefetchSurveysPublicData(); },
+      () => prefetchChunk('Workshops'),
+      () => { if (!loggedIn) prefetchWorkshopsPublicData(); },
+      () => prefetchChunk('TherapistIntake'),
+      () => (loggedIn ? prefetchChunk('BookingFlow') : prefetchChunk('AuthSoonPage')),
     ];
 
-    let idx = 0;
-    const next = () => {
-      if (idx >= tasks.length || document.hidden) return;
-      const fn = tasks[idx++];
+    for (const task of tasks) {
+      if (document.hidden) return;
       try {
-        fn();
+        await task();
       } catch {
-        // ignore prefetch errors
+        // ignore transient background prefetch errors
       }
-      if (idx < tasks.length) {
-        if (typeof window.requestIdleCallback === 'function') {
-          window.setTimeout(() => window.requestIdleCallback(next, { timeout: 900 }), 140);
-        } else {
-          window.setTimeout(next, 140);
-        }
-      }
-    };
-
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(next, { timeout: 1200 });
-    } else {
-      window.setTimeout(next, 350);
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
     }
   };
 
-  const delayMs = location.pathname === '/collaboration' ? 300 : 850;
+  const delayMs = location.pathname === '/collaboration' ? 400 : 1400;
+  const kick = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => void runQueue(), { timeout: 1500 });
+    } else {
+      window.setTimeout(() => void runQueue(), 300);
+    }
+  };
+
   if (document.readyState === 'complete') {
-    window.setTimeout(runQueue, delayMs);
+    window.setTimeout(kick, delayMs);
   } else {
-    window.addEventListener('load', () => window.setTimeout(runQueue, delayMs), { once: true });
+    window.addEventListener('load', () => window.setTimeout(kick, delayMs), { once: true });
   }
 }
 
