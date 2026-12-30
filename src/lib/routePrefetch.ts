@@ -41,8 +41,11 @@ export async function withChunkRetry<T>(loader: () => Promise<T>, retries = 3): 
     }
   }
   if (isChunkLoadError(lastError) && recoverFromStaleChunk()) {
-    // Hold promise pending briefly while the browser reloads fresh HTML/assets
-    return new Promise<T>(() => {});
+    // Hold promise pending briefly while the browser reloads fresh HTML/assets,
+    // then reject if the environment blocked/ignored reload.
+    return new Promise<T>((_, reject) => {
+      window.setTimeout(() => reject(lastError), 4000);
+    });
   }
   throw lastError;
 }

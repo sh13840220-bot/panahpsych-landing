@@ -1,24 +1,18 @@
 function startPanah({ entry, styles }) {
-  // Let the browser paint the inline splash before executing even a cached entry.
-  const paint = new Promise(resolve => {
-    if (document.hidden) return resolve();
-    function done() {
-      document.removeEventListener('visibilitychange', done);
-      resolve();
-    }
-    document.addEventListener('visibilitychange', done);
-    requestAnimationFrame(() => requestAnimationFrame(done));
-  });
-  const sheets = styles.map(href => new Promise((resolve, reject) => {
+  // Load stylesheets and the app entry in parallel so slow CSS or throttled rAF
+  // in background tabs / mobile WebViews never blocks startup behind the splash.
+  const sheets = styles.map(href => new Promise(resolve => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.crossOrigin = 'anonymous';
     link.href = href;
     link.onload = resolve;
-    link.onerror = reject;
+    link.onerror = resolve;
     document.head.appendChild(link);
   }));
-  Promise.all([paint, ...sheets])
-    .then(() => import(entry))
-    .catch(() => window.dispatchEvent(new Event('panah:boot-error')));
+  window.__panahStylesReady = Promise.race([
+    Promise.all(sheets),
+    new Promise(resolve => setTimeout(resolve, 1200)),
+  ]);
+  import(entry).catch(() => window.dispatchEvent(new Event('panah:boot-error')));
 }

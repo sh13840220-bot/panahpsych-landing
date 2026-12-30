@@ -13,17 +13,29 @@ window.addEventListener('vite:preloadError', (event) => {
 });
 
 const container = document.getElementById('root')!;
-// A successful import doesn't guarantee a rendered page. Wait for React's first DOM
-// commit, including a lazy initial route, without relying on auth or page-specific data.
-const firstPage = new MutationObserver(() => {
-  if (!container.childElementCount || container.querySelector('[data-route-pending]')) return;
+let readySent = false;
+function dispatchReady() {
+  if (readySent) return;
+  readySent = true;
   firstPage.disconnect();
   window.dispatchEvent(new Event('panah:ready'));
+}
+// Wait for React's first DOM commit (never trap users behind the full-screen splash
+// while a lazy route chunk is still fetching; RouteFallback provides its own spinner/retry).
+const firstPage = new MutationObserver(() => {
+  if (!container.childElementCount) return;
+  const stylesReady = (window as Window & { __panahStylesReady?: Promise<unknown> }).__panahStylesReady;
+  if (stylesReady) {
+    void stylesReady.finally(dispatchReady);
+  } else {
+    dispatchReady();
+  }
 });
 firstPage.observe(container, { childList: true, subtree: true });
 
 createRoot(container, {
   onUncaughtError(error) {
+    readySent = true;
     firstPage.disconnect();
     window.dispatchEvent(new Event('panah:boot-error'));
     if (typeof window.reportError === 'function') window.reportError(error);
@@ -40,4 +52,11 @@ createRoot(container, {
     </BrowserRouter>
   </StrictMode>,
 );
+
+// Fallback in case the initial commit does not trigger a childList mutation after pre-rendered intro.
+window.setTimeout(() => {
+  if (!readySent && container.childElementCount > 0) {
+    dispatchReady();
+  }
+}, 2500);
 

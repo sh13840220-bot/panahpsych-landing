@@ -33,7 +33,7 @@ export default defineConfig(() => {
             html = html.replace(entry[0], '<link rel="modulepreload" crossorigin href="' + entry[1] + '">')
               .replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[^"]+)">/g, (_, href) => {
                 styles.push(href);
-                return '';
+                return '<link rel="preload" as="style" crossorigin href="' + href + '">';
               });
             if (!styles.length) throw new Error('Missing app styles');
             const loader = readFileSync(path.resolve(__dirname, 'src/boot/start.js'), 'utf8');
